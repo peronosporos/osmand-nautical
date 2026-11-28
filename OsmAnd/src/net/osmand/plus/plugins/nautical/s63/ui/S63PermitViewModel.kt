@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
+import net.osmand.plus.plugins.nautical.s57.S57CellFiles
 import net.osmand.plus.plugins.nautical.s63.crypto.CellPermitStatus
 import net.osmand.plus.plugins.nautical.s63.crypto.S63AuthVerifier
 import net.osmand.plus.plugins.nautical.s63.crypto.S63PermitGenerator
@@ -166,6 +167,9 @@ class S63PermitViewModel(
                         )
                     }
                     store.savePermits(permitsMap)
+                    // New cell keys mean previously failing encrypted cells
+                    // can now be decrypted: retry the indexing pass at once.
+                    net.osmand.plus.plugins.nautical.NauticalPlugin.getInstance()?.requestEncReindex()
 
                     val summary = app.getString(R.string.nautical_s63_import_summary_fmt, validPermits.size, expiredPermits.size, errorCount)
                     _uiState.value = _uiState.value.copy(
@@ -273,21 +277,36 @@ class S63PermitViewModel(
                         destDir.mkdirs()
                     }
                     var imported = 0
+                    var skipped = 0
                     uris.forEach { uri ->
                         val fileName = getFileName(uri)
-                        if (fileName != null) {
-                            val destFile = java.io.File(destDir, fileName)
-                            app.contentResolver.openInputStream(uri)?.use { input ->
-                                destFile.outputStream().use { output ->
-                                    input.copyTo(output)
-                                }
-                                imported++
+                        // Only S-57/S-63 exchange set files are accepted;
+                        // previously ANY picked file was copied into the
+                        // ENC directory and counted as an imported chart.
+                        if (fileName == null || !S57CellFiles.isImportableExchangeFile(fileName)) {
+                            skipped++
+                            return@forEach
+                        }
+                        val destFile = java.io.File(destDir, fileName)
+                        app.contentResolver.openInputStream(uri)?.use { input ->
+                            destFile.outputStream().use { output ->
+                                input.copyTo(output)
                             }
+                            imported++
                         }
                     }
-                    imported
+                    imported to skipped
                 }
-                _uiState.value = _uiState.value.copy(toastMessage = app.getString(R.string.s63_charts_imported, count))
+                // Charts may have changed on disk: index them now instead of
+                // waiting for the next app start (the only time indexing
+                // used to run, and it never did before this wiring).
+                net.osmand.plus.plugins.nautical.NauticalPlugin.getInstance()?.requestEncReindex()
+                val message = if (count.second > 0) {
+                    app.getString(R.string.nautical_s63_import_skipped_fmt, count.first, count.second)
+                } else {
+                    app.getString(R.string.s63_charts_imported, count.first)
+                }
+                _uiState.value = _uiState.value.copy(toastMessage = message)
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(toastMessage = app.getString(R.string.nautical_s63_error_prefix, e.message ?: ""))
             }

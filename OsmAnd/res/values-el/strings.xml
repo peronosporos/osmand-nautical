@@ -8165,4 +8165,7 @@
     <string name="nautical_ais_unmute_target">Κατάργηση σίγασης στόχου</string>
     <string name="nautical_polar_tws_active_suffix"> (Ενεργό)</string>
     <string name="nautical_polar_tws_new_suffix"> (Νέο)</string>
+    <string name="nautical_s63_import_skipped_fmt">Εισήχθησαν %1$d αρχεία χαρτών, παραλείφθηκαν %2$d (δεν είναι αρχεία χαρτών S-57/S-63)</string>
+    <string name="nautical_s57_not_indexed_toast">Ο χάρτης δεν έχει ευρετηριοποιηθεί ακόμα</string>
+    <string name="nautical_s63_permit_hint">Εισάγετε το M_ID (2 χαρακτήρες) και το M_KEY (5 χαρακτήρες) για τον υπολογισμό της άδειας χρήστη</string>
 </resources>

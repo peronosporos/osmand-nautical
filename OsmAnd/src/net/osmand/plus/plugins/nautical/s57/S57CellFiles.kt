@@ -92,4 +92,32 @@ object S57CellFiles {
             files.sortedWith(
                     compareBy({ isUpdateFile(it.name) }, { updateNumber(it.name) }, { it.name.uppercase() })
             )
+
+    /**
+     * Display order for the chart manager: cell groups alphabetically, and
+     * inside each group the base (or catalogue) cell first, then updates in
+     * ascending number. The historic manager comparator used the inverted
+     * !isUpdateFile key, so updates were listed before their base cell,
+     * contradicting the intended reading order.
+     */
+    fun sortForManager(files: List<File>): List<File> =
+            files.sortedWith(
+                    compareBy(
+                            { cellName(it.name) },
+                            { isUpdateFile(it.name) },
+                            { updateNumber(it.name) },
+                            { it.name.uppercase() }
+                    )
+            )
+
+    /**
+     * True for every file the import pipeline should accept into the ENC
+     * directory: base cells, update files, the catalogue and S-63 signature
+     * files (S-63 5.3.2). Signature files are authentication metadata, not
+     * chart data, but they belong to the exchange set and are required by
+     * cell authentication, so they must be importable while never being
+     * parsed or displayed as charts.
+     */
+    fun isImportableExchangeFile(name: String): Boolean =
+            isChartFile(name) || isSignatureFileName(name)
 }

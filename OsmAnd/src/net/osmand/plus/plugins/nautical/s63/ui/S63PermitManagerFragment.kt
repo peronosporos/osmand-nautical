@@ -97,6 +97,10 @@ class S63PermitManagerFragment : BaseSettingsFragment(), OnPreferenceChanged {
                 state.isCalculating -> getString(R.string.calculating_indication_message)
                 state.errorMessage != null -> getString(R.string.nautical_s63_error_prefix, state.errorMessage)
                 state.userPermit.isNotEmpty() -> state.userPermit
+                // Incomplete credentials: disclose the exact required format
+                // instead of an unexplained "None".
+                state.manufacturerId.length != 2 || state.manufacturerKey.length != 5 ->
+                    getString(R.string.nautical_s63_permit_hint)
                 else -> getString(R.string.shared_string_none)
             }
         }

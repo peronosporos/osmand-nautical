@@ -17,6 +17,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.osmand.PlatformUtil
 import net.osmand.StateChangedListener
@@ -291,6 +293,32 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
 
     var s57SpatialIndex: S57SpatialIndex? = null
         private set
+
+    /**
+     * Serializes ENC indexing passes. Chart import and permit loading can
+     * both request a re-index while a pass is already running; queued
+     * passes are cheap because up-to-date cell groups are skipped.
+     */
+    private val encIndexMutex = Mutex()
+
+    /**
+     * Runs the ENC indexing pass on the plugin scope. The S-57/S-63 chart
+     * pipeline previously had NO production caller for indexCharts(): the
+     * spatial index was never created (stayed null, so S57MapLayer was
+     * never even constructed) and imported charts were never indexed,
+     * leaving the map layer, hazard look-ahead and chart manager statuses
+     * dead. Called at plugin init, after chart import and after permits
+     * are loaded (previously failing encrypted cells can then succeed).
+     */
+    fun requestEncReindex() {
+        val scope = pluginScope ?: return
+        val index = s57SpatialIndex ?: return
+        scope.launch {
+            encIndexMutex.withLock {
+                index.indexCharts()
+            }
+        }
+    }
     var mobViewModel: MobViewModel? = null
         private set
     var drViewModel: DeadReckoningViewModel? = null
@@ -964,6 +992,13 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
             restoreTacticalState(scope)
         }
         systemManager.processBlackBoxCrash(scope)
+
+        // ENC indexing pipeline wiring (see requestEncReindex()): without
+        // this the chart import UI and the map layers never saw any chart.
+        if (s57SpatialIndex == null) {
+            s57SpatialIndex = S57SpatialIndex(app)
+        }
+        requestEncReindex()
 
         scope.launch {
             NauticalEventBus.events.collect { event ->

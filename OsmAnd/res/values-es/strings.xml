@@ -6072,4 +6072,7 @@
     <string name="nautical_ais_unmute_target">Quitar silencio al objetivo</string>
     <string name="nautical_polar_tws_active_suffix"> (Activo)</string>
     <string name="nautical_polar_tws_new_suffix"> (Nuevo)</string>
+    <string name="nautical_s63_import_skipped_fmt">%1$d archivos de cartas importados, %2$d omitidos (no son archivos de cartas S-57/S-63)</string>
+    <string name="nautical_s57_not_indexed_toast">La carta aún no está indexada</string>
+    <string name="nautical_s63_permit_hint">Introduzca el M_ID (2 caracteres) y el M_KEY (5 caracteres) para calcular el permiso de usuario</string>
 </resources>

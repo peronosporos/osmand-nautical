@@ -28,6 +28,7 @@ class S57ChartManagerFragment : BaseOsmAndFragment() {
     private lateinit var recyclerView: RecyclerView
     private lateinit var btnManagePermits: Button
     private lateinit var txtCoverageStats: TextView
+    private lateinit var chartAdapter: ChartAdapter
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         val root = themedInflater.inflate(R.layout.fragment_s57_chart_manager, container, false)
@@ -38,7 +39,12 @@ class S57ChartManagerFragment : BaseOsmAndFragment() {
         txtCoverageStats = root.findViewById(R.id.txt_coverage_stats)
 
         recyclerView.layoutManager = LinearLayoutManager(requireContext())
-        
+        // Created once: re-creating the adapter on every indexing status
+        // tick reset scroll position and re-rendered the whole list while
+        // indexing progressed.
+        chartAdapter = ChartAdapter()
+        recyclerView.adapter = chartAdapter
+
         btnManagePermits.setOnClickListener {
             net.osmand.plus.settings.fragments.BaseSettingsFragment.showInstance(requireActivity(), SettingsScreenType.S63_PERMIT_MANAGER)
         }
@@ -62,10 +68,11 @@ class S57ChartManagerFragment : BaseOsmAndFragment() {
                 // are authentication metadata, not charts.
                 (encDir.listFiles { _, name ->
                     S57CellFiles.isChartFile(name) && !S57CellFiles.isSignatureFileName(name)
-                }?.toList() ?: emptyList()).sortedWith(
-                        // Each base cell followed by its update files, cells alphabetically
-                        compareBy({ S57CellFiles.cellName(it.name) }, { !S57CellFiles.isUpdateFile(it.name) }, { S57CellFiles.updateNumber(it.name) })
-                )
+                }?.toList() ?: emptyList()).let {
+                    // Cells alphabetically, each base cell before its updates
+                    // (the old !isUpdateFile comparator listed updates first).
+                    S57CellFiles.sortForManager(it)
+                }
             }
 
             // Encrypted S-63 cells keep the .000/.001 extensions (S-63 3.1),
@@ -91,7 +98,8 @@ class S57ChartManagerFragment : BaseOsmAndFragment() {
                 encFiles.filter { index?.isFileIndexed(it) == true }.map { it.absolutePath }.toSet()
             }
 
-            recyclerView.adapter = ChartAdapter(encFiles, boundsMap, appliedPaths, encryptedCells)
+            recyclerView.adapter = chartAdapter
+            chartAdapter.update(encFiles, boundsMap, appliedPaths, encryptedCells)
             emptyView.visibility = if (encFiles.isEmpty()) View.VISIBLE else View.GONE
             
             val area = calculateTotalAreaNm(boundsMap.values)
@@ -144,14 +152,22 @@ class S57ChartManagerFragment : BaseOsmAndFragment() {
         return totalArea
     }
 
-    private inner class ChartAdapter(
-        private val files: List<File>,
-        private val bounds: Map<String, DoubleArray>,
-        private val appliedPaths: Set<String>,
-        private val encryptedCells: Set<String>
-    ) : RecyclerView.Adapter<ChartViewHolder>() {
+    private inner class ChartAdapter : RecyclerView.Adapter<ChartViewHolder>() {
         private val colorGreen = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.nautical_status_green)
         private val colorOrange = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.nautical_status_orange)
+
+        private var files: List<File> = emptyList()
+        private var bounds: Map<String, DoubleArray> = emptyMap()
+        private var appliedPaths: Set<String> = emptySet()
+        private var encryptedCells: Set<String> = emptySet()
+
+        fun update(files: List<File>, bounds: Map<String, DoubleArray>, appliedPaths: Set<String>, encryptedCells: Set<String>) {
+            this.files = files
+            this.bounds = bounds
+            this.appliedPaths = appliedPaths
+            this.encryptedCells = encryptedCells
+            notifyDataSetChanged()
+        }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ChartViewHolder {
             val v = LayoutInflater.from(parent.context).inflate(R.layout.item_s57_chart, parent, false)
@@ -178,6 +194,11 @@ class S57ChartManagerFragment : BaseOsmAndFragment() {
                 if (b != null) {
                     app.settings.setMapLocationToShow((b[0] + b[1]) / 2.0, (b[2] + b[3]) / 2.0, 12)
                     app.runInUIThread { requireActivity().onBackPressedDispatcher.onBackPressed() }
+                } else {
+                    // Not (yet) indexed: disclose it instead of silently
+                    // ignoring the tap (e.g. an encrypted cell without a
+                    // permit, or indexing still in progress).
+                    app.showToastMessage(R.string.nautical_s57_not_indexed_toast)
                 }
             }
         }
