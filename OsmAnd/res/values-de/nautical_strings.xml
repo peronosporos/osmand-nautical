@@ -1917,6 +1917,7 @@
     <string name="nautical_export_gpx">GPX exportieren</string>
     <string name="nautical_forecast_playback">Vorhersagewiedergabe</string>
     <string name="nautical_gpx_exported">GPX-Route erfolgreich exportiert</string>
+    <string name="nautical_gpx_export_failed">GPX-Export fehlgeschlagen</string>
     <string name="nautical_grib_forecast_title">GRIB-VORHERSAGE</string>
     <string name="nautical_grib_loading">Vorhersage wird geladen…</string>
     <string name="nautical_grib_no_steps">Keine GRIB-Schritte verfügbar</string>

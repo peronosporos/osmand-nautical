@@ -824,6 +824,14 @@ class SignalKEngine(
     fun getSecondNextWaypoint(): Pair<Double, Double>? = routeTracker.getSecondNextWaypoint()
     fun getRoutePoints(): List<Pair<Double, Double>> = routeTracker.getRoutePoints()
 
+    /**
+     * Drops the waypoint the engine is currently steering toward, so the
+     * route queue stays in sync when the operator skips a leg in the
+     * passage plan sheet. Returns the skipped waypoint or null when no
+     * route is loaded.
+     */
+    fun skipCurrentWaypoint(): Pair<Double, Double>? = routeTracker.skipCurrentWaypoint()
+
     fun setAutoSeaStateEnabled(enabled: Boolean) {
         dataBroker.updateState { it.copy(isAutoSeaStateEnabled = enabled) }
         notifyListeners(dataBroker.marineState.value)

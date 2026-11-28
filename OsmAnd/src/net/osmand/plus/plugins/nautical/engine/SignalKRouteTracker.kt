@@ -48,6 +48,25 @@ class SignalKRouteTracker {
         lastWaypointLon = null
     }
 
+    /**
+     * Manually drops the waypoint the engine is currently steering
+     * toward (operator skip). Mirrors the arrival bookkeeping so the
+     * engine state stays consistent: the skipped point becomes the last
+     * passed waypoint, and route following ends when the queue empties,
+     * exactly as an arrival at the final waypoint would.
+     *
+     * @return the skipped waypoint, or null when no route is loaded.
+     */
+    fun skipCurrentWaypoint(): Pair<Double, Double>? {
+        val skipped = routeQueue.poll() ?: return null
+        lastWaypointLat = skipped.first
+        lastWaypointLon = skipped.second
+        if (routeQueue.isEmpty()) {
+            isFollowingRoute = false
+        }
+        return skipped
+    }
+
     fun getNextWaypoint(): Pair<Double, Double>? = routeQueue.peek()
 
     fun getSecondNextWaypoint(): Pair<Double, Double>? {

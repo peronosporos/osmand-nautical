@@ -1918,6 +1918,7 @@
     <string name="nautical_export_gpx">Exporter GPX</string>
     <string name="nautical_forecast_playback">Lecture de Prévision</string>
     <string name="nautical_gpx_exported">Route GPX exportée avec succès</string>
+    <string name="nautical_gpx_export_failed">Échec de l\'export GPX</string>
     <string name="nautical_grib_forecast_title">PRÉVISION GRIB</string>
     <string name="nautical_grib_loading">Chargement des prévisions…</string>
     <string name="nautical_grib_no_steps">Aucune étape GRIB disponible</string>

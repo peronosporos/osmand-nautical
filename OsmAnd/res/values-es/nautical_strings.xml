@@ -1918,6 +1918,7 @@
     <string name="nautical_export_gpx">Exportar GPX</string>
     <string name="nautical_forecast_playback">Reproducción de Previsión</string>
     <string name="nautical_gpx_exported">Ruta GPX exportada correctamente</string>
+    <string name="nautical_gpx_export_failed">Error al exportar el GPX</string>
     <string name="nautical_grib_forecast_title">PRONÓSTICO GRIB</string>
     <string name="nautical_grib_loading">Cargando previsión…</string>
     <string name="nautical_grib_no_steps">No hay pasos GRIB disponibles</string>

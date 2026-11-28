@@ -365,6 +365,7 @@
     <string name="nautical_export_gpx">Export GPX</string>
     <string name="nautical_waypoint_skipped">Waypoint skipped, advancing to next leg</string>
     <string name="nautical_gpx_exported">GPX route exported successfully</string>
+    <string name="nautical_gpx_export_failed">GPX export failed</string>
     <string name="nautical_pin_update_location">Re-ping to Current Position</string>
     <string name="nautical_pin_clear_action">Clear Pin</string>
     <string name="nautical_port_pin_title">Port Start Pin</string>

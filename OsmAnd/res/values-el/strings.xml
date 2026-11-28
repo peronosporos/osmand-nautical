@@ -6490,6 +6490,7 @@
     <string name="nautical_export_gpx">Εξαγωγή GPX</string>
     <string name="nautical_waypoint_skipped">Το σημείο παρακάμφθηκε, προώθηση στο επόμενο σκέλος</string>
     <string name="nautical_gpx_exported">Η διαδρομή GPX εξήχθη επιτυχώς</string>
+    <string name="nautical_gpx_export_failed">Η εξαγωγή GPX απέτυχε</string>
     <string name="nautical_pin_update_location">Επανατοποθέτηση στην Τρέχουσα Θέση</string>
     <string name="nautical_pin_clear_action">Εκκαθάριση Σημαδούρας</string>
     <string name="nautical_port_pin_title">Σημαδούρα Αριστεράς Εκκίνησης</string>

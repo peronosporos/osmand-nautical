@@ -82,7 +82,7 @@ class PassagePlanBottomSheet : BaseNauticalBottomSheet() {
 
                     legAdapter.submitList(result.legs)
                     btnActivateAutopilot.isEnabled = true
-                    btnSkipWaypoint.isEnabled = true
+                    btnSkipWaypoint.isEnabled = result.legs.size > 1
                     btnExportGpx.isEnabled = true
                 } else {
                     currentLegs = emptyList()
@@ -120,11 +120,16 @@ class PassagePlanBottomSheet : BaseNauticalBottomSheet() {
 
         btnSkipWaypoint.setOnClickListener {
             if (currentLegs.size > 1) {
+                // Keep the engine route queue in sync with the skipped
+                // leg: drop the waypoint the engine is steering toward,
+                // mirroring what an arrival would do.
+                NauticalPlugin.engine?.skipCurrentWaypoint()
                 currentLegs = currentLegs.drop(1)
                 legAdapter.submitList(currentLegs)
                 val next = currentLegs.first()
                 NauticalPlugin.autopilot?.setTargetHeading(next.courseToSteerDeg)
                 NauticalPlugin.getInstance()?.application?.showToastMessage(R.string.nautical_waypoint_skipped)
+                btnSkipWaypoint.isEnabled = currentLegs.size > 1
             }
         }
 
@@ -149,8 +154,13 @@ class PassagePlanBottomSheet : BaseNauticalBottomSheet() {
                 val dir = NauticalPlugin.getInstance()?.application?.getAppPath(net.osmand.IndexConstants.GPX_INDEX_DIR)
                 val fileName = "PassagePlan_${System.currentTimeMillis()}.gpx"
                 val file = java.io.File(dir, fileName)
-                net.osmand.plus.shared.SharedUtil.writeGpxFile(file, gpx)
-                NauticalPlugin.getInstance()?.application?.showToastMessage(R.string.nautical_gpx_exported)
+                val error = net.osmand.plus.shared.SharedUtil.writeGpxFile(file, gpx)
+                if (error == null) {
+                    NauticalPlugin.getInstance()?.application?.showToastMessage(R.string.nautical_gpx_exported)
+                } else {
+                    // Never report success when the file write failed.
+                    NauticalPlugin.getInstance()?.application?.showToastMessage(R.string.nautical_gpx_export_failed)
+                }
             }
         }
 
