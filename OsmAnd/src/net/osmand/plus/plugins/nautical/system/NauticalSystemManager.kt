@@ -312,6 +312,12 @@ class NauticalSystemManager(
                                     }
                                 }
                                 volUpPressTime = 0L
+                            } else {
+                                // Honest feedback: the volume-key MOB trigger must
+                                // not fail silently without a fix while the operator
+                                // believes the casualty is marked.
+                                app.showToastMessage(R.string.nautical_error_no_gps)
+                                volUpPressTime = 0L
                             }
                             return true
                         }

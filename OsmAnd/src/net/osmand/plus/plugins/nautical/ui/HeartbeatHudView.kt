@@ -58,6 +58,11 @@ class HeartbeatHudView @JvmOverloads constructor(
             if (loc != null) {
                 NauticalPlugin.getInstance()?.mobViewModel?.triggerMob(LatLon(loc.latitude, loc.longitude), MobTriggerSource.MAP)
                 app.showToastMessage(R.string.nautical_mob_label)
+            } else {
+                // Same honest feedback as the other MOB entry points: a
+                // long-press without a fix must not fail silently while
+                // the operator believes the casualty is marked.
+                app.showToastMessage(R.string.nautical_error_no_gps)
             }
         }
     })

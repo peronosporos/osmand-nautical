@@ -104,7 +104,7 @@ class MobEmergencyHeaderView @JvmOverloads constructor(
 
         sarPatternsButton.setOnClickListener {
             val fm = (context as? androidx.fragment.app.FragmentActivity)?.supportFragmentManager
-            if (fm != null) {
+            if (fm != null && !fm.isStateSaved) {
                 net.osmand.plus.plugins.nautical.ui.NauticalSarConfigDialog.newInstance(true)
                     .show(fm, "SarConfig")
             }
