@@ -349,7 +349,7 @@ class NauticalAisDetailsDialog : BaseBottomSheetDialogFragment() {
                     }
                 }
                 .setNegativeButton(R.string.shared_string_cancel, null)
-                .show()
+                .showWithNightTreatment()
         }
     }
 

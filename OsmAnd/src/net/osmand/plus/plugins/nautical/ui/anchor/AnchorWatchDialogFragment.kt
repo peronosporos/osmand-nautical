@@ -25,6 +25,7 @@ import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.base.BaseMaterialBottomSheetDialogFragment
 import net.osmand.plus.plugins.nautical.viewmodel.AnchorCalculatorViewModel
 import java.util.Locale
+import net.osmand.plus.plugins.nautical.ui.showWithNightTreatment
 
 /**
  * Fragment for configuring the enhanced anchor watch.
@@ -281,7 +282,7 @@ class AnchorWatchDialogFragment : BaseMaterialBottomSheetDialogFragment() {
                     dismiss()
                 }
                 .setNegativeButton(R.string.shared_string_no, null)
-                .show()
+                .showWithNightTreatment()
         }
 
         // Real-time calculation and sensor validation

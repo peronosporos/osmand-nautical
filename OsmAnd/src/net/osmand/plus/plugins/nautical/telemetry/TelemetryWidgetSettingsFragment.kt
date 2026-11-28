@@ -15,6 +15,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import net.osmand.plus.R
 import net.osmand.plus.base.BaseOsmAndFragment
 import net.osmand.plus.utils.AndroidUtils
+import net.osmand.plus.plugins.nautical.ui.NauticalNightWindowHelper
 
 class TelemetryWidgetSettingsFragment : BaseOsmAndFragment() {
 
@@ -273,6 +274,7 @@ class TelemetryWidgetSettingsFragment : BaseOsmAndFragment() {
             .setView(dialogView)
             .setNegativeButton(R.string.shared_string_cancel, null)
             .create()
+        NauticalNightWindowHelper.applyToDialog(dialog)
         dialog.show()
     }
 

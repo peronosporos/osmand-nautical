@@ -28,6 +28,8 @@ import net.osmand.plus.settings.preferences.EditTextPreferenceEx
 import net.osmand.plus.settings.preferences.ListPreferenceEx
 import net.osmand.plus.settings.preferences.SwitchPreferenceEx
 import java.util.Locale
+import net.osmand.plus.plugins.nautical.ui.showWithNightTreatment
+import net.osmand.plus.plugins.nautical.ui.NauticalNightWindowHelper
 
 class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
 
@@ -496,6 +498,7 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
 
         val dialog = builder.create()
         dialog.setOnDismissListener { manager.stopDiscovery() }
+        NauticalNightWindowHelper.applyToDialog(dialog)
         dialog.show()
 
         lifecycleScope.launch {
@@ -1092,7 +1095,7 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
                         NauticalPlugin.getInstance()?.clearMarineData()
                     }
                     .setNegativeButton(OsmAndR.string.shared_string_cancel, null)
-                    .show()
+                    .showWithNightTreatment()
                 return true
             }
             "marine_raster_manager" -> {

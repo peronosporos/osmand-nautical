@@ -27,6 +27,7 @@ import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.engine.SignalKUnitConverter
 import net.osmand.plus.plugins.nautical.ui.NauticalTouchGuard
 import java.util.Locale
+import net.osmand.plus.plugins.nautical.ui.showWithNightTreatment
 
 class NauticalAdvancedSettingsBottomSheet : BaseNauticalBottomSheet() {
 
@@ -352,7 +353,7 @@ class NauticalAdvancedSettingsBottomSheet : BaseNauticalBottomSheet() {
                     }
                 }
                 .setNegativeButton(R.string.shared_string_cancel, null)
-                .show()
+                .showWithNightTreatment()
         }
 
         updateChart()

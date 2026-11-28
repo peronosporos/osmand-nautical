@@ -23,6 +23,7 @@ import net.osmand.plus.R
 import net.osmand.plus.base.BaseOsmAndFragment
 import java.io.File
 import java.util.Locale
+import net.osmand.plus.plugins.nautical.ui.showWithNightTreatment
 
 class MarineRasterManagerFragment : BaseOsmAndFragment() {
 
@@ -127,7 +128,7 @@ class MarineRasterManagerFragment : BaseOsmAndFragment() {
                 }
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private inner class RasterFilesAdapter(

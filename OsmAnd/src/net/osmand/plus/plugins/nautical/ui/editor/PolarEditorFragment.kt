@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.viewmodel.PolarEditorViewModel
 import net.osmand.plus.plugins.nautical.viewmodel.SailingPerformanceSettingsViewModel
+import net.osmand.plus.plugins.nautical.ui.showWithNightTreatment
 
 class PolarEditorFragment : Fragment() {
 
@@ -132,7 +133,7 @@ class PolarEditorFragment : Fragment() {
             .setItems(names) { _, which ->
                 vm.switchActivePolar(names[which])
             }
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun observeViewModel() {
@@ -208,6 +209,6 @@ class PolarEditorFragment : Fragment() {
             .setItems(names) { _, which ->
                 viewModel.setSelectedTws(twsOptions[which])
             }
-            .show()
+            .showWithNightTreatment()
     }
 }

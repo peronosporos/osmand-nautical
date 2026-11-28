@@ -17,6 +17,7 @@ import net.osmand.plus.plugins.nautical.mob.viewmodel.MobViewModel
 import net.osmand.plus.plugins.nautical.ui.INauticalHudHeader
 import net.osmand.plus.utils.AndroidUtils
 import java.util.concurrent.TimeUnit
+import net.osmand.plus.plugins.nautical.ui.showWithNightTreatment
 
 /**
  * High-visibility emergency header for MOB scenarios.
@@ -170,7 +171,7 @@ class MobEmergencyHeaderView @JvmOverloads constructor(
                     2 -> viewModel?.requestScharnowTurn()
                 }
             }
-            .show()
+            .showWithNightTreatment()
     }
 
     fun updateState(state: MobUiState) {

@@ -102,7 +102,7 @@ class NauticalTechnicalStatsFragment : BaseOsmAndFragment() {
                 if (port.isNotEmpty()) NauticalPlugin.engine?.controlManager?.updateVesselDesign("design.port", port)
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun showDimensionEditDialog() {
@@ -137,7 +137,7 @@ class NauticalTechnicalStatsFragment : BaseOsmAndFragment() {
                 }
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun showEditDesignDialog(label: String, path: String) {
@@ -156,7 +156,7 @@ class NauticalTechnicalStatsFragment : BaseOsmAndFragment() {
                 }
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun updateStats(root: View, state: MarineState) {

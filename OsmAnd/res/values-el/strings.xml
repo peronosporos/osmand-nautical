@@ -6488,7 +6488,7 @@
     <string name="nautical_activate_autopilot_route">Ενεργοποίηση Διαδρομής στον Αυτόματο Πιλότο</string>
     <string name="nautical_skip_waypoint">Παράκαμψη Σημείου Διαδρομής</string>
     <string name="nautical_export_gpx">Εξαγωγή GPX</string>
-    <string name="nautical_waypoint_skipped">Το σημείο παρακάμφθηκε — προώθηση στο επόμενο σκέλος</string>
+    <string name="nautical_waypoint_skipped">Το σημείο παρακάμφθηκε, προώθηση στο επόμενο σκέλος</string>
     <string name="nautical_gpx_exported">Η διαδρομή GPX εξήχθη επιτυχώς</string>
     <string name="nautical_pin_update_location">Επανατοποθέτηση στην Τρέχουσα Θέση</string>
     <string name="nautical_pin_clear_action">Εκκαθάριση Σημαδούρας</string>
@@ -6498,7 +6498,7 @@
     <string name="nautical_pin_options_title">Επιλογές Σημαδούρας Εκκίνησης</string>
     <string name="nautical_routing_failed">Ο υπολογισμός μετεωρολογικής διαδρομής απέτυχε</string>
     <string name="nautical_telemetry_widget_config">Διαμόρφωση Εμφανιζόμενων Μετρήσεων</string>
-    <string name="nautical_routing_using_live_wind">Υπολογισμός διαδρομής με ζωντανή τηλεμετρία ανέμου — δεν έχει φορτωθεί πρόγνωση GRIB</string>
+    <string name="nautical_routing_using_live_wind">Υπολογισμός διαδρομής με ζωντανή τηλεμετρία ανέμου, δεν έχει φορτωθεί πρόγνωση GRIB</string>
     <string name="nautical_routing_no_wind_data">Η μετεωρολογική διαδρομή απαιτεί δεδομένα ανέμου GRIB ή ζωντανή τηλεμετρία ανέμου</string>
     <string name="nautical_route_summary_title">Σύνοψη Σχεδίου Πλου</string>
     <string name="nautical_route_summary_tacks">Τακ: %1$d • Υποστροφές: %2$d</string>
@@ -8004,7 +8004,7 @@
     <string name="nautical_sk_exported_description">Εξήχθη από το OsmAnd Nautical</string>
     <string name="nautical_sk_updated_description">Ενημερώθηκε από το OsmAnd Nautical</string>
     <string name="nautical_crash_recovery_notes">ΑΝΑΚΑΜΨΗ ΑΠΟ ΚΑΤΑΡΡΕΥΣΗ: %1$s\n%2$s</string>
-    <string name="nautical_maneuver_no_wind">Δεν υπάρχουν ενεργά δεδομένα ανέμου — αδύνατος ο προγραμματισμός λάβρου/γύρου</string>
+    <string name="nautical_maneuver_no_wind">Δεν υπάρχουν ενεργά δεδομένα ανέμου, αδύνατος ο προγραμματισμός λάβρου/γύρου</string>
     <string name="nautical_banner_remote_berth_mirror">ΚΑΘΡΕΦΤΗΣ ΕΞΕΔΡΑΣ: %1$s (συνδεθείτε από πλοηγό browser στο Wi-Fi)</string>
     <string name="nautical_banner_resumed_course">Επαναφορά αρχικής πορείας</string>
     <string name="nautical_banner_auto_tacking">Αυτόματος λάβρος %1$s</string>

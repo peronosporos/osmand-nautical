@@ -153,7 +153,7 @@ class NauticalBuddyListFragment : BaseOsmAndFragment() {
                 app.showToastMessage(getString(R.string.nautical_removed_from_buddies, mmsi.toString()))
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun showAddBuddyDialog() {
@@ -185,7 +185,7 @@ class NauticalBuddyListFragment : BaseOsmAndFragment() {
                  showManualMmsiDialog()
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun showManualMmsiDialog() {
@@ -217,7 +217,7 @@ class NauticalBuddyListFragment : BaseOsmAndFragment() {
                 }
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private class BuddyAdapter(

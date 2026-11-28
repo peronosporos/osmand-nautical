@@ -20,6 +20,7 @@ import net.osmand.plus.plugins.nautical.hazard.engine.NavtexSubject
 import net.osmand.plus.plugins.nautical.hazard.viewmodel.NavtexFilters
 import java.text.SimpleDateFormat
 import java.util.*
+import net.osmand.plus.plugins.nautical.ui.showWithNightTreatment
 
 class NavtexListFragment : BaseOsmAndFragment() {
 
@@ -95,7 +96,7 @@ class NavtexListFragment : BaseOsmAndFragment() {
             .setNeutralButton(R.string.navtex_filter_reset_all) { _, _ ->
                 viewModel.updateFilters(NavtexFilters())
             }
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun showSubjectSelectionDialog(viewModel: net.osmand.plus.plugins.nautical.hazard.viewmodel.NavtexViewModel) {
@@ -110,7 +111,7 @@ class NavtexListFragment : BaseOsmAndFragment() {
             .setNeutralButton(R.string.navtex_filter_clear_subject) { _, _ ->
                 viewModel.setSubjectFilter(null)
             }
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun showDistanceSelectionDialog(viewModel: net.osmand.plus.plugins.nautical.hazard.viewmodel.NavtexViewModel) {
@@ -122,7 +123,7 @@ class NavtexListFragment : BaseOsmAndFragment() {
             .setItems(distances) { _, which ->
                 viewModel.setMaxDistance(values[which])
             }
-            .show()
+            .showWithNightTreatment()
     }
 
     inner class NavtexAdapter(private var items: List<NavtexMessage>) : RecyclerView.Adapter<NavtexViewHolder>() {

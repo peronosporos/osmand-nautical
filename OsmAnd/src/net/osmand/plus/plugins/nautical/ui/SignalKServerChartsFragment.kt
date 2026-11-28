@@ -135,7 +135,7 @@ class SignalKServerChartsFragment : BaseOsmAndFragment() {
                 }
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun enableChartOverlay(chart: SignalKChart) {

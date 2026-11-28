@@ -181,7 +181,7 @@ class SignalKWaypointLayer(private val mapActivity: MapActivity) : OsmandMapLaye
                 }
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     override fun onSingleTap(point: PointF, tileBox: RotatedTileBox): Boolean = false

@@ -231,7 +231,7 @@ class TacticalHudView @JvmOverloads constructor(
                 plugin.applyVesselContext(selected)
                 updateContextButton(selected)
             }
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun updateContextButton(vesselContext: VesselContext) {

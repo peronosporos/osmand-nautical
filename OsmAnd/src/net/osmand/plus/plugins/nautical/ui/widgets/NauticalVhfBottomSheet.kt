@@ -27,6 +27,7 @@ import net.osmand.plus.plugins.nautical.ui.NauticalSemanticColor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import net.osmand.plus.plugins.nautical.ui.showWithNightTreatment
 
 class NauticalVhfBottomSheet : BaseNauticalBottomSheet() {
 
@@ -76,7 +77,7 @@ class NauticalVhfBottomSheet : BaseNauticalBottomSheet() {
                     txtDesignation.text = getChannelDesignation(num)
                 }
                 .setNegativeButton(R.string.shared_string_cancel, null)
-                .show()
+                .showWithNightTreatment()
         }
 
         btnLiveAudio.setOnClickListener {

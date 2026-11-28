@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
 import net.osmand.plus.base.BaseMaterialBottomSheetDialogFragment
+import net.osmand.plus.plugins.nautical.ui.showWithNightTreatment
 
 /**
  * Bottom sheet UI for NMEA replay controls.
@@ -176,7 +177,7 @@ class NmeaPlaybackControlBottomSheet : BaseMaterialBottomSheetDialogFragment() {
                 viewModel.startPlayback(files[which])
                 view?.findViewById<TextView>(R.id.txt_filename)?.text = files[which].name
             }
-            .show()
+            .showWithNightTreatment()
     }
 
     companion object {

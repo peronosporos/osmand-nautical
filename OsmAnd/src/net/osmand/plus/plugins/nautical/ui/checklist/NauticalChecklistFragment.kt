@@ -24,6 +24,7 @@ import net.osmand.plus.base.BaseOsmAndFragment
 import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.network.SignalKChecklist
 import net.osmand.plus.plugins.nautical.network.SignalKChecklistItem
+import net.osmand.plus.plugins.nautical.ui.showWithNightTreatment
 
 class NauticalChecklistFragment : BaseOsmAndFragment() {
 
@@ -156,7 +157,7 @@ class NauticalChecklistFragment : BaseOsmAndFragment() {
                 }
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun showAddItemDialog(checklistId: String, checklist: SignalKChecklist) {
@@ -181,7 +182,7 @@ class NauticalChecklistFragment : BaseOsmAndFragment() {
                 }
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun showDeleteChecklistDialog(checklistId: String) {
@@ -196,7 +197,7 @@ class NauticalChecklistFragment : BaseOsmAndFragment() {
                 }
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun showDeleteItemDialog(checklistId: String, checklist: SignalKChecklist, itemIndex: Int) {
@@ -215,7 +216,7 @@ class NauticalChecklistFragment : BaseOsmAndFragment() {
                 }
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun updateChecklistOnServer(checklistId: String, checklist: SignalKChecklist, itemIndex: Int, isChecked: Boolean) {

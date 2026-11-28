@@ -214,7 +214,7 @@
     <string name="nautical_polar_wizard_adjust_fmt">Ajustez le TWA à %1$d° pour remplir TWS %2$s</string>
     <string name="nautical_polar_wizard_all_cells">Toutes les cellules polaires principales sont remplies. Bonne navigation !</string>
     <string name="nautical_polar_save_failed">Échec de l\'enregistrement polaire</string>
-    <string name="nautical_maneuver_no_wind">Aucune donnée de vent en direct — virement/empannage impossible à planifier</string>
+    <string name="nautical_maneuver_no_wind">Aucune donnée de vent en direct, virement/empannage impossible à planifier</string>
     <string name="nautical_no_data">Aucune donnée</string>
     <string name="nautical_banner_remote_berth_mirror">MIROIR DE BERTHAGE À DISTANCE : %1$s (connectez le navigateur de l\'équipage via Wi-Fi)</string>
     <string name="nautical_banner_resumed_course">Reprise du cap d\'origine</string>
@@ -948,7 +948,7 @@
     <string name="nautical_routing_status_error_fmt">Erreur : %1$s</string>
     <string name="nautical_weather_routing_title">Configuration du routage météo</string>
     <string name="nautical_routing_failed">Échec du calcul de la route météo</string>
-    <string name="nautical_routing_using_live_wind">Calcul de la route avec la télémétrie du vent en direct — aucune prévision GRIB chargée</string>
+    <string name="nautical_routing_using_live_wind">Calcul de la route avec la télémétrie du vent en direct, aucune prévision GRIB chargée</string>
     <string name="nautical_routing_no_wind_data">Le routage météo nécessite des données de vent GRIB ou la télémétrie du vent en direct</string>
     <string name="nautical_calculating_weather_route">Calcul de la route météo optimale…</string>
     <string name="nautical_gpx_logbook_desc_fmt">Journal de bord : %1$.1f NM parcourus • SOG moyen : %2$.1f kn (Max : %3$.1f kn) • Virement : %4$.0f%% bâbord / %5$.0f%% tribord • %6$d entrées</string>

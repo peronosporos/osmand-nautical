@@ -194,7 +194,7 @@ class NauticalContextMenuHelper(private val app: OsmandApplication) {
                                 uiAdapter.onDataSetChanged()
                                 onRequestRefresh()
                             }
-                            .show()
+                            .showWithNightTreatment()
                         true
                     }
                 }
@@ -412,7 +412,7 @@ class NauticalContextMenuHelper(private val app: OsmandApplication) {
                             app.osmandMap?.refreshMap()
                         }
                         .setNegativeButton(R.string.shared_string_cancel, null)
-                        .show()
+                        .showWithNightTreatment()
                     true
                 }
             }
@@ -488,7 +488,7 @@ class NauticalContextMenuHelper(private val app: OsmandApplication) {
                                 app.osmandMap?.refreshMap()
                             }
                             .setNegativeButton(R.string.shared_string_cancel, null)
-                            .show()
+                            .showWithNightTreatment()
                     } else {
                         tacticalStartManager?.setPortPin(pinLat, pinLon)
                         app.showToastMessage(R.string.nautical_port_pin_set)
@@ -529,7 +529,7 @@ class NauticalContextMenuHelper(private val app: OsmandApplication) {
                                 app.osmandMap?.refreshMap()
                             }
                             .setNegativeButton(R.string.shared_string_cancel, null)
-                            .show()
+                            .showWithNightTreatment()
                     } else {
                         tacticalStartManager?.setStarboardPin(pinLat, pinLon)
                         app.showToastMessage(R.string.nautical_stbd_pin_set)
@@ -588,7 +588,7 @@ class NauticalContextMenuHelper(private val app: OsmandApplication) {
                                 autopilot?.sendActiveWaypoint(lat, lon)
                                 app.showToastMessage(R.string.nautical_command_sent)
                             }
-                            .show()
+                            .showWithNightTreatment()
                     } else {
                         app.showToastMessage(R.string.nautical_error_no_gps)
                     }
@@ -669,7 +669,7 @@ class NauticalContextMenuHelper(private val app: OsmandApplication) {
                         .setItems(options) { _, which ->
                             autopilot?.setAutopilotMode(values[which])
                         }
-                        .show()
+                        .showWithNightTreatment()
                     true
                 }
             }
@@ -864,9 +864,9 @@ class NauticalContextMenuHelper(private val app: OsmandApplication) {
                                                     }
                                                 }
                                             }
-                                            .show()
+                                            .showWithNightTreatment()
                                     }
-                                    .show()
+                                    .showWithNightTreatment()
                             }
                         } else {
                             app.showToastMessage(R.string.nautical_no_routes_found_on_server)
@@ -897,7 +897,7 @@ class NauticalContextMenuHelper(private val app: OsmandApplication) {
                                         app.showToastMessage(app.getString(R.string.nautical_chart_overlay_enabled, chart.name ?: chart.identifier))
                                         app.osmandMap.refreshMap()
                                     }
-                                    .show()
+                                    .showWithNightTreatment()
                             }
                         } else {
                             app.showToastMessage(R.string.nautical_no_charts_on_server)
@@ -1059,7 +1059,7 @@ class NauticalContextMenuHelper(private val app: OsmandApplication) {
                                 .setItems(names) { _, which: Int ->
                                     loadSelection(items[which].second)
                                 }
-                                .show()
+                                .showWithNightTreatment()
                         } else {
                             val waypoints = gpx.getPointsList()
                             if (waypoints.isNotEmpty()) {

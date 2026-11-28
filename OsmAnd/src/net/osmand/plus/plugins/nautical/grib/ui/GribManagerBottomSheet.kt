@@ -27,6 +27,7 @@ import net.osmand.plus.plugins.nautical.grib.repository.GribStatus
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
+import net.osmand.plus.plugins.nautical.ui.showWithNightTreatment
 
 class GribManagerBottomSheet : BottomSheetDialogFragment() {
 
@@ -398,7 +399,7 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
                         refreshList()
                     }
                     .setNegativeButton(R.string.shared_string_no, null)
-                    .show()
+                    .showWithNightTreatment()
             }
         }
 

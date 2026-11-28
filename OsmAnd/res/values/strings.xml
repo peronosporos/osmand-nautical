@@ -363,7 +363,7 @@
     <string name="nautical_activate_autopilot_route">Activate Route in Autopilot</string>
     <string name="nautical_skip_waypoint">Skip Waypoint</string>
     <string name="nautical_export_gpx">Export GPX</string>
-    <string name="nautical_waypoint_skipped">Waypoint skipped — advancing to next leg</string>
+    <string name="nautical_waypoint_skipped">Waypoint skipped, advancing to next leg</string>
     <string name="nautical_gpx_exported">GPX route exported successfully</string>
     <string name="nautical_pin_update_location">Re-ping to Current Position</string>
     <string name="nautical_pin_clear_action">Clear Pin</string>
@@ -373,7 +373,7 @@
     <string name="nautical_pin_options_title">Start Pin Options</string>
     <string name="nautical_routing_failed">Weather routing calculation failed</string>
     <string name="nautical_telemetry_widget_config">Configure Displayed Metrics</string>
-    <string name="nautical_routing_using_live_wind">Calculating route using live wind telemetry — no GRIB forecast loaded</string>
+    <string name="nautical_routing_using_live_wind">Calculating route using live wind telemetry, no GRIB forecast loaded</string>
     <string name="nautical_routing_no_wind_data">Weather routing requires GRIB wind data or live wind telemetry</string>
     <string name="nautical_route_summary_title">Passage Plan Summary</string>
     <string name="nautical_route_summary_tacks">Tacks: %1$d • Gybes: %2$d</string>
@@ -8914,7 +8914,7 @@ Download tile maps directly, or copy them as SQLite database files to OsmAnd\'s 
     <string name="nautical_sk_exported_description">Exported from OsmAnd Nautical</string>
     <string name="nautical_sk_updated_description">Updated from OsmAnd Nautical</string>
     <string name="nautical_crash_recovery_notes">CRASH RECOVERY: %1$s\n%2$s</string>
-    <string name="nautical_maneuver_no_wind">No live wind data — tack/gybe cannot be planned</string>
+    <string name="nautical_maneuver_no_wind">No live wind data, tack/gybe cannot be planned</string>
     <string name="nautical_ais_mute_target">Mute target</string>
     <string name="nautical_ais_unmute_target">Unmute target</string>
     <string name="nautical_polar_tws_active_suffix"> (Active)</string>

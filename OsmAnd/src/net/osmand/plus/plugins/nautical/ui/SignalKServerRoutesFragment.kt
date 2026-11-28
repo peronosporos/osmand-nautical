@@ -110,7 +110,7 @@ class SignalKServerRoutesFragment : BaseOsmAndFragment() {
                 }
             }
             .setNegativeButton(R.string.shared_string_cancel, null)
-            .show()
+            .showWithNightTreatment()
     }
 
     private fun navigateWithOsmAnd(id: String, route: SignalKRoute) {

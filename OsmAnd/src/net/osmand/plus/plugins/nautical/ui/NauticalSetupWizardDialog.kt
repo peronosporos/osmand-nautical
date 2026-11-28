@@ -185,6 +185,7 @@ class NauticalSetupWizardDialog : BaseMaterialBottomSheetDialogFragment() {
 
         val dialog = builder.create()
         dialog.setOnDismissListener { manager.stopDiscovery() }
+        NauticalNightWindowHelper.applyToDialog(dialog)
         dialog.show()
 
         lifecycleScope.launch {

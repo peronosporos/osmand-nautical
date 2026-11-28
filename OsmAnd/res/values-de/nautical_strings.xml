@@ -214,7 +214,7 @@
     <string name="nautical_polar_wizard_adjust_fmt">TWA auf %1$d° ändern, um TWS %2$s zu füllen</string>
     <string name="nautical_polar_wizard_all_cells">Alle primären Polartzellen sind gefüllt. Gute Fahrt!</string>
     <string name="nautical_polar_save_failed">Polar konnte nicht gespeichert werden</string>
-    <string name="nautical_maneuver_no_wind">Keine Live-Winddaten — Wende/Halse nicht planbar</string>
+    <string name="nautical_maneuver_no_wind">Keine Live-Winddaten, Wende/Halse nicht planbar</string>
     <string name="nautical_no_data">Keine Daten</string>
     <string name="nautical_banner_remote_berth_mirror">REMOTE-LIEGEPLATZ-SPIEGEL: %1$s (Crew-Browser über WLAN verbinden)</string>
     <string name="nautical_banner_resumed_course">Ursprünglicher Kurs wieder aufgenommen</string>
@@ -948,7 +948,7 @@
     <string name="nautical_routing_status_error_fmt">Fehler: %1$s</string>
     <string name="nautical_weather_routing_title">Wetterrouting-Einrichtung</string>
     <string name="nautical_routing_failed">Berechnung der Wetterroute fehlgeschlagen</string>
-    <string name="nautical_routing_using_live_wind">Route wird mit Live-Windtelemetrie berechnet — keine GRIB-Vorhersage geladen</string>
+    <string name="nautical_routing_using_live_wind">Route wird mit Live-Windtelemetrie berechnet, keine GRIB-Vorhersage geladen</string>
     <string name="nautical_routing_no_wind_data">Wetterrouting erfordert GRIB-Winddaten oder Live-Windtelemetrie</string>
     <string name="nautical_calculating_weather_route">Optimale Wetterroute wird berechnet…</string>
     <string name="nautical_gpx_logbook_desc_fmt">Logbuch: %1$.1f NM gesegelt • Ø SOG: %2$.1f kn (Max: %3$.1f kn) • Wende: %4$.0f%% Backbord / %5$.0f%% Steuerbord • %6$d Einträge</string>
