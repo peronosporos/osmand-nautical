@@ -21,6 +21,7 @@ import net.osmand.PlatformUtil
 import net.osmand.plus.R
 import net.osmand.plus.base.BaseOsmAndFragment
 import net.osmand.plus.plugins.nautical.NauticalPlugin
+import net.osmand.plus.plugins.nautical.ui.NauticalNightWindowHelper
 import net.osmand.plus.plugins.nautical.WearOsNauticalManager
 import net.osmand.plus.plugins.nautical.engine.GpxStreamer
 import net.osmand.plus.plugins.nautical.logbook.export.LogbookCsvExporter
@@ -237,6 +238,19 @@ class MarineLogbookFragment : BaseOsmAndFragment() {
         )
 
         return view
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // This fragment lives in the My Places activity, a window that the
+        // map overlay manager never treats. Without this call the logbook
+        // tab would be a bright white screen at night.
+        NauticalNightWindowHelper.applyToFragmentHost(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        NauticalNightWindowHelper.clearFromFragmentHost(this)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
