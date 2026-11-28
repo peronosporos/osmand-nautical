@@ -88,7 +88,8 @@ class VhfChannelsTest {
 
 	@Test
 	fun parseComchaPadsShortTokensAndDedupes() {
-		assertEquals(listOf("09", "16"), VhfChannels.parseComcha("16, 9 ,16"))
+		// Dedupe keeps the FIRST occurrence, so order follows the attribute.
+		assertEquals(listOf("16", "09"), VhfChannels.parseComcha("16, 9 ,16"))
 	}
 
 	@Test
