@@ -89,14 +89,26 @@ class MarineLogbookFragment : BaseOsmAndFragment() {
         }
     }
 
+    private var repositoryMissing = false
+    private var isSummaryExpanded = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         wearOsManager = WearOsNauticalManager(requireContext())
 
+        val repository = NauticalPlugin.getInstance()?.logbookRepository
+        if (repository == null) {
+            // U42 honest degradation: the ViewModel factory used to throw
+            // IllegalStateException here, crashing the app if this fragment
+            // was ever created without the plugin's logbook repository
+            // (not reachable in normal operation since initPlugin always
+            // creates it, but a defensive crash is still a crash). The
+            // screen now shows the localized unavailable state instead.
+            repositoryMissing = true
+            return
+        }
         val factory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                val repository = NauticalPlugin.getInstance()?.logbookRepository
-                    ?: throw IllegalStateException("Logbook repository not initialized")
                 @Suppress("UNCHECKED_CAST")
                 return MarineLogbookViewModel(repository) as T
             }
@@ -111,6 +123,17 @@ class MarineLogbookFragment : BaseOsmAndFragment() {
             requireActivity().onBackPressedDispatcher.onBackPressed()
         }
         view.findViewById<TextView>(R.id.toolbar_title)?.text = getString(R.string.nautical_log_entries)
+
+        if (repositoryMissing) {
+            view.findViewById<TextView>(R.id.empty_state_text)?.setText(R.string.nautical_logbook_unavailable)
+            view.findViewById<View>(R.id.empty_view)?.visibility = View.VISIBLE
+            view.findViewById<FloatingActionButton>(R.id.add_entry_fab)?.visibility = View.GONE
+            return view
+        }
+
+        // U42: keep the voyage-summary expansion across recreation; it used
+        // to reset silently on rotation.
+        isSummaryExpanded = savedInstanceState?.getBoolean(KEY_SUMMARY_EXPANDED, true) ?: true
         
         val recyclerView: RecyclerView = view.findViewById(R.id.recycler_view)
         emptyView = view.findViewById(R.id.empty_view)
@@ -127,12 +150,15 @@ class MarineLogbookFragment : BaseOsmAndFragment() {
         val txtMaxSog = view.findViewById<TextView>(R.id.txt_summary_max_sog)
         val txtEngineSail = view.findViewById<TextView>(R.id.txt_summary_engine_sail_ratio)
 
-        var isSummaryExpanded = true
         fun toggleSummary() {
             isSummaryExpanded = !isSummaryExpanded
             layoutMetricsGrid?.visibility = if (isSummaryExpanded) View.VISIBLE else View.GONE
             btnExpandSummary?.setImageResource(if (isSummaryExpanded) R.drawable.ic_action_arrow_drop_up else R.drawable.ic_action_arrow_drop_down)
         }
+
+        // Apply the restored state to the initial view.
+        layoutMetricsGrid?.visibility = if (isSummaryExpanded) View.VISIBLE else View.GONE
+        btnExpandSummary?.setImageResource(if (isSummaryExpanded) R.drawable.ic_action_arrow_drop_up else R.drawable.ic_action_arrow_drop_down)
 
         layoutSummaryHeader?.setOnClickListener {
             toggleSummary()
@@ -215,6 +241,11 @@ class MarineLogbookFragment : BaseOsmAndFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        if (repositoryMissing) {
+            app.showToastMessage(R.string.nautical_logbook_unavailable)
+            return
+        }
 
         requireActivity().addMenuProvider(
             object : MenuProvider {
@@ -319,9 +350,15 @@ class MarineLogbookFragment : BaseOsmAndFragment() {
     @Deprecated("Deprecated in Java")
     override fun onOptionsItemSelected(item: MenuItem): Boolean = false
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_SUMMARY_EXPANDED, isSummaryExpanded)
+    }
+
     companion object {
         private const val SYNC_SERVER_ID = 0
         private const val EXPORT_CSV_ID = 1
         private const val EXPORT_GPX_ID = 2
+        private const val KEY_SUMMARY_EXPANDED = "nautical_logbook_summary_expanded"
     }
 }

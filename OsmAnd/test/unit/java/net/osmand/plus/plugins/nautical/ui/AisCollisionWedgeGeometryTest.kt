@@ -30,16 +30,11 @@ class AisCollisionWedgeGeometryTest {
         )
         assertNotNull(band)
         val b = band!!
-        assertEquals(0.0, b.first, 1e-9)
-        // The flagged set wraps through north (both slightly-west and
-        // slightly-east of 000 stay within 500 m), so the single min..max
-        // band reported by the sweep reaches far around; heading 0 itself
-        // must be the lower edge. (The pre-existing painter draws one arc
-        // min..max and does not model the wrap-around gap.)
-        assertTrue(
-            "near-north headings on both sides of 000 must be flagged",
-            b.second > 350.0
-        )
+        // The flagged set wraps through north (303..357 plus 000..060), so
+        // the U42 wrap-aware band is reported across the wrap instead of a
+        // near-full-circle min..max sweep: exactly (303, 420).
+        assertEquals(303.0, b.first, 1e-9)
+        assertEquals(420.0, b.second, 1e-9)
     }
 
     @Test
@@ -91,10 +86,52 @@ class AisCollisionWedgeGeometryTest {
         )
         assertNotNull(band)
         val b = band!!
+        // Flagged set wraps through north (345..357 plus 000..105): the
+        // wrap-aware band is exactly (345, 465), and heading 45 sits inside
+        // it as 45 + 360 = 405.
+        assertEquals(345.0, b.first, 1e-9)
+        assertEquals(465.0, b.second, 1e-9)
         assertTrue(
-            "collision heading 45 must be inside the band",
-            b.first <= 45.0 && 45.0 <= b.second
+            "collision heading 45 must be inside the wrapped band",
+            b.first <= 405.0 && 405.0 <= b.second
         )
+    }
+
+    @Test
+    fun wrappedBandDoesNotSweepTheFullCircle() {
+        // The pre-U42 band for the head-on geometry was (0, 357), a 357
+        // degree arc that painted nearly the whole compass rose including
+        // the unflagged southern gap; the wrap-aware band sweeps only the
+        // flagged northern lobes.
+        val band = AisCollisionWedgeGeometry.computeSafeHeadingBand(
+            ownSpeedMps = 5.0,
+            targetSogMps = 5.0,
+            targetCogDeg = 180.0,
+            targetBearingDeg = 0.0,
+            distM = 1000.0,
+            safeCpaM = 500.0
+        )
+        assertNotNull(band)
+        val sweep = band!!.second - band.first
+        assertTrue("wrapped band sweep must stay narrow, was $sweep", sweep <= 120.0)
+    }
+
+    @Test
+    fun unwrappedBandsKeepPlainMinMax() {
+        // Overtaking chase flags a contiguous southern band; no wrap, so
+        // the band stays a plain min..max (171, 189).
+        val band = AisCollisionWedgeGeometry.computeSafeHeadingBand(
+            ownSpeedMps = 8.0,
+            targetSogMps = 5.0,
+            targetCogDeg = 180.0,
+            targetBearingDeg = 180.0,
+            distM = 1000.0,
+            safeCpaM = 500.0
+        )
+        assertNotNull(band)
+        val b = band!!
+        assertEquals(171.0, b.first, 1e-9)
+        assertEquals(189.0, b.second, 1e-9)
     }
 
     @Test
