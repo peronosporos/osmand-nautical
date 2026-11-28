@@ -117,22 +117,30 @@ class NauticalSarConfigDialog : BottomSheetDialogFragment() {
         btnExecute.setOnClickListener {
             val engine = NauticalPlugin.engine ?: return@setOnClickListener
             val state = engine.getCurrentState()
-            
-            var startLat: Double
-            var startLon: Double
-            
+
+            var startLat: Double? = null
+            var startLon: Double? = null
+
             if (switchMob.isChecked && state.isMobActive) {
                 val mobLoc = NauticalPlugin.getInstance()?.mobViewModel?.uiState?.value?.mobLocation
                 if (mobLoc != null) {
                     startLat = mobLoc.latitude
                     startLon = mobLoc.longitude
                 } else {
-                    startLat = state.mobLatitude ?: state.latitude ?: 0.0
-                    startLon = state.mobLongitude ?: state.longitude ?: 0.0
+                    startLat = state.mobLatitude ?: state.latitude
+                    startLon = state.mobLongitude ?: state.longitude
                 }
             } else {
-                startLat = state.latitude ?: 0.0
-                startLon = state.longitude ?: 0.0
+                startLat = state.latitude
+                startLon = state.longitude
+            }
+
+            // Never fabricate a (0, 0) origin in the Gulf of Guinea: without
+            // a live fix or an MOB datum, executing would arm the autopilot
+            // on a pattern anchored nowhere near the operator.
+            if (startLat == null || startLon == null) {
+                app?.showToastMessage(R.string.nautical_sar_no_datum)
+                return@setOnClickListener
             }
 
             val spacing = inputSpacing.editText?.text?.toString()?.toDoubleOrNull() ?: 0.20

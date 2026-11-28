@@ -1524,6 +1524,7 @@
     <string name="nautical_salinity">Salinité de l\'eau</string>
     <string name="nautical_salinity_desc">Salinité de l\'eau mesurée en parties par mille (‰)</string>
     <string name="nautical_sar_pattern_name">Motif SAR</string>
+    <string name="nautical_sar_no_datum">Aucune référence de position, motif de recherche non démarré</string>
     <string name="nautical_set_drift">SET/DRFT</string>
     <string name="nautical_shallow_water_alert_contour">Profondeur sous la courbe de sécurité : %1$.1f m</string>
     <string name="nautical_shallow_water_alert_keel">EAU PEU PROFONDE ! Profondeur sous la quille : %1$.1f m</string>

@@ -29,6 +29,10 @@ class NauticalAdvancedSettingsFragment : BaseSettingsFragment(), androidx.prefer
     }
 
     override fun onPreferenceChange(preference: androidx.preference.Preference, newValue: Any?): Boolean {
+        // Summaries are initialized from the stored value in setup; keep
+        // them in sync here instead of showing the setup-time value
+        // until the screen is reopened.
+        preference.summary = newValue?.toString()
         // Allow the change to be saved first, then notify the backend
         viewLifecycleOwner.lifecycleScope.launch {
             delay(100.milliseconds) // Small debounce for batch updates

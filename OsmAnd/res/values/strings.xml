@@ -787,6 +787,7 @@
     <string name="nautical_gpx_logbook_desc_fmt">Voyage Logbook: %1$.1f NM sailed • Avg SOG: %2$.1f kn (Max: %3$.1f kn) • Tack: %4$.0f%% Port / %5$.0f%% Stbd • %6$d entries</string>
     <string name="nautical_gpx_wpt_prefix">WPT</string>
     <string name="nautical_sar_pattern_name">SAR Pattern</string>
+    <string name="nautical_sar_no_datum">No position datum, search pattern not started</string>
     <string name="nautical_vessel_flag_port">Flag/Port</string>
     <string name="nautical_vessel_callsign">Callsign</string>
     <string name="nautical_vessel_mmsi_label">MMSI</string>

@@ -7098,6 +7098,7 @@
     <string name="nautical_gpx_logbook_desc_fmt">Ημερολόγιο Πλόου: %1$.1f NM πλεύση • Μέση Ταχ. Εν Όψει: %2$.1f κόμβοι (Μέγιστη: %3$.1f) • Τάκ: %4$.0f%% Αριστ. / %5$.0f%% Δεξι. • %6$d εγγραφές</string>
     <string name="nautical_gpx_wpt_prefix">WPT</string>
     <string name="nautical_sar_pattern_name">Μοτίβο SAR</string>
+    <string name="nautical_sar_no_datum">Δεν υπάρχει σημείο αναφοράς θέσης, το μοτίβο έρευνας δεν ξεκίνησε</string>
     <string name="nautical_vessel_flag_port">Σημαία/Λιμένας</string>
     <string name="nautical_vessel_callsign">Διακριτικό</string>
     <string name="nautical_vessel_mmsi_label">MMSI</string>

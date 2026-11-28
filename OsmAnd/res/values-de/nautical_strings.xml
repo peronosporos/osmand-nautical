@@ -1524,6 +1524,7 @@
     <string name="nautical_salinity">Salzgehalt des Wassers</string>
     <string name="nautical_salinity_desc">Salzgehalt des Wassers in Promille (‰)</string>
     <string name="nautical_sar_pattern_name">SAR-Muster</string>
+    <string name="nautical_sar_no_datum">Kein Positionsdatum, Suchmuster nicht gestartet</string>
     <string name="nautical_set_drift">SET/DRFT</string>
     <string name="nautical_shallow_water_alert_contour">Tiefe unter der Sicherheitskontur: %1$.1f m</string>
     <string name="nautical_shallow_water_alert_keel">FLACHES WASSER! Tiefe unter dem Kiel: %1$.1f m</string>
