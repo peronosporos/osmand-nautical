@@ -46,7 +46,7 @@
             android:id="@+id/btn_import_polar"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/shared_string_import"
+            android:text="@string/shared_string_refresh"
             app:icon="@drawable/ic_action_import"
             app:iconTint="?attr/active_color_primary"
             android:textColor="?android:attr/textColorPrimary"

@@ -6070,4 +6070,6 @@
     <string name="shared_string_world_weather_map">Mapamundi meteorológico</string>
     <string name="nautical_ais_mute_target">Silenciar objetivo</string>
     <string name="nautical_ais_unmute_target">Quitar silencio al objetivo</string>
+    <string name="nautical_polar_tws_active_suffix"> (Activo)</string>
+    <string name="nautical_polar_tws_new_suffix"> (Nuevo)</string>
 </resources>

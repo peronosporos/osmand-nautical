@@ -6181,4 +6181,6 @@
     <string name="favorite_confirm_delete_folder">Dies wird den Ordner \"%1$s\", einschließlich geschachtelter Ordner und %2$d Lieblingspunkt(e) löschen.</string>
     <string name="nautical_ais_mute_target">Ziel stummschalten</string>
     <string name="nautical_ais_unmute_target">Stummschaltung des Ziels aufheben</string>
+    <string name="nautical_polar_tws_active_suffix"> (Aktiv)</string>
+    <string name="nautical_polar_tws_new_suffix"> (Neu)</string>
 </resources>

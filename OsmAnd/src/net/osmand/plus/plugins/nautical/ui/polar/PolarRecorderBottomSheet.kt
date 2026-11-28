@@ -21,17 +21,56 @@ import net.osmand.plus.plugins.nautical.ui.NauticalSemanticColor
 import net.osmand.plus.plugins.nautical.ui.editor.PolarCurveCanvasView
 import net.osmand.plus.plugins.nautical.ui.widgets.BaseNauticalBottomSheet
 import java.util.Locale
-import kotlin.math.abs
 
 /**
  * Process-level store so recorded scatter points and the recording flag
  * survive dismissing the sheet (previously the "save" toasted success while
  * the data was silently discarded with the fragment).
+ *
+ * Sampling also lives HERE, on the plugin scope, not in the sheet: the
+ * recorder previously collected points only while its view existed, so the
+ * "Recording" status it showed on reopen was not honest about the dismissed
+ * window (no points were gathered while the sheet was closed). Recording
+ * now continues across dismissal, matching what the flag and toasts claim.
  */
 internal object PolarScatterStore {
-    var isRecording = false
-    val points = mutableListOf<Pair<Double, Double>>()
-    const val MAX_POINTS = 500
+	val points = mutableListOf<Pair<Double, Double>>()
+	var isRecording = false
+		private set
+	const val MAX_POINTS = 500
+	private var collectJob: kotlinx.coroutines.Job? = null
+
+	fun setRecording(active: Boolean) {
+		isRecording = active
+		if (active) startCollecting() else stopCollecting()
+	}
+
+	/**
+	 * Restart the sampling loop if the flag says recording but the loop died
+	 * (e.g. the plugin scope was torn down and re-created while the flag
+	 * survived in this process-level store).
+	 */
+	fun ensureCollecting() {
+		if (isRecording) startCollecting()
+	}
+
+	private fun startCollecting() {
+		if (collectJob?.isActive == true) return
+		val scope = NauticalPlugin.getInstance()?.pluginScope ?: return
+		collectJob = scope.launch {
+			NauticalPlugin.engine?.marineStateFlow?.collectLatest { state ->
+				val sample = PolarScatterSampler.sample(state.trueWindAngle, state.speedOverGround)
+				if (sample != null) {
+					PolarScatterSampler.append(points, sample, MAX_POINTS)
+				}
+			}
+		}
+	}
+
+	private fun stopCollecting() {
+		collectJob?.cancel()
+		collectJob = null
+	}
 }
 
 class PolarRecorderBottomSheet : BaseNauticalBottomSheet() {
@@ -108,16 +147,16 @@ class PolarRecorderBottomSheet : BaseNauticalBottomSheet() {
         }
 
         btnToggleRec.setOnClickListener {
-            isRecording = !isRecording
-            PolarScatterStore.isRecording = isRecording
+            PolarScatterStore.setRecording(!isRecording)
+            isRecording = PolarScatterStore.isRecording
             updateRecordingUi()
             val msgRes = if (isRecording) R.string.nautical_polar_rec_toast_started else R.string.nautical_polar_rec_toast_paused
             NauticalPlugin.getInstance()?.application?.showToastMessage(msgRes)
         }
 
         btnStopAndSave.setOnClickListener {
+            PolarScatterStore.setRecording(false)
             isRecording = false
-            PolarScatterStore.isRecording = false
             updateRecordingUi()
             saveScatterToCsv()
         }
@@ -156,28 +195,21 @@ class PolarRecorderBottomSheet : BaseNauticalBottomSheet() {
             }
         }
 
-        // Live telemetry point recording
+        // Live UI refresh while the sheet is open. Sampling itself runs in
+        // PolarScatterStore, so recording continues when the sheet is dismissed.
         viewLifecycleOwner.lifecycleScope.launch {
-            NauticalPlugin.engine?.marineStateFlow?.collectLatest { state ->
+            NauticalPlugin.engine?.marineStateFlow?.collectLatest { _ ->
                 if (isRecording) {
-                    val twa = state.trueWindAngle?.let { Math.toDegrees(it) } // TRUE wind angle (was AWA)
-                    val sog = state.speedOverGround?.let { it * 1.94384 } // m/s to knots
-                    if (twa != null && sog != null && sog > 0.5) {
-                        val boundedTwa = abs(twa % 360.0).let { if (it > 180.0) 360.0 - it else it }
-                        recordedScatterPoints.add(Pair(boundedTwa, sog))
-                        if (recordedScatterPoints.size > PolarScatterStore.MAX_POINTS) {
-                            recordedScatterPoints.removeAt(0)
-                        }
-                        txtSampleCount.text = getString(R.string.nautical_polar_samples_count, recordedScatterPoints.size)
-                        if (showScatterOverlay) {
-                            polarCanvas.rawPoints = recordedScatterPoints.toList()
-                        }
+                    txtSampleCount.text = getString(R.string.nautical_polar_samples_count, recordedScatterPoints.size)
+                    if (showScatterOverlay) {
+                        polarCanvas.rawPoints = recordedScatterPoints.toList()
                     }
                 }
             }
         }
 
         isRecording = PolarScatterStore.isRecording
+        PolarScatterStore.ensureCollecting()
         updateRecordingUi()
         items.add(BaseBottomSheetItem.Builder().setCustomView(customView).create())
     }

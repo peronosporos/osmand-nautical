@@ -90,6 +90,32 @@ class SailInventoryAdapter(
         private val btnReef2: MaterialButton = view.findViewById(R.id.btn_reef_2)
         private val btnReef3: MaterialButton = view.findViewById(R.id.btn_reef_3)
 
+        init {
+            // Register the reef listener exactly ONCE per holder:
+            // MaterialButtonToggleGroup.addOnButtonCheckedListener is additive,
+            // so re-registering on every bind made one tap fire N callbacks
+            // (N = times this holder was bound), each sending a duplicate reef
+            // delta to the server. The bound-state guard also keeps the
+            // programmatic setChecked calls below from re-firing the callback.
+            toggleGroupReefs.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val newReef = when (checkedId) {
+                    R.id.btn_reef_0 -> 0
+                    R.id.btn_reef_1 -> 1
+                    R.id.btn_reef_2 -> 2
+                    R.id.btn_reef_3 -> 3
+                    else -> 0
+                }
+                val sailId = boundSailId
+                if (sailId != null && newReef != boundReefs) {
+                    onReefChange(sailId, newReef)
+                }
+            }
+        }
+
+        private var boundSailId: String? = null
+        private var boundReefs: Int = 0
+
         fun bind(item: SailListItem.SailItem) {
             val sail = item.sail
             val context = itemView.context
@@ -127,33 +153,22 @@ class SailInventoryAdapter(
 
             if (item.isMainsail && sail.active) {
                 layoutReefs.visibility = View.VISIBLE
-                val currentReef = sail.reefs ?: 0
+                // Update the guard state BEFORE touching the checked buttons,
+                // so the init-registered listener treats the programmatic
+                // selection below as a no-op (newReef == boundReefs).
+                boundSailId = sail.id
+                boundReefs = (sail.reefs ?: 0).coerceAtMost(3)
 
                 toggleGroupReefs.clearChecked()
-                when (currentReef) {
+                when (boundReefs) {
                     0 -> btnReef0.isChecked = true
                     1 -> btnReef1.isChecked = true
                     2 -> btnReef2.isChecked = true
-                    3 -> btnReef3.isChecked = true
                     else -> btnReef3.isChecked = true
-                }
-
-                toggleGroupReefs.addOnButtonCheckedListener { _, checkedId, isChecked ->
-                    if (isChecked) {
-                        val newReef = when (checkedId) {
-                            R.id.btn_reef_0 -> 0
-                            R.id.btn_reef_1 -> 1
-                            R.id.btn_reef_2 -> 2
-                            R.id.btn_reef_3 -> 3
-                            else -> 0
-                        }
-                        if (newReef != currentReef) {
-                            onReefChange(sail.id, newReef)
-                        }
-                    }
                 }
             } else {
                 layoutReefs.visibility = View.GONE
+                boundSailId = null
             }
         }
     }

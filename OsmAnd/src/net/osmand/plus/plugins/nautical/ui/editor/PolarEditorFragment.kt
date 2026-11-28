@@ -20,7 +20,10 @@ import net.osmand.plus.plugins.nautical.viewmodel.SailingPerformanceSettingsView
 class PolarEditorFragment : Fragment() {
 
     private lateinit var viewModel: PolarEditorViewModel
-    private lateinit var performanceViewModel: SailingPerformanceSettingsViewModel
+    // Nullable: SailingDependencyContainer.performanceRepository stays null when
+    // no nautical server IP is configured, and the previous lateinit form crashed
+    // with UninitializedPropertyAccessException on open for exactly that case.
+    private var performanceViewModel: SailingPerformanceSettingsViewModel? = null
     private lateinit var canvasView: PolarCurveCanvasView
     private lateinit var titleTextView: TextView
     private lateinit var smoothSeekBar: SeekBar
@@ -38,8 +41,8 @@ class PolarEditorFragment : Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         viewModel = ViewModelProvider(this)[PolarEditorViewModel::class.java]
-        net.osmand.plus.plugins.nautical.di.SailingDependencyContainer.performanceRepository?.let { repo ->
-            performanceViewModel = SailingPerformanceSettingsViewModel(repo)
+        performanceViewModel = net.osmand.plus.plugins.nautical.di.SailingDependencyContainer.performanceRepository?.let { repo ->
+            SailingPerformanceSettingsViewModel(repo)
         }
     }
 
@@ -86,7 +89,9 @@ class PolarEditorFragment : Fragment() {
             val protocol = if (secure) "https" else "http"
             val serverUrl = "$protocol://$ip:$port"
             
-            val polarId = performanceViewModel.availablePolars.value.entries.find { it.value.name == performanceViewModel.activePolarName.value }?.key ?: "default"
+            val polarId = performanceViewModel?.let { vm ->
+                vm.availablePolars.value.entries.find { it.value.name == vm.activePolarName.value }?.key
+            } ?: "default"
 
             viewModel.savePolarsToServer(serverUrl, polarId) { success ->
                 activity?.runOnUiThread {
@@ -97,7 +102,7 @@ class PolarEditorFragment : Fragment() {
                     }
                     (activity?.application as? net.osmand.plus.OsmandApplication)?.showToastMessage(msg)
                     if (success) {
-                         performanceViewModel.refreshPolars()
+                         performanceViewModel?.refreshPolars()
                     }
                 }
             }
@@ -108,16 +113,14 @@ class PolarEditorFragment : Fragment() {
         }
         
         btnImportPolar.setOnClickListener {
-            if (::performanceViewModel.isInitialized) {
-                performanceViewModel.refreshPolars()
-            }
+            performanceViewModel?.refreshPolars()
             (activity?.application as? net.osmand.plus.OsmandApplication)?.showToastMessage(getString(net.osmand.plus.R.string.nautical_toast_polar_refreshing))
         }
     }
 
     private fun showPolarLibrary() {
-        if (!::performanceViewModel.isInitialized) return
-        val polars = performanceViewModel.availablePolars.value
+        val vm = performanceViewModel ?: return
+        val polars = vm.availablePolars.value
         if (polars.isEmpty()) {
             (activity?.application as? net.osmand.plus.OsmandApplication)?.showToastMessage(getString(net.osmand.plus.R.string.nautical_toast_no_polars))
             return
@@ -127,7 +130,7 @@ class PolarEditorFragment : Fragment() {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.nautical_polar_select_profile)
             .setItems(names) { _, which ->
-                performanceViewModel.switchActivePolar(names[which])
+                vm.switchActivePolar(names[which])
             }
             .show()
     }
@@ -167,10 +170,19 @@ class PolarEditorFragment : Fragment() {
             }
         }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            performanceViewModel.isConnected.collectLatest { connected ->
-                if (!connected) {
-                    (activity?.application as? net.osmand.plus.OsmandApplication)?.showToastMessage(getString(net.osmand.plus.R.string.nautical_toast_perf_repo_offline))
+        // isConnected is a StateFlow with initialValue=false, so a plain
+        // collector toasts "offline" on every open even while the server is
+        // streaming. Only a genuine connected -> disconnected transition
+        // is worth announcing.
+        performanceViewModel?.let { vm ->
+            viewLifecycleOwner.lifecycleScope.launch {
+                var seenConnected = false
+                vm.isConnected.collectLatest { connected ->
+                    if (connected) {
+                        seenConnected = true
+                    } else if (seenConnected) {
+                        (activity?.application as? net.osmand.plus.OsmandApplication)?.showToastMessage(getString(net.osmand.plus.R.string.nautical_toast_perf_repo_offline))
+                    }
                 }
             }
         }
@@ -187,7 +199,7 @@ class PolarEditorFragment : Fragment() {
 
         val names = twsOptions.map { tws ->
             val hasData = availableTws.any { kotlin.math.abs(it - tws) < 0.1 }
-            val suffix = if (hasData) " (Active)" else " (New)"
+            val suffix = getString(if (hasData) R.string.nautical_polar_tws_active_suffix else R.string.nautical_polar_tws_new_suffix)
             "$tws ${getString(R.string.nautical_unit_knots)}$suffix"
         }.toTypedArray()
         

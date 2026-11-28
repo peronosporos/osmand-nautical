@@ -6130,4 +6130,6 @@
     <string name="ais_own_object_description">Si votre navire est équipé d\'un émetteur AIS, son signal sera reçu en même temps que ceux des autres navires équipés d\'un AIS. Le traitement particulier du signal AIS de votre navire est défini ici.</string>
     <string name="nautical_ais_mute_target">Couper le son de la cible</string>
     <string name="nautical_ais_unmute_target">Rétablir le son de la cible</string>
+    <string name="nautical_polar_tws_active_suffix"> (Actif)</string>
+    <string name="nautical_polar_tws_new_suffix"> (Nouveau)</string>
 </resources>

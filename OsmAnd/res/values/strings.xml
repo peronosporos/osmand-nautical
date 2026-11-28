@@ -8917,4 +8917,6 @@ Download tile maps directly, or copy them as SQLite database files to OsmAnd\'s 
     <string name="nautical_maneuver_no_wind">No live wind data — tack/gybe cannot be planned</string>
     <string name="nautical_ais_mute_target">Mute target</string>
     <string name="nautical_ais_unmute_target">Unmute target</string>
+    <string name="nautical_polar_tws_active_suffix"> (Active)</string>
+    <string name="nautical_polar_tws_new_suffix"> (New)</string>
 </resources>
