@@ -8925,4 +8925,6 @@ Download tile maps directly, or copy them as SQLite database files to OsmAnd\'s 
     <string name="nautical_vhf_history_empty">No transmissions recorded yet</string>
     <string name="nautical_logbook_no_position">Entry not saved: no position available yet</string>
     <string name="nautical_logbook_unavailable">Logbook is not available</string>
+    <string name="nautical_buddy_already_exists">%1$s is already an AIS buddy</string>
+    <string name="nautical_buddy_own_mmsi">That is your own MMSI</string>
 </resources>

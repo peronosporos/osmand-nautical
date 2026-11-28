@@ -151,13 +151,20 @@ class SailInventoryAdapter(
                 onSailToggle(sail)
             }
 
-            if (item.isMainsail && sail.active) {
+            val maxReefs = SailReefs.effectiveMaxReefs(sail.maxReefs)
+            if (item.isMainsail && sail.active && SailReefs.isSelectorVisible(sail.maxReefs)) {
                 layoutReefs.visibility = View.VISIBLE
+                // Hide reef buttons beyond this sail's capacity so a sail
+                // whose Signal K metadata says maxReefs = 2 cannot be reefed
+                // to 3 through the UI (U41 maxReefs enforcement).
+                btnReef1.visibility = if (maxReefs >= 1) View.VISIBLE else View.GONE
+                btnReef2.visibility = if (maxReefs >= 2) View.VISIBLE else View.GONE
+                btnReef3.visibility = if (maxReefs >= 3) View.VISIBLE else View.GONE
                 // Update the guard state BEFORE touching the checked buttons,
                 // so the init-registered listener treats the programmatic
                 // selection below as a no-op (newReef == boundReefs).
                 boundSailId = sail.id
-                boundReefs = (sail.reefs ?: 0).coerceAtMost(3)
+                boundReefs = SailReefs.clampReefs(sail.reefs, sail.maxReefs)
 
                 toggleGroupReefs.clearChecked()
                 when (boundReefs) {

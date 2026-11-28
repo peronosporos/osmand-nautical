@@ -48,25 +48,39 @@ class NauticalSetupWizardDialog : BaseMaterialBottomSheetDialogFragment() {
         val btnTestConnection = view.findViewById<Button>(R.id.btn_test_connection)
 
         val nmeaSourceSpinner = view.findViewById<AutoCompleteTextView>(R.id.nmea_source_spinner)
-        val nmeaSources = net.osmand.plus.settings.enums.NmeaSource.entries.map { it.name }
+        // U41: the spinners previously showed raw developer-facing enum names
+        // ("SIGNALK", "CONVENTIONAL"), ignoring the localized titles the
+        // enums already carry; the wizard now displays and parses those
+        // localized titles so the step reads correctly in every locale.
+        val nmeaSources = net.osmand.plus.settings.enums.NmeaSource.entries.map { getString(it.getTitleId()) }
         val nmeaAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, nmeaSources)
         nmeaSourceSpinner.setAdapter(nmeaAdapter)
-        nmeaSourceSpinner.setText(settings.NAUTICAL_NMEA_SOURCE.get().name, false)
+        nmeaSourceSpinner.setText(getString(settings.NAUTICAL_NMEA_SOURCE.get().getTitleId()), false)
 
         // Setup Vessel Type Spinner
-        val types = VesselType.entries.map { it.name }
+        val types = VesselType.entries.map { getString(it.getTitleId()) }
         val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, types)
         vesselTypeSpinner.setAdapter(adapter)
-        vesselTypeSpinner.setText(settings.NAUTICAL_VESSEL_TYPE.get().name, false)
+        vesselTypeSpinner.setText(getString(settings.NAUTICAL_VESSEL_TYPE.get().getTitleId()), false)
 
-        vesselDraftEdit.setText(settings.NAUTICAL_VESSEL_DRAFT.get().toString())
-        vesselAirDraftEdit.setText(settings.NAUTICAL_AIR_DRAFT.get().toString())
-        vesselMmsiEdit.setText(settings.NAUTICAL_AIS_OWN_MMSI.get().toString())
-        serverIpEdit.setText(settings.NAUTICAL_SERVER_IP.get())
-        serverPortEdit.setText(settings.NAUTICAL_SERVER_PORT.get())
-        serverSecureSwitch.isChecked = settings.NAUTICAL_USE_SECURE_CONNECTION.get()
+        val savedState = savedInstanceState
+        vesselDraftEdit.setText(savedState?.getString(WIZARD_DRAFT) ?: settings.NAUTICAL_VESSEL_DRAFT.get().toString())
+        vesselAirDraftEdit.setText(savedState?.getString(WIZARD_AIR_DRAFT) ?: settings.NAUTICAL_AIR_DRAFT.get().toString())
+        vesselMmsiEdit.setText(savedState?.getString(WIZARD_MMSI) ?: settings.NAUTICAL_AIS_OWN_MMSI.get().toString())
+        serverIpEdit.setText(savedState?.getString(WIZARD_SERVER_IP) ?: settings.NAUTICAL_SERVER_IP.get())
+        serverPortEdit.setText(savedState?.getString(WIZARD_SERVER_PORT) ?: settings.NAUTICAL_SERVER_PORT.get())
+        serverSecureSwitch.isChecked = savedState?.getBoolean(WIZARD_SERVER_SECURE)
+            ?: settings.NAUTICAL_USE_SECURE_CONNECTION.get()
         authTokenLayout.visibility = if (serverSecureSwitch.isChecked) View.VISIBLE else View.GONE
-        authTokenEdit.setText(settings.NAUTICAL_SIGNAL_K_AUTH_TOKEN.get())
+        authTokenEdit.setText(savedState?.getString(WIZARD_AUTH_TOKEN) ?: settings.NAUTICAL_SIGNAL_K_AUTH_TOKEN.get())
+
+        // U41: the wizard step was lost on recreation (rotation), silently
+        // restarting the user at step 0; restore it.
+        currentStep = savedState?.getInt(WIZARD_STEP, 0) ?: 0
+        if (currentStep > 0) {
+            switcher.displayedChild = currentStep
+            updateButtons()
+        }
 
         serverSecureSwitch.setOnCheckedChangeListener { _, isChecked ->
             authTokenLayout.visibility = if (isChecked) View.VISIBLE else View.GONE
@@ -101,12 +115,12 @@ class NauticalSetupWizardDialog : BaseMaterialBottomSheetDialogFragment() {
             } else {
                 // Save everything and finish
                 val typedType = vesselTypeSpinner.text.toString().trim()
-                val selectedType = runCatching { VesselType.valueOf(typedType) }.getOrNull()
+                val selectedType = VesselType.entries.find { getString(it.getTitleId()) == typedType }
                     ?: settings.NAUTICAL_VESSEL_TYPE.get().also {
                         app.showToastMessage(R.string.shared_string_invalid_value)
                     }
                 val typedNmea = nmeaSourceSpinner.text.toString().trim()
-                val selectedNmea = runCatching { net.osmand.plus.settings.enums.NmeaSource.valueOf(typedNmea) }.getOrNull()
+                val selectedNmea = net.osmand.plus.settings.enums.NmeaSource.entries.find { getString(it.getTitleId()) == typedNmea }
                     ?: settings.NAUTICAL_NMEA_SOURCE.get().also {
                         app.showToastMessage(R.string.shared_string_invalid_value)
                     }
@@ -242,8 +256,30 @@ class NauticalSetupWizardDialog : BaseMaterialBottomSheetDialogFragment() {
         btnNext.text = if (currentStep == 2) getString(R.string.nautical_wizard_finish) else getString(R.string.nautical_wizard_next)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(WIZARD_STEP, currentStep)
+        view?.let { v ->
+            outState.putString(WIZARD_DRAFT, v.findViewById<EditText>(R.id.vessel_draft)?.text?.toString())
+            outState.putString(WIZARD_AIR_DRAFT, v.findViewById<EditText>(R.id.vessel_air_draft)?.text?.toString())
+            outState.putString(WIZARD_MMSI, v.findViewById<EditText>(R.id.vessel_mmsi)?.text?.toString())
+            outState.putString(WIZARD_SERVER_IP, v.findViewById<EditText>(R.id.server_ip)?.text?.toString())
+            outState.putString(WIZARD_SERVER_PORT, v.findViewById<EditText>(R.id.server_port)?.text?.toString())
+            outState.putBoolean(WIZARD_SERVER_SECURE, v.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.server_secure)?.isChecked == true)
+            outState.putString(WIZARD_AUTH_TOKEN, v.findViewById<EditText>(R.id.auth_token)?.text?.toString())
+        }
+    }
+
     companion object {
         const val TAG = "NauticalSetupWizardDialog"
+        private const val WIZARD_STEP = "nautical_wizard_step"
+        private const val WIZARD_DRAFT = "nautical_wizard_draft"
+        private const val WIZARD_AIR_DRAFT = "nautical_wizard_air_draft"
+        private const val WIZARD_MMSI = "nautical_wizard_mmsi"
+        private const val WIZARD_SERVER_IP = "nautical_wizard_server_ip"
+        private const val WIZARD_SERVER_PORT = "nautical_wizard_server_port"
+        private const val WIZARD_SERVER_SECURE = "nautical_wizard_server_secure"
+        private const val WIZARD_AUTH_TOKEN = "nautical_wizard_auth_token"
         fun show(fm: androidx.fragment.app.FragmentManager) {
             NauticalSetupWizardDialog().show(fm, TAG)
         }

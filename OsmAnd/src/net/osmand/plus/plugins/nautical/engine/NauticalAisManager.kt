@@ -132,6 +132,21 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
         // Restore per-target track toggles so they survive restarts (same prefs file as buddies).
         val savedTracks = sp.getStringSet("ais_tracks", emptySet()) ?: emptySet()
         enabledTrackMmsis.addAll(savedTracks.mapNotNull { it.toIntOrNull() })
+        // Restore the persisted trail points for those toggles, so a track
+        // that was enabled before the restart draws its history again
+        // instead of starting empty while showing as enabled.
+        for (mmsi in enabledTrackMmsis.toList()) {
+            val saved = sp.getString(AisTrailCodec.prefKey(mmsi), null)
+            val decoded = AisTrailCodec.decode(saved)
+            if (decoded.isNotEmpty()) {
+                val list = targetBreadcrumbs.getOrPut(mmsi) { mutableListOf() }
+                synchronized(list) {
+                    if (list.isEmpty()) {
+                        list.addAll(decoded)
+                    }
+                }
+            }
+        }
         startLoops()
         observeCapabilities()
     }
@@ -670,7 +685,33 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
                 }
             }
         }
+        // Persist trails only for targets whose track the user enabled, so
+        // the drawn track survives an app restart instead of restarting
+        // empty while its toggle stays on. Writes are throttled per target.
+        if (enabledTrackMmsis.contains(mmsi)) {
+            persistTrail(mmsi)
+        }
     }
+
+    private val trailLastPersistMs = java.util.Collections.synchronizedMap(mutableMapOf<Int, Long>())
+    private val trailPersistIntervalMs = 5000L
+
+    private fun persistTrail(mmsi: Int, immediate: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!immediate) {
+            val last = trailLastPersistMs[mmsi] ?: 0L
+            if (now - last < trailPersistIntervalMs) return
+        }
+        trailLastPersistMs[mmsi] = now
+        val points = getBreadcrumbs(mmsi)
+        val sp = app.getSharedPreferences("nautical_buddies_pref", Context.MODE_PRIVATE)
+        if (points.isEmpty()) {
+            sp.edit().remove(AisTrailCodec.prefKey(mmsi)).apply()
+        } else {
+            sp.edit().putString(AisTrailCodec.prefKey(mmsi), AisTrailCodec.encode(points)).apply()
+        }
+    }
+
 
     fun getBreadcrumbs(mmsi: Int): List<Pair<Double, Double>> {
         val list = targetBreadcrumbs[mmsi] ?: return emptyList()
@@ -682,6 +723,7 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
     fun setTrackEnabled(mmsi: Int, enabled: Boolean) {
         if (enabled) {
             enabledTrackMmsis.add(mmsi)
+            persistTrail(mmsi, immediate = true)
         } else {
             enabledTrackMmsis.remove(mmsi)
         }
@@ -695,6 +737,7 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
             false
         } else {
             enabledTrackMmsis.add(mmsi)
+            persistTrail(mmsi, immediate = true)
             true
         }
         persistTrackMmsis()

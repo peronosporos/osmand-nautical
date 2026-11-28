@@ -2201,4 +2201,6 @@
     <string name="s63_sa_cert_expired">El certificado del Scheme Administrator de S-63 ha caducado (SSE 22)</string>
     <string name="nautical_s63_auth_warning">La carta %1$s no está autenticada por el IHO como Scheme Administrator (SSE 26)</string>
     <string name="nautical_s63_auth_rejected">La carta %1$s no superó la autenticación de datos S-63 y no se cargó</string>
+    <string name="nautical_buddy_already_exists">%1$s ya es un amigo AIS</string>
+    <string name="nautical_buddy_own_mmsi">Ese es su propio MMSI</string>
 </resources>

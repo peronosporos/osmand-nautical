@@ -8171,4 +8171,6 @@
     <string name="nautical_vhf_history_empty">Δεν έχουν καταγραφεί εκπομπές ακόμα</string>
     <string name="nautical_logbook_no_position">Η καταγραφή δεν αποθηκεύτηκε: δεν υπάρχει διαθέσιμη θέση ακόμα</string>
     <string name="nautical_logbook_unavailable">Το ημερολόγιο δεν είναι διαθέσιμο</string>
+    <string name="nautical_buddy_already_exists">Το %1$s είναι ήδη φίλος AIS</string>
+    <string name="nautical_buddy_own_mmsi">Αυτό είναι το δικό σας MMSI</string>
 </resources>
