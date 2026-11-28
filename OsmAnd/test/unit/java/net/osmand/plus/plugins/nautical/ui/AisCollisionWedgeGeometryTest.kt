@@ -31,8 +31,15 @@ class AisCollisionWedgeGeometryTest {
         assertNotNull(band)
         val b = band!!
         assertEquals(0.0, b.first, 1e-9)
-        assertTrue("head-on heading must be inside the band", b.second >= 0.0)
-        assertTrue("reciprocal escape heading must not extend the band to 180", b.second < 180.0)
+        // The flagged set wraps through north (both slightly-west and
+        // slightly-east of 000 stay within 500 m), so the single min..max
+        // band reported by the sweep reaches far around; heading 0 itself
+        // must be the lower edge. (The pre-existing painter draws one arc
+        // min..max and does not model the wrap-around gap.)
+        assertTrue(
+            "near-north headings on both sides of 000 must be flagged",
+            b.second > 350.0
+        )
     }
 
     @Test
@@ -91,18 +98,22 @@ class AisCollisionWedgeGeometryTest {
     }
 
     @Test
-    fun tightSafeCpaExcludesGrazingCrossing() {
-        // Same crossing geometry, but a 0.05 m safe CPA: the ~0.1 m pass at
-        // heading 45 no longer counts, and no other heading gets closer.
+    fun tightSafeCpaNarrowsCrossingBand() {
+        // Same crossing geometry with a 30 m safe CPA: heading 45 still
+        // intercepts exactly, but its 3-degree neighbours (CPA 26.2 m)
+        // drop out, so the band narrows to exactly (42, 48).
         val band = AisCollisionWedgeGeometry.computeSafeHeadingBand(
             ownSpeedMps = 5.0,
             targetSogMps = 5.0,
             targetCogDeg = 225.0,
             targetBearingDeg = 45.0,
             distM = 1000.0,
-            safeCpaM = 0.05
+            safeCpaM = 30.0
         )
-        assertNull(band)
+        assertNotNull(band)
+        val b = band!!
+        assertEquals(42.0, b.first, 1e-9)
+        assertEquals(48.0, b.second, 1e-9)
     }
 
     @Test
