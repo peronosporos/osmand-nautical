@@ -308,7 +308,7 @@ class NauticalTargetPicker : BottomSheetDialogFragment() {
         val cpaDist = plugin.aisCpaWarningDistance.get().toDouble()
         val cpaWarningTimeMinutes = plugin.aisCpaWarningTime.get().toDouble()
         val tcpaSec = ais.cpa.tcpa * 3600.0
-        return (ais.cpa.tcpa > 0 && AisCpaThreatRules.isThreat(ais.cpa.cpa, tcpaSec, cpaDist, cpaWarningTimeMinutes) && ais.cpa.t1 >= 0 && ais.cpa.t2 >= 0)
+        return (ais.cpa.tcpa > 0 && AisCpaThreatRules.isThreat(ais.cpa.cpa.toDouble(), tcpaSec, cpaDist, cpaWarningTimeMinutes) && ais.cpa.t1 >= 0 && ais.cpa.t2 >= 0)
     }
 
     private fun selectBitmap(type: AisObjType): Int {

@@ -391,7 +391,7 @@ class NauticalAisLayer(
             val extras = manager.getAisExtras(ais.mmsi)
             val hasCpaWarning = extras.hasCpaWarning
             val isThreatDist = ais.cpa.valid && ais.cpa.cpa <= cpaWarningDist
-            val isThreatTime = ais.cpa.valid && AisCpaThreatRules.isThreat(ais.cpa.cpa, ais.cpa.tcpa * 3600.0, cpaWarningDist, cpaWarningTimeMinutes)
+            val isThreatTime = ais.cpa.valid && AisCpaThreatRules.isThreat(ais.cpa.cpa.toDouble(), ais.cpa.tcpa * 3600.0, cpaWarningDist, cpaWarningTimeMinutes)
             val isDangerous = hasCpaWarning || (extras.threatLevel >= 2) || (ais.isMovable() && isThreatDist && isThreatTime && ais.cpa.t1 >= 0 && ais.cpa.t2 >= 0)
 
             if (!isDangerous && !hasCpaWarning) continue

@@ -817,7 +817,7 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
 
             val isThreatTimeValid = obj.cpa.valid && obj.cpa.tcpa > 0 && obj.cpa.t1 >= 0 && obj.cpa.t2 >= 0
             val isThreatDistance = obj.cpa.valid && obj.cpa.cpa <= cpaDist
-            val isThreat = tcpaSec != null && AisCpaThreatRules.isThreat(obj.cpa.cpa, tcpaSec, cpaDist, cpaWarningTimeMinutes)
+            val isThreat = tcpaSec != null && AisCpaThreatRules.isThreat(obj.cpa.cpa.toDouble(), tcpaSec, cpaDist, cpaWarningTimeMinutes)
             val isDangerous = extras.hasCpaWarning || (obj.isMovable() && isThreatTimeValid && isThreatDistance && isThreat)
 
             val vesselName = obj.shipName?.trim().takeIf { !it.isNullOrEmpty() } ?: "MMSI: ${obj.mmsi}"

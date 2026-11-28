@@ -200,7 +200,7 @@ class NauticalAisObjectDrawable(
         val cpaWarningTimeMinutes = plugin.aisCpaWarningTime.get().toDouble()
         val tcpa = cpa.tcpa
         val tcpaSeconds = tcpa * 3600.0
-        return (tcpa > 0 && AisCpaThreatRules.isThreat(cpa.cpa, tcpaSeconds, cpaWarningDistance, cpaWarningTimeMinutes) && cpa.t1 >= 0 && cpa.t2 >= 0)
+        return (tcpa > 0 && AisCpaThreatRules.isThreat(cpa.cpa.toDouble(), tcpaSeconds, cpaWarningDistance, cpaWarningTimeMinutes) && cpa.t1 >= 0 && cpa.t2 >= 0)
     }
 
     private fun getPredictorDistanceMeters(): Float {
