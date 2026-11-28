@@ -30,6 +30,7 @@ class NauticalChecklistFragment : BaseOsmAndFragment() {
 
     companion object {
         fun show(fragmentManager: FragmentManager) {
+            if (fragmentManager.isStateSaved) return
             val fragment = NauticalChecklistFragment()
             fragmentManager.beginTransaction()
                 .add(R.id.fragmentContainer, fragment, "nautical_checklists")

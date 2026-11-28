@@ -23,6 +23,7 @@ class NauticalToolCenterDialog : BaseMaterialBottomSheetDialogFragment() {
     companion object {
         const val TAG = "NauticalToolCenterDialog"
         fun show(fragmentManager: FragmentManager) {
+            if (fragmentManager.isStateSaved) return
             NauticalToolCenterDialog().show(fragmentManager, TAG)
         }
     }
@@ -95,7 +96,9 @@ class NauticalToolCenterDialog : BaseMaterialBottomSheetDialogFragment() {
             ToolItem(getString(R.string.nautical_ais_targets_title), R.drawable.ic_action_motorboat) {
                 val aisObjects = NauticalPlugin.getInstance()?.aisManager?.getAisObjects() ?: emptyList()
                 if (aisObjects.isNotEmpty()) {
-                    NauticalTargetPicker.newInstance(aisObjects).show(parentFragmentManager, "ais_target_picker")
+                    if (!parentFragmentManager.isStateSaved) {
+                        NauticalTargetPicker.newInstance(aisObjects).show(parentFragmentManager, "ais_target_picker")
+                    }
                 } else {
                     BaseSettingsFragment.showInstance(requireActivity(), SettingsScreenType.NAUTICAL_AIS_BUDDIES)
                 }

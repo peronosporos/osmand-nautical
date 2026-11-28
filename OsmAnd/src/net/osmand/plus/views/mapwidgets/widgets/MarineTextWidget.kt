@@ -120,8 +120,11 @@ class MarineTextWidget(
                         net.osmand.plus.plugins.nautical.ui.VhfChannelPickerDialog.show(mapActivity.supportFragmentManager)
                     }
                     else -> {
-                        val dialog = NauticalDataBottomSheet.newInstance(this.widgetType)
-                        dialog.show(mapActivity.supportFragmentManager, "nautical_graph")
+                        val fm = mapActivity.supportFragmentManager
+                        if (!fm.isStateSaved) {
+                            val dialog = NauticalDataBottomSheet.newInstance(this.widgetType)
+                            dialog.show(fm, "nautical_graph")
+                        }
                     }
                 }
             }

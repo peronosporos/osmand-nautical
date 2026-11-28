@@ -266,7 +266,9 @@ class NauticalPilotBottomSheet : BaseNauticalBottomSheet() {
         // Settings gear button
         btnSettingsGear.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            NauticalAdvancedSettingsBottomSheet.newInstance().show(parentFragmentManager, "advanced_settings")
+            if (!parentFragmentManager.isStateSaved) {
+                NauticalAdvancedSettingsBottomSheet.newInstance().show(parentFragmentManager, "advanced_settings")
+            }
         }
 
         // Lock course touch guard

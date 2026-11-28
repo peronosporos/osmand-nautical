@@ -282,6 +282,7 @@ class NauticalSetupWizardDialog : BaseMaterialBottomSheetDialogFragment() {
         private const val WIZARD_SERVER_SECURE = "nautical_wizard_server_secure"
         private const val WIZARD_AUTH_TOKEN = "nautical_wizard_auth_token"
         fun show(fm: androidx.fragment.app.FragmentManager) {
+            if (fm.isStateSaved) return
             NauticalSetupWizardDialog().show(fm, TAG)
         }
     }

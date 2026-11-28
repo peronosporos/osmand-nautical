@@ -209,6 +209,7 @@ class RadarControlBottomSheet : BaseBottomSheetDialogFragment() {
         const val TAG = "RadarControlBottomSheet"
 
         fun show(fm: FragmentManager) {
+            if (fm.isStateSaved) return
             if (fm.findFragmentByTag(TAG) == null) {
                 RadarControlBottomSheet().show(fm, TAG)
             }
