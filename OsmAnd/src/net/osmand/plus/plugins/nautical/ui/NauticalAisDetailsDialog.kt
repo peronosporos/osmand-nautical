@@ -25,6 +25,7 @@ import net.osmand.plus.R
 import net.osmand.plus.activities.MapActivity
 import net.osmand.plus.base.BaseBottomSheetDialogFragment
 import net.osmand.plus.plugins.nautical.NauticalPlugin
+import net.osmand.plus.plugins.nautical.engine.AisCpaThreatRules
 import net.osmand.plus.plugins.nautical.engine.NauticalAisManager
 import net.osmand.plus.plugins.nautical.ui.widgets.NauticalVhfBottomSheet
 import net.osmand.shared.aistracker.AisObjType
@@ -107,7 +108,7 @@ class NauticalAisDetailsDialog : BaseBottomSheetDialogFragment() {
         val txtShipName = view.findViewById<TextView>(R.id.txt_ship_name)
         txtShipName.text = if (!shipName.isNullOrEmpty()) shipName else getString(R.string.nautical_ais_details_mmsi, ais.mmsi)
 
-        val country = getMidCountry(ais.mmsi)
+        val country = AisMidCountries.countryForMmsi(ais.mmsi)
         val mmsiSb = StringBuilder(getString(R.string.nautical_ais_details_mmsi, ais.mmsi))
         if (!ais.callSign.isNullOrEmpty()) {
             mmsiSb.append(" • ").append(getString(R.string.nautical_ais_details_callsign, ais.callSign))
@@ -153,12 +154,16 @@ class NauticalAisDetailsDialog : BaseBottomSheetDialogFragment() {
         // Range and Bearing from own ship
         val ownLoc = plugin?.application?.locationProvider?.lastKnownLocation
         val pos = ais.position
+        // Range also feeds the CPA chip classification below; MAX_VALUE
+        // keeps the close-and-fast caution rule off when range is unknown.
+        var threatRangeMeters = Double.MAX_VALUE
         if (ownLoc != null && pos != null) {
             val targetLoc = net.osmand.Location("AIS").apply {
                 latitude = pos.latitude
                 longitude = pos.longitude
             }
             val distNm = ownLoc.distanceTo(targetLoc) / 1852.0
+            threatRangeMeters = distNm * 1852.0
             val bearingDeg = (ownLoc.bearingTo(targetLoc) + 360f) % 360f
             val rangeStr = getString(R.string.nautical_fmt_nm2, distNm)
             val bearingStr = String.format(Locale.US, "%03.0f°", bearingDeg)
@@ -173,11 +178,22 @@ class NauticalAisDetailsDialog : BaseBottomSheetDialogFragment() {
             val tcpaMin = ais.cpa.tcpa * 60.0
             txtCpa.text = getString(R.string.nautical_ais_cpa_tcpa_fmt, cpaNm, tcpaMin)
 
-            // Background chip: red <0.5 NM, amber 0.5-1.5 NM, green >1.5 NM
-            val chipBgColor = when {
-                cpaNm < 0.5 -> ContextCompat.getColor(requireContext(), R.color.nautical_status_red)
-                cpaNm <= 1.5 -> ContextCompat.getColor(requireContext(), R.color.nautical_status_orange)
-                else -> ContextCompat.getColor(requireContext(), R.color.nautical_status_green)
+            // Chip level follows the same shared classification as the
+            // target list badge (previously hardcoded 0.5/1.5 NM bands
+            // that could disagree with the danger banner above).
+            val validSog = if (ais.sog != AisObjectConstants.INVALID_SOG && ais.sog >= 0.0) ais.sog else null
+            val chipLevel = AisThreatClassifier.classify(
+                isCpaDanger = isDanger,
+                cpaNm = cpaNm,
+                tcpaSeconds = ais.cpa.tcpa * 3600.0,
+                sogKnots = validSog,
+                rangeMeters = threatRangeMeters,
+                cpaWarningDistanceNm = plugin?.aisCpaWarningDistance?.get()?.toDouble() ?: 1.0
+            )
+            val chipBgColor = when (chipLevel) {
+                AisThreatLevel.DANGER -> ContextCompat.getColor(requireContext(), R.color.nautical_status_red)
+                AisThreatLevel.CAUTION -> ContextCompat.getColor(requireContext(), R.color.nautical_status_orange)
+                AisThreatLevel.SAFE -> ContextCompat.getColor(requireContext(), R.color.nautical_status_green)
             }
             txtCpa.setBackgroundResource(R.drawable.btn_active_light)
             txtCpa.backgroundTintList = ColorStateList.valueOf(chipBgColor)
@@ -337,43 +353,15 @@ class NauticalAisDetailsDialog : BaseBottomSheetDialogFragment() {
         }
     }
 
-    private fun getMidCountry(mmsi: Int): String? {
-        val mid = mmsi.toString().take(3).toIntOrNull() ?: return null
-        return when (mid) {
-            in 201..204 -> "Albania"
-            205 -> "Belgium"
-            in 211..218 -> "Germany"
-            in 219..220 -> "Denmark"
-            in 224..225 -> "Spain"
-            in 226..228 -> "France"
-            in 230..231 -> "Finland"
-            in 232..235 -> "United Kingdom"
-            236 -> "Gibraltar"
-            in 237..241 -> "Greece"
-            in 242..243 -> "Morocco"
-            in 244..246 -> "Netherlands"
-            247 -> "Italy"
-            in 257..259 -> "Norway"
-            261 -> "Poland"
-            263 -> "Portugal"
-            in 265..266 -> "Sweden"
-            271 -> "Turkey"
-            316 -> "Canada"
-            338, in 366..369 -> "United States"
-            503 -> "Australia"
-            512 -> "New Zealand"
-            else -> null
-        }
-    }
 
     private fun checkDanger(ais: AisObject, plugin: NauticalPlugin?): Boolean {
         val extras = plugin?.aisManager?.getAisExtras(ais.mmsi)
         if (extras?.hasCpaWarning == true) return true
         if (!ais.cpa.valid || !ais.isMovable() || plugin == null) return false
         val cpaDist = plugin.aisCpaWarningDistance.get().toDouble()
-        val cpaTime = plugin.aisCpaWarningTime.get().toDouble()
+        val cpaWarningTimeMinutes = plugin.aisCpaWarningTime.get().toDouble()
         val tcpaSec = ais.cpa.tcpa * 3600.0
-        return (ais.cpa.tcpa > 0 && ais.cpa.cpa <= cpaDist && tcpaSec <= cpaTime && ais.cpa.t1 >= 0 && ais.cpa.t2 >= 0)
+        return (ais.cpa.tcpa > 0 && AisCpaThreatRules.isThreat(ais.cpa.cpa, tcpaSec, cpaDist, cpaWarningTimeMinutes) && ais.cpa.t1 >= 0 && ais.cpa.t2 >= 0)
     }
 
     private fun selectBitmap(type: AisObjType): Int {

@@ -784,7 +784,9 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
         val ownLoc = app.locationProvider.lastKnownLocation
         val plugin = NauticalPlugin.getInstance()
         val cpaDist = plugin?.aisCpaWarningDistance?.get()?.toDouble() ?: 1.0
-        val cpaTime = plugin?.aisCpaWarningTime?.get()?.toDouble() ?: 900.0
+        // The preference stores MINUTES; AisCpaThreatRules converts it to
+        // the seconds unit of tcpaSec below (it used to be compared raw).
+        val cpaWarningTimeMinutes = plugin?.aisCpaWarningTime?.get()?.toDouble() ?: 15.0
 
         val rawObjects = synchronized(objects) { objects.values.toList() }
         val summaries = rawObjects.map { obj ->
@@ -815,8 +817,8 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
 
             val isThreatTimeValid = obj.cpa.valid && obj.cpa.tcpa > 0 && obj.cpa.t1 >= 0 && obj.cpa.t2 >= 0
             val isThreatDistance = obj.cpa.valid && obj.cpa.cpa <= cpaDist
-            val isThreatTime = (tcpaSec != null) && (tcpaSec <= cpaTime)
-            val isDangerous = extras.hasCpaWarning || (obj.isMovable() && isThreatTimeValid && isThreatDistance && isThreatTime)
+            val isThreat = tcpaSec != null && AisCpaThreatRules.isThreat(obj.cpa.cpa, tcpaSec, cpaDist, cpaWarningTimeMinutes)
+            val isDangerous = extras.hasCpaWarning || (obj.isMovable() && isThreatTimeValid && isThreatDistance && isThreat)
 
             val vesselName = obj.shipName?.trim().takeIf { !it.isNullOrEmpty() } ?: "MMSI: ${obj.mmsi}"
             val shipType = obj.getShipTypeString().takeIf { it.isNotEmpty() }
@@ -844,7 +846,9 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
             AisSortMode.THREAT_CPA -> {
                 summaries.sortedWith(
                     compareByDescending<AisTargetSummary> {
-                        it.isDangerous || ((it.cpaNm ?: Double.MAX_VALUE) < 1.0 && (it.tcpaSec ?: -1.0) > 0)
+                        // Targets inside the CONFIGURED warning distance sort
+                        // to the top (previously a hardcoded 1.0 NM band).
+                        it.isDangerous || ((it.cpaNm ?: Double.MAX_VALUE) <= cpaDist && (it.tcpaSec ?: -1.0) > 0)
                     }.thenBy {
                         it.tcpaSec?.takeIf { t -> t > 0 } ?: Double.MAX_VALUE
                     }.thenBy {

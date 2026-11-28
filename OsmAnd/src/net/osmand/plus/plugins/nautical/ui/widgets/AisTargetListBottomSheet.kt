@@ -371,22 +371,31 @@ class AisTargetListBottomSheet : BaseBottomSheetDialogFragment() {
             txtVesselSubtext.text = subtextSb.toString()
 
             // 2. Threat Status Indicator Badge
-            val isThreatCpa = (item.cpaNm ?: Double.MAX_VALUE) < 1.0 && (item.tcpaSec ?: -1.0) > 0
-            val isDanger = item.isDangerous || isThreatCpa
-            val isCaution = !isDanger && (((item.cpaNm ?: Double.MAX_VALUE) < 2.0 && (item.tcpaSec ?: -1.0) > 0) || (((item.sogKnots ?: 0.0) > 0.5) && item.rangeMeters < 3704.0))
-
+            // Level comes from the shared classifier driven by the
+            // configured CPA warning distance; the previous hardcoded
+            // 1.0/2.0 NM bands could disagree with the danger banner and
+            // alarms, which follow the user's settings.
             val app = context.applicationContext as? net.osmand.plus.OsmandApplication
             val isNightVision = app?.let { NauticalPlugin.isNightVision(it) } ?: false
+            val warningDistNm = NauticalPlugin.getInstance()?.aisCpaWarningDistance?.get()?.toDouble() ?: 1.0
+            val threatLevel = net.osmand.plus.plugins.nautical.ui.AisThreatClassifier.classify(
+                isCpaDanger = item.isDangerous,
+                cpaNm = item.cpaNm,
+                tcpaSeconds = item.tcpaSec,
+                sogKnots = item.sogKnots,
+                rangeMeters = item.rangeMeters,
+                cpaWarningDistanceNm = warningDistNm
+            )
 
-            when {
-                isDanger -> {
+            when (threatLevel) {
+                net.osmand.plus.plugins.nautical.ui.AisThreatLevel.DANGER -> {
                     txtThreatBadge.text = context.getString(R.string.nautical_threat_danger)
                     txtThreatBadge.setTextColor(Color.WHITE)
                     val dangerColor = if (isNightVision) ContextCompat.getColor(context, R.color.nautical_night_vision_primary) else ContextCompat.getColor(context, R.color.nautical_status_red)
                     setBadgeBackground(txtThreatBadge, dangerColor)
                     txtCpaTcpa.setTextColor(dangerColor)
                 }
-                isCaution -> {
+                net.osmand.plus.plugins.nautical.ui.AisThreatLevel.CAUTION -> {
                     txtThreatBadge.text = context.getString(R.string.nautical_threat_caution)
                     txtThreatBadge.setTextColor(if (isNightVision) ContextCompat.getColor(context, R.color.nautical_night_vision_bg) else Color.WHITE)
                     val cautionColor = if (isNightVision) ContextCompat.getColor(context, R.color.nautical_night_vision_data) else ContextCompat.getColor(context, R.color.nautical_status_orange)
@@ -456,9 +465,11 @@ class AisTargetListBottomSheet : BaseBottomSheetDialogFragment() {
             if (item.isMuted) {
                 btnMute.setImageResource(R.drawable.ic_action_volume_mute)
                 btnMute.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(context, R.color.color_warning))
+                btnMute.contentDescription = context.getString(R.string.nautical_ais_unmute_target)
             } else {
                 btnMute.setImageResource(R.drawable.ic_action_volume_up)
                 btnMute.imageTintList = ColorStateList.valueOf(AndroidUtils.getColorFromAttr(context, R.attr.icon_color_secondary))
+                btnMute.contentDescription = context.getString(R.string.nautical_ais_mute_target)
             }
 
             btnMute.setOnClickListener {

@@ -19,6 +19,7 @@ import net.osmand.core.jni.VectorLinesCollection
 import net.osmand.data.RotatedTileBox
 import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.NauticalPlugin
+import net.osmand.plus.plugins.nautical.engine.AisCpaThreatRules
 import net.osmand.plus.utils.NativeUtilities
 import net.osmand.plus.views.OsmandMapTileView
 import net.osmand.plus.plugins.aistracker.AisImagesCache
@@ -196,10 +197,10 @@ class NauticalAisObjectDrawable(
         val cpa = ais.cpa
         if (!cpa.valid) return false
         val cpaWarningDistance = plugin.aisCpaWarningDistance.get().toDouble()
-        val cpaWarningTime = plugin.aisCpaWarningTime.get().toDouble()
+        val cpaWarningTimeMinutes = plugin.aisCpaWarningTime.get().toDouble()
         val tcpa = cpa.tcpa
         val tcpaSeconds = tcpa * 3600.0
-        return (tcpa > 0 && cpa.cpa <= cpaWarningDistance && tcpaSeconds <= cpaWarningTime && cpa.t1 >= 0 && cpa.t2 >= 0)
+        return (tcpa > 0 && AisCpaThreatRules.isThreat(cpa.cpa, tcpaSeconds, cpaWarningDistance, cpaWarningTimeMinutes) && cpa.t1 >= 0 && cpa.t2 >= 0)
     }
 
     private fun getPredictorDistanceMeters(): Float {

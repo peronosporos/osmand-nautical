@@ -261,9 +261,14 @@ class AlarmPriorityManager(
         }
 
         val cpaThreshold = app.settings.NAUTICAL_AIS_CPA_WARNING_DISTANCE.get()
-        val tcpaThreshold = app.settings.NAUTICAL_AIS_CPA_WARNING_TIME.get().toDouble()
-        
-        val isThreat = cpa >= 0.0 && cpa < cpaThreshold && tcpa <= tcpaThreshold && tcpa > 0.0
+        // The preference stores MINUTES while the runtime tcpa here is in
+        // seconds; the shared rule converts (this comparison used to mix
+        // the units, so a "10 minute" warning only fired in the last 10
+        // seconds before closest approach).
+        val tcpaThresholdMinutes = app.settings.NAUTICAL_AIS_CPA_WARNING_TIME.get().toDouble()
+        val tcpaThresholdSeconds = AisCpaThreatRules.warningTimeSeconds(tcpaThresholdMinutes)
+
+        val isThreat = cpa >= 0.0 && cpa < cpaThreshold && tcpa > 0.0 && tcpa <= tcpaThresholdSeconds
 
         if (isThreat) {
             NauticalAudioArbiter.getInstance(app).updateAisCollisionProximity(tcpa, cpa)
@@ -277,7 +282,7 @@ class AlarmPriorityManager(
             }
         } else {
             // Hysteresis: clear only if significantly safe
-            if (_isCollisionAlarmActive.value && (cpa >= cpaThreshold * 1.2 || tcpa > tcpaThreshold * 1.1)) {
+            if (_isCollisionAlarmActive.value && (cpa >= cpaThreshold * 1.2 || tcpa > tcpaThresholdSeconds * 1.1)) {
                 _isCollisionAlarmActive.value = false
                 _threatDetails.value = null
                 log.info("Collision threat cleared.")

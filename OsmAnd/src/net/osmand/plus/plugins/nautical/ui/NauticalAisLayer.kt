@@ -11,6 +11,7 @@ import net.osmand.data.RotatedTileBox
 import net.osmand.plus.ChartPointsHelper
 import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.NauticalPlugin
+import net.osmand.plus.plugins.nautical.engine.AisCpaThreatRules
 import net.osmand.plus.plugins.nautical.engine.NauticalAisManager
 import net.osmand.plus.plugins.nautical.engine.SailingWorkflowState
 import net.osmand.plus.utils.NativeUtilities
@@ -374,7 +375,7 @@ class NauticalAisLayer(
         cpaDiamondPaint.alpha = pulseAlpha
 
         val cpaWarningDist = plugin.aisCpaWarningDistance.get().toDouble()
-        val cpaWarningTimeSec = plugin.aisCpaWarningTime.get().toDouble()
+        val cpaWarningTimeMinutes = plugin.aisCpaWarningTime.get().toDouble()
 
         val ownLoc = application.locationProvider.lastKnownLocation
         val liveState = NauticalPlugin.engine?.getCurrentState()
@@ -390,7 +391,7 @@ class NauticalAisLayer(
             val extras = manager.getAisExtras(ais.mmsi)
             val hasCpaWarning = extras.hasCpaWarning
             val isThreatDist = ais.cpa.valid && ais.cpa.cpa <= cpaWarningDist
-            val isThreatTime = ais.cpa.valid && (ais.cpa.tcpa * 3600.0) <= cpaWarningTimeSec && ais.cpa.tcpa > 0
+            val isThreatTime = ais.cpa.valid && AisCpaThreatRules.isThreat(ais.cpa.cpa, ais.cpa.tcpa * 3600.0, cpaWarningDist, cpaWarningTimeMinutes)
             val isDangerous = hasCpaWarning || (extras.threatLevel >= 2) || (ais.isMovable() && isThreatDist && isThreatTime && ais.cpa.t1 >= 0 && ais.cpa.t2 >= 0)
 
             if (!isDangerous && !hasCpaWarning) continue

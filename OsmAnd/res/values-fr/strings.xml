@@ -6128,4 +6128,6 @@
     <string name="route_calculation_method_fast_only">Rapide uniquement</string>
     <string name="route_calculation_method_fast_only_desc">Utilise toujours l\'itinéraire le plus rapide. Le calcul s\'interrompt et demande des mises à jour si les dates de la carte ne correspondent pas.</string>
     <string name="ais_own_object_description">Si votre navire est équipé d\'un émetteur AIS, son signal sera reçu en même temps que ceux des autres navires équipés d\'un AIS. Le traitement particulier du signal AIS de votre navire est défini ici.</string>
+    <string name="nautical_ais_mute_target">Couper le son de la cible</string>
+    <string name="nautical_ais_unmute_target">Rétablir le son de la cible</string>
 </resources>

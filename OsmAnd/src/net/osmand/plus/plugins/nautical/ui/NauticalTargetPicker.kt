@@ -18,6 +18,7 @@ import com.google.android.material.button.MaterialButton
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.NauticalPlugin
+import net.osmand.plus.plugins.nautical.engine.AisCpaThreatRules
 import net.osmand.plus.plugins.nautical.hazard.engine.NavtexMessage
 import net.osmand.plus.plugins.nautical.s57.S57Object
 import net.osmand.plus.settings.fragments.BaseSettingsFragment
@@ -305,9 +306,9 @@ class NauticalTargetPicker : BottomSheetDialogFragment() {
         if (extras?.hasCpaWarning == true) return true
         if (!ais.cpa.valid || !ais.isMovable() || plugin == null) return false
         val cpaDist = plugin.aisCpaWarningDistance.get().toDouble()
-        val cpaTime = plugin.aisCpaWarningTime.get().toDouble()
+        val cpaWarningTimeMinutes = plugin.aisCpaWarningTime.get().toDouble()
         val tcpaSec = ais.cpa.tcpa * 3600.0
-        return (ais.cpa.tcpa > 0 && ais.cpa.cpa <= cpaDist && tcpaSec <= cpaTime && ais.cpa.t1 >= 0 && ais.cpa.t2 >= 0)
+        return (ais.cpa.tcpa > 0 && AisCpaThreatRules.isThreat(ais.cpa.cpa, tcpaSec, cpaDist, cpaWarningTimeMinutes) && ais.cpa.t1 >= 0 && ais.cpa.t2 >= 0)
     }
 
     private fun selectBitmap(type: AisObjType): Int {
