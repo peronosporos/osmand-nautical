@@ -8168,4 +8168,7 @@
     <string name="nautical_s63_import_skipped_fmt">Εισήχθησαν %1$d αρχεία χαρτών, παραλείφθηκαν %2$d (δεν είναι αρχεία χαρτών S-57/S-63)</string>
     <string name="nautical_s57_not_indexed_toast">Ο χάρτης δεν έχει ευρετηριοποιηθεί ακόμα</string>
     <string name="nautical_s63_permit_hint">Εισάγετε το M_ID (2 χαρακτήρες) και το M_KEY (5 χαρακτήρες) για τον υπολογισμό της άδειας χρήστη</string>
+    <string name="nautical_vhf_history_empty">Δεν έχουν καταγραφεί εκπομπές ακόμα</string>
+    <string name="nautical_logbook_no_position">Η καταγραφή δεν αποθηκεύτηκε: δεν υπάρχει διαθέσιμη θέση ακόμα</string>
+    <string name="nautical_logbook_unavailable">Το ημερολόγιο δεν είναι διαθέσιμο</string>
 </resources>

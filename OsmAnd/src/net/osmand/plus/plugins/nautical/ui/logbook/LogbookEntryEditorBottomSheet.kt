@@ -28,10 +28,16 @@ class LogbookEntryEditorBottomSheet : BaseMaterialBottomSheetDialogFragment() {
             @Suppress("DEPRECATION")
             arguments?.getSerializable(ENTRY_KEY) as? LogbookEntry
         }
-        
+
+        // Previously this threw IllegalStateException and crashed the app when
+        // the repository was not initialized (plugin torn down); now the sheet
+        // discloses the failure and closes honestly instead of throwing.
         val repository = NauticalPlugin.getInstance()?.logbookRepository
-            ?: throw IllegalStateException("Logbook repository not initialized")
-            
+        if (repository == null) {
+            NauticalPlugin.getInstance()?.application?.showToastMessage(R.string.nautical_logbook_unavailable)
+            dismissAllowingStateLoss()
+            return
+        }
         val factory = object : ViewModelProvider.Factory {
             override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
@@ -47,6 +53,13 @@ class LogbookEntryEditorBottomSheet : BaseMaterialBottomSheetDialogFragment() {
         val sailPlanEdit: EditText = view.findViewById(R.id.sail_plan_edit)
         val notesEdit: EditText = view.findViewById(R.id.notes_edit)
         val saveButton: Button = view.findViewById(R.id.save_button)
+
+        if (entry == null) {
+            // Arguments lost (should not happen via show(), but never crash
+            // or silently ignore the save button in that case).
+            NauticalPlugin.getInstance()?.application?.showToastMessage(R.string.nautical_logbook_unavailable)
+            saveButton.isEnabled = false
+        }
 
         entry?.let {
             sailPlanEdit.setText(it.sailPlan)
@@ -70,6 +83,7 @@ class LogbookEntryEditorBottomSheet : BaseMaterialBottomSheetDialogFragment() {
         private const val ENTRY_KEY = "entry_key"
 
         fun show(fragmentManager: FragmentManager, entry: LogbookEntry) {
+            if (fragmentManager.isStateSaved) return
             val sheet = LogbookEntryEditorBottomSheet()
             val args = Bundle()
             args.putSerializable(ENTRY_KEY, entry)

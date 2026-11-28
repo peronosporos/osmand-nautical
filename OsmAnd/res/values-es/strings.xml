@@ -6075,4 +6075,7 @@
     <string name="nautical_s63_import_skipped_fmt">%1$d archivos de cartas importados, %2$d omitidos (no son archivos de cartas S-57/S-63)</string>
     <string name="nautical_s57_not_indexed_toast">La carta aún no está indexada</string>
     <string name="nautical_s63_permit_hint">Introduzca el M_ID (2 caracteres) y el M_KEY (5 caracteres) para calcular el permiso de usuario</string>
+    <string name="nautical_vhf_history_empty">Aún no se han grabado transmisiones</string>
+    <string name="nautical_logbook_no_position">Entrada no guardada: aún no hay posición disponible</string>
+    <string name="nautical_logbook_unavailable">El diario de navegación no está disponible</string>
 </resources>

@@ -46,11 +46,10 @@ class VhfChannelPickerDialog : DialogFragment() {
             for (f in features) {
                 val comcha = f.attributes["COMCHA"] ?: f.attributes["comcha"]
                 if (!comcha.isNullOrBlank()) {
-                    val split = comcha.split(";", ",", " ", "/").map { it.trim().padStart(2, '0') }.filter { it.isNotEmpty() }
-                    extracted.addAll(split)
+                    extracted.addAll(VhfChannels.parseComcha(comcha))
                 }
             }
-            facilityChannels = extracted.distinct()
+            facilityChannels = extracted
         }
 
         val mainLayout = LinearLayout(requireContext()).apply {
@@ -176,7 +175,7 @@ class VhfChannelPickerDialog : DialogFragment() {
             .setView(mainLayout)
             .setPositiveButton(R.string.shared_string_set) { _, _ ->
                 val channel = input.text.toString().trim()
-                if (validateChannel(channel)) {
+                if (VhfChannels.isValid(channel)) {
                     tuneChannel(channel)
                 } else {
                     app?.showToastMessage(R.string.nautical_vhf_error_invalid)
@@ -196,17 +195,13 @@ class VhfChannelPickerDialog : DialogFragment() {
     }
 
     private fun tuneChannel(channel: String) {
-        val padded = channel.padStart(2, '0')
+        val padded = VhfChannels.normalize(channel)
         NauticalPlugin.engine?.sendDelta("communication.vhf.channel", padded)
-    }
-
-    private fun validateChannel(channel: String): Boolean {
-        val num = channel.toIntOrNull() ?: return false
-        return (num in 1..28) || (num in 60..88) || (num in 1000..2999)
     }
 
     companion object {
         fun show(fragmentManager: androidx.fragment.app.FragmentManager) {
+            if (fragmentManager.isStateSaved) return
             VhfChannelPickerDialog().show(fragmentManager, "vhf_channel_picker")
         }
     }

@@ -21,27 +21,37 @@ import java.util.Date
 
 class VhfHistoryBottomSheet : BaseMaterialBottomSheetDialogFragment() {
 
+    override fun onStart() {
+        super.onStart()
+        // Dialog windows escape the map activity red filter; apply the shared
+        // night treatment (red filter + dimmed brightness) to this sheet.
+        NauticalNightWindowHelper.applyToDialog(dialog)
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         val themedCtx = net.osmand.plus.utils.UiUtilities.getThemedContext(requireContext(), nightMode)
         val root = LayoutInflater.from(themedCtx).inflate(R.layout.bottom_sheet_vhf_history, container, false)
-        
+
         val recycler = root.findViewById<RecyclerView>(R.id.recycler_view)
+        val emptyView = root.findViewById<View>(R.id.txt_vhf_history_empty)
         recycler.layoutManager = LinearLayoutManager(requireContext())
-        setupRecycler(recycler)
-        
+        setupRecycler(recycler, emptyView)
+
         return root
     }
 
-    private fun setupRecycler(recycler: RecyclerView) {
+    private fun setupRecycler(recycler: RecyclerView, emptyView: View) {
         val adapter = VhfAdapter { transmission ->
             NauticalPlugin.getInstance()?.vhfManager?.playReplay(transmission)
             dismiss()
         }
         recycler.adapter = adapter
-        
+
         viewLifecycleOwner.lifecycleScope.launch {
-            NauticalPlugin.getInstance()?.vhfManager?.history?.collectLatest { 
+            NauticalPlugin.getInstance()?.vhfManager?.history?.collectLatest {
                 adapter.submitList(it)
+                // Empty-state disclosure instead of a blank sheet.
+                emptyView.visibility = if (it.isEmpty()) View.VISIBLE else View.GONE
             }
         }
     }

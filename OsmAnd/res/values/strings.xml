@@ -8922,4 +8922,7 @@ Download tile maps directly, or copy them as SQLite database files to OsmAnd\'s 
     <string name="nautical_s63_import_skipped_fmt">Imported %1$d chart files, skipped %2$d (not S-57/S-63 chart files)</string>
     <string name="nautical_s57_not_indexed_toast">Chart is not indexed yet</string>
     <string name="nautical_s63_permit_hint">Enter the 2-character M_ID and 5-character M_KEY to calculate the user permit</string>
+    <string name="nautical_vhf_history_empty">No transmissions recorded yet</string>
+    <string name="nautical_logbook_no_position">Entry not saved: no position available yet</string>
+    <string name="nautical_logbook_unavailable">Logbook is not available</string>
 </resources>

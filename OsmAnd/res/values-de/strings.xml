@@ -6186,4 +6186,7 @@
     <string name="nautical_s63_import_skipped_fmt">%1$d Kartendateien importiert, %2$d übersprungen (keine S-57/S-63-Kartendateien)</string>
     <string name="nautical_s57_not_indexed_toast">Karte ist noch nicht indiziert</string>
     <string name="nautical_s63_permit_hint">Geben Sie die 2-stellige M_ID und den 5-stelligen M_KEY ein, um die Benutzerlizenz zu berechnen</string>
+    <string name="nautical_vhf_history_empty">Noch keine Übertragungen aufgezeichnet</string>
+    <string name="nautical_logbook_no_position">Eintrag nicht gespeichert: noch keine Position verfügbar</string>
+    <string name="nautical_logbook_unavailable">Das Logbuch ist nicht verfügbar</string>
 </resources>
