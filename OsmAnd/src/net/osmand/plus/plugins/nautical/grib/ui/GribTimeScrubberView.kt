@@ -43,7 +43,7 @@ class GribTimeScrubberView @JvmOverloads constructor(
     private val timeLabelView: TextView
     private val statusBadgeView: TextView
 
-    private val viewScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var viewScope: CoroutineScope? = null
     private var playbackJob: Job? = null
     private var isPlaying = false
 
@@ -230,12 +230,18 @@ class GribTimeScrubberView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        // The scrubber can be detached and re-attached (HUD slot
+        // arbitration, map recreation), so the scope is recreated on
+        // every attach instead of being cancelled once and left dead.
+        viewScope?.cancel()
+        viewScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
         refreshGribData()
     }
 
     override fun onDetachedFromWindow() {
         stopPlayback()
-        viewScope.cancel()
+        viewScope?.cancel()
+        viewScope = null
         super.onDetachedFromWindow()
     }
 
@@ -249,10 +255,11 @@ class GribTimeScrubberView @JvmOverloads constructor(
 
     fun startPlayback() {
         if (timeSteps.isEmpty()) return
+        val scope = viewScope ?: return
         isPlaying = true
         playPauseButton.setImageResource(R.drawable.ic_pause)
         playbackJob?.cancel()
-        playbackJob = viewScope.launch {
+        playbackJob = scope.launch {
             while (isActive && isPlaying) {
                 delay(1500L) // 1.5 seconds per forecast frame
                 val nextIdx = (currentStepIndex + 1) % timeSteps.size

@@ -25,7 +25,7 @@ class NavtexHudView @JvmOverloads constructor(
     private var messages: List<NavtexMessage> = emptyList()
     private var currentIndex = 0
     private var cycleJob: Job? = null
-    private val viewScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private var viewScope: CoroutineScope? = null
 
     private val titleView: TextView
     private val badgeView: TextView
@@ -45,8 +45,20 @@ class NavtexHudView @JvmOverloads constructor(
                 ?.addToBackStack(NavtexListFragment.TAG)
                 ?.commit()
         }
+    }
 
-        viewScope.launch {
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // Header arbitration (NauticalHudManager.arbitrateHeaders)
+        // detaches and re-attaches this view whenever a higher-priority
+        // header takes over the HUD slot. The scope is therefore
+        // recreated on every attach; a val scope cancelled on detach
+        // would leave the view permanently deaf to MOB/alarm contrast
+        // events and with a dead message ticker after one arbitration
+        // cycle.
+        viewScope?.cancel()
+        viewScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+        viewScope?.launch {
             net.osmand.plus.plugins.nautical.NauticalEventBus.events.collect { event ->
                 when (event) {
                     is net.osmand.plus.plugins.nautical.NauticalEvent.MobStateChanged -> {
@@ -58,6 +70,10 @@ class NavtexHudView @JvmOverloads constructor(
                     else -> {}
                 }
             }
+        }
+        restartTicker()
+        if (isEmergencyState || isHighContrastMode) {
+            startPulsing()
         }
     }
 
@@ -75,7 +91,10 @@ class NavtexHudView @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         stopPulsing()
-        viewScope.cancel()
+        cycleJob?.cancel()
+        cycleJob = null
+        viewScope?.cancel()
+        viewScope = null
     }
 
     override fun setCompactMode(enabled: Boolean) {
@@ -129,7 +148,7 @@ class NavtexHudView @JvmOverloads constructor(
     private fun restartTicker() {
         cycleJob?.cancel()
         if (messages.size > 1) {
-            cycleJob = viewScope.launch {
+            cycleJob = viewScope?.launch {
                 while (isActive) {
                     delay(5000.milliseconds)
                     if (messages.isNotEmpty()) {

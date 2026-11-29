@@ -12,7 +12,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import net.osmand.plus.R
 import net.osmand.plus.activities.MapActivity
@@ -57,17 +56,21 @@ class NauticalEnvironmentWidgetView @JvmOverloads constructor(
                 viewScope = scope
                 val broker = net.osmand.plus.plugins.nautical.NauticalPlugin.engine?.dataBroker
                 if (broker != null) {
-                    if (act != null) {
-                        act.lifecycleScope.launch {
+                    // Collection lives in the attach-scoped view scope: on
+                    // detach it stops with the view, and on re-attach a
+                    // fresh collector starts. Launching into the activity
+                    // lifecycleScope instead would stack one collector per
+                    // attach cycle and keep updating a detached view until
+                    // the next activity pause.
+                    scope.launch {
+                        if (act != null) {
                             act.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                                 broker.marineState.collect { state ->
                                     updateState(state)
                                     invalidate()
                                 }
                             }
-                        }
-                    } else {
-                        scope.launch {
+                        } else {
                             broker.marineState.collect { state ->
                                 updateState(state)
                                 invalidate()
