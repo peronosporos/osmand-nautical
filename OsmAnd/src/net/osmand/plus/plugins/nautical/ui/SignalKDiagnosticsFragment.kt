@@ -25,6 +25,7 @@ import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.engine.CapabilityManager
 import net.osmand.plus.plugins.nautical.engine.MarineState
 import net.osmand.plus.plugins.nautical.engine.SignalKDataBroker
+import net.osmand.plus.plugins.nautical.engine.SignalKDiagnosticsTracker
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.Date
@@ -33,11 +34,7 @@ import kotlin.math.roundToInt
 class SignalKDiagnosticsFragment : BaseOsmAndFragment() {
 
     private lateinit var adapter: DiagnosticAdapter
-    private val pathUpdateCounts = mutableMapOf<String, Int>()
-    private val pathLastUpdate = mutableMapOf<String, Long>()
-    private val pathDropouts = mutableMapOf<String, Int>()
-    private var lastSampleTime = System.currentTimeMillis()
-    private val pathHzRates = mutableMapOf<String, Double>()
+    private lateinit var tracker: SignalKDiagnosticsTracker
 
     private var selectedCategory: SignalKDataBroker.PacketCategory = SignalKDataBroker.PacketCategory.ALL
     private var isStreamPaused = false
@@ -48,6 +45,56 @@ class SignalKDiagnosticsFragment : BaseOsmAndFragment() {
     private var txtPacketRate: TextView? = null
     private var txtTerminal: TextView? = null
     private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        tracker = SignalKDiagnosticsTracker()
+        if (savedInstanceState != null) {
+            restoreTracker(savedInstanceState)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!::tracker.isInitialized) return
+        val dropouts = tracker.dropoutsSnapshot()
+        if (dropouts.isNotEmpty()) {
+            outState.putStringArrayList(KEY_DROPOUT_PATHS, ArrayList(dropouts.keys))
+            outState.putIntArray(KEY_DROPOUT_COUNTS, dropouts.values.toIntArray())
+        }
+        val lastUpdates = tracker.lastUpdatesSnapshot()
+        if (lastUpdates.isNotEmpty()) {
+            outState.putStringArrayList(KEY_LASTUPDATE_PATHS, ArrayList(lastUpdates.keys))
+            outState.putLongArray(KEY_LASTUPDATE_TIMES, lastUpdates.values.toLongArray())
+        }
+        val rates = tracker.ratesSnapshot()
+        if (rates.isNotEmpty()) {
+            outState.putStringArrayList(KEY_RATE_PATHS, ArrayList(rates.keys))
+            outState.putDoubleArray(KEY_RATE_VALUES, rates.values.toDoubleArray())
+        }
+    }
+
+    private fun restoreTracker(state: Bundle) {
+        val dropouts = linkedMapOf<String, Int>()
+        val dropoutPaths = state.getStringArrayList(KEY_DROPOUT_PATHS)
+        val dropoutCounts = state.getIntArray(KEY_DROPOUT_COUNTS)
+        if (dropoutPaths != null && dropoutCounts != null && dropoutPaths.size == dropoutCounts.size) {
+            dropoutPaths.forEachIndexed { i, path -> dropouts[path] = dropoutCounts[i] }
+        }
+        val lastUpdates = linkedMapOf<String, Long>()
+        val lastPaths = state.getStringArrayList(KEY_LASTUPDATE_PATHS)
+        val lastTimes = state.getLongArray(KEY_LASTUPDATE_TIMES)
+        if (lastPaths != null && lastTimes != null && lastPaths.size == lastTimes.size) {
+            lastPaths.forEachIndexed { i, path -> lastUpdates[path] = lastTimes[i] }
+        }
+        val rates = linkedMapOf<String, Double>()
+        val ratePaths = state.getStringArrayList(KEY_RATE_PATHS)
+        val rateValues = state.getDoubleArray(KEY_RATE_VALUES)
+        if (ratePaths != null && rateValues != null && ratePaths.size == rateValues.size) {
+            ratePaths.forEachIndexed { i, path -> rates[path] = rateValues[i] }
+        }
+        tracker.restore(dropouts, lastUpdates, rates)
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         val root = LinearLayout(requireContext()).apply {
@@ -233,8 +280,13 @@ class SignalKDiagnosticsFragment : BaseOsmAndFragment() {
 
     private fun exportDiagnosticLog() {
         val sb = StringBuilder("=== OsmAnd Nautical Signal K Diagnostic Log ===\n")
-        sb.append("Timestamp: ").append(Date().toString()).append("\n\n")
-        sb.append("--- Live Packets ---\n")
+        sb.append("Timestamp: ").append(Date().toString()).append("\n")
+        sb.append("Stream rate: ").append(String.format(Locale.US, "%.1f", currentPacketHz)).append(" Hz\n\n")
+        sb.append("--- Path Metrics ---\n")
+        for (line in tracker.exportMetricsLines(System.currentTimeMillis())) {
+            sb.append(line).append("\n")
+        }
+        sb.append("\n--- Live Packets ---\n")
         for (p in packetBuffer) {
             val timeStr = timeFormat.format(Date(p.timestamp))
             sb.append(timeStr).append(" [").append(p.category.name).append("] ").append(p.path).append(" = ").append(p.value).append("\n")
@@ -247,28 +299,7 @@ class SignalKDiagnosticsFragment : BaseOsmAndFragment() {
     }
 
     private fun updatePathMetrics(state: MarineState) {
-        val now = System.currentTimeMillis()
-        val dt = (now - lastSampleTime) / 1000.0
-
-        state.timestamps.forEach { (path, ts) ->
-            val prevTs = pathLastUpdate[path]
-            if (prevTs != null && ts != prevTs) {
-                val deltaMs = ts - prevTs
-                if (deltaMs > 3000L) {
-                    pathDropouts[path] = (pathDropouts[path] ?: 0) + 1
-                }
-                pathUpdateCounts[path] = (pathUpdateCounts[path] ?: 0) + 1
-            }
-            pathLastUpdate[path] = ts
-        }
-
-        if (dt >= 1.0) {
-            pathUpdateCounts.forEach { (path, count) ->
-                pathHzRates[path] = count / dt
-            }
-            pathUpdateCounts.clear()
-            lastSampleTime = now
-        }
+        tracker.observe(state.timestamps, System.currentTimeMillis())
     }
 
     private fun generateDiagnosticItems(
@@ -293,11 +324,11 @@ class SignalKDiagnosticsFragment : BaseOsmAndFragment() {
         )
 
         standardPaths.forEach { (path, label) ->
-            val ts = state.timestamps[path] ?: pathLastUpdate[path]
+            val ts = state.timestamps[path] ?: tracker.lastUpdateFor(path)
             val ageSec = if (ts != null && ts > 0) ((now - ts) / 1000.0).coerceAtLeast(0.0) else -1.0
-            val hz = pathHzRates[path] ?: 0.0
-            val dropouts = pathDropouts[path] ?: 0
-            val isStale = ageSec < 0 || ageSec > 5.0
+            val isStale = ageSec < 0 || ageSec > SignalKDiagnosticsTracker.STALE_AGE_SEC
+            val hz = if (isStale) 0.0 else tracker.rateFor(path)
+            val dropouts = tracker.dropoutCount(path)
             val hasData = ageSec >= 0
 
             val desc = if (hasData) {
@@ -341,6 +372,15 @@ class SignalKDiagnosticsFragment : BaseOsmAndFragment() {
         val isTelemetryPath: Boolean = false,
         val isStale: Boolean = false
     )
+
+    private companion object {
+        const val KEY_DROPOUT_PATHS = "nautical_diag_dropouts_paths"
+        const val KEY_DROPOUT_COUNTS = "nautical_diag_dropouts_counts"
+        const val KEY_LASTUPDATE_PATHS = "nautical_diag_lastupdate_paths"
+        const val KEY_LASTUPDATE_TIMES = "nautical_diag_lastupdate_times"
+        const val KEY_RATE_PATHS = "nautical_diag_rates_paths"
+        const val KEY_RATE_VALUES = "nautical_diag_rates_values"
+    }
 
     private class DiagnosticAdapter(
         private val isNightVision: Boolean,
