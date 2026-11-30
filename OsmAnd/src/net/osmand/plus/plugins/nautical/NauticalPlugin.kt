@@ -1295,14 +1295,13 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
         aisManager = null
         telemetryFilterEngine?.stop()
         telemetryFilterEngine = null
-        // The engine is recreated unconditionally on the next enable with
-        // a FRESH data broker, while alarmPriorityManager was created only
-        // once and holds collectors on this engine's broker: after a
-        // disable/re-enable cycle, collision, battery and watchdog alarm
-        // monitoring would silently observe the orphaned broker forever.
-        // Stop and drop it so the next enable rebuilds it against the new
-        // broker; snooze state is intentionally not carried across plugin
-        // sessions, alarms re-evaluate from live state.
+        // The engine instance is REUSED across disable/enable cycles
+        // (isPluginInitialized is never reset), but alarm monitoring
+        // must not run while the plugin is disabled, and its in-memory
+        // snooze state should not survive a plugin session. Stop and
+        // drop the manager here; initPlugin() rebuilds it on the next
+        // enable against the reused engine's broker, re-binding
+        // collectors fresh so alarms re-evaluate from live state.
         alarmPriorityManager?.stop()
         alarmPriorityManager = null
         signalKLocationManager?.stop()
