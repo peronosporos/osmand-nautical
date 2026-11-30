@@ -73,11 +73,22 @@ class NauticalNotificationManager(
             
             if (last == null || last.state != notification.state) {
                 // State changed or new notification
+                val wasCritical = last != null &&
+                    (last.state == NotificationState.ALARM || last.state == NotificationState.EMERGENCY)
                 if (notification.state == NotificationState.ALARM || notification.state == NotificationState.EMERGENCY) {
                     if (now - lastTrigger > ALERT_COOLDOWN_MS) {
                         triggerAlert(path, notification)
                         lastTriggerTimes[path] = now
                     }
+                } else if (wasCritical) {
+                    // Resolved in place: the Signal K server lowered the state
+                    // without removing the path, which is the normal resolution
+                    // path. The pinned ongoing tray notification (setOngoing,
+                    // no auto-cancel) must be cancelled here too; previously
+                    // only removals were cancelled, so a resolved alarm kept
+                    // its critical notification in the shade forever.
+                    log.info("Notification resolved: $path")
+                    cancelCriticalNotification(path)
                 }
                 processedNotifications[path] = notification
                 changed = true
@@ -90,13 +101,8 @@ class NauticalNotificationManager(
             val entry = iterator.next()
             if (!notifications.containsKey(entry.key)) {
                 log.info("Notification cleared: ${entry.key}")
-                val notificationId = entry.key.hashCode()
-                scope.launch(Dispatchers.IO) {
-                    try {
-                        NotificationManagerCompat.from(app).cancel(notificationId)
-                    } catch (_: Exception) {}
-                }
-                
+                cancelCriticalNotification(entry.key)
+
                 // Item 9 Fix: Only stop audio if no other notification of this alarm type is active
                 val alarmType = getAlarmTypeForPath(entry.key)
                 val otherActiveOfSameType = notifications.any { (otherPath, otherNotif) ->
@@ -246,6 +252,20 @@ class NauticalNotificationManager(
 
     private val lastCriticalNotifyTimes = ConcurrentHashMap<String, Long>()
     private val NOTIFY_THROTTLE_MS = 2500L
+
+    /**
+     * Cancels the Android notification previously posted for this alert
+     * path (postCriticalNotification keys it by path.hashCode()).
+     * Cancelling an id that was never posted is a no-op.
+     */
+    private fun cancelCriticalNotification(path: String) {
+        val notificationId = path.hashCode()
+        scope.launch(Dispatchers.IO) {
+            try {
+                NotificationManagerCompat.from(app).cancel(notificationId)
+            } catch (_: Exception) {}
+        }
+    }
 
     fun postCriticalNotification(id: String, title: String, message: String) {
         val now = System.currentTimeMillis()
