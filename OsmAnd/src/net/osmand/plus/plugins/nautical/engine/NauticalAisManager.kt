@@ -69,8 +69,7 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
             override fun removeEldestEntry(eldest: Map.Entry<Int, AisObject>?): Boolean {
                 val shouldRemove = size > aisObjectListCounterMax
                 if (shouldRemove && (eldest != null)) {
-                    val mmsi = eldest.key
-                    aisExtras.remove(mmsi)
+                    onAisTargetRemoved(eldest.key)
                     _aisEvents.tryEmit(AisEvent.Removed(eldest.value))
                     listeners.forEach { it.onAisObjectRemoved(eldest.value) }
                 }
@@ -220,6 +219,8 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
         stopUpdates()
         managerScope.cancel()
         objects.clear()
+        targetBreadcrumbs.clear()
+        trailLastPersistMs.clear()
     }
 
     fun updateVessel(context: String, updateObj: JSONObject) {
@@ -696,6 +697,37 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
     private val trailLastPersistMs = java.util.Collections.synchronizedMap(mutableMapOf<Int, Long>())
     private val trailPersistIntervalMs = 5000L
 
+    /**
+     * Reclaims trail memory for a vessel that left the live AIS target
+     * set (LRU eviction or lost-target prune). Vessels whose track the
+     * user enabled keep their in-memory breadcrumbs: the drawn track is
+     * meant to survive brief AIS outages, and the prune timeout can
+     * expire while a tracked vessel is simply silent. Untracked vessels
+     * previously leaked their breadcrumb lists forever because only the
+     * 500-object LRU bounded the target map, never the trail map.
+     */
+    private fun onAisTargetRemoved(mmsi: Int) {
+        aisExtras.remove(mmsi)
+        if (!enabledTrackMmsis.contains(mmsi)) {
+            targetBreadcrumbs.remove(mmsi)
+            trailLastPersistMs.remove(mmsi)
+        }
+    }
+
+    /**
+     * Deletes the persisted trail blob when the user disables a track.
+     * The blob previously stayed on disk forever, bloating the
+     * preferences file (fully resident in memory at startup) with the
+     * trail of every vessel ever tracked, and a later re-toggle
+     * resurrected a possibly months-old trail as if it were fresh
+     * breadcrumbs on the next restart.
+     */
+    private fun clearPersistedTrail(mmsi: Int) {
+        val sp = app.getSharedPreferences("nautical_buddies_pref", Context.MODE_PRIVATE)
+        sp.edit().remove(AisTrailCodec.prefKey(mmsi)).apply()
+        trailLastPersistMs.remove(mmsi)
+    }
+
     private fun persistTrail(mmsi: Int, immediate: Boolean = false) {
         val now = System.currentTimeMillis()
         if (!immediate) {
@@ -726,6 +758,7 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
             persistTrail(mmsi, immediate = true)
         } else {
             enabledTrackMmsis.remove(mmsi)
+            clearPersistedTrail(mmsi)
         }
         persistTrackMmsis()
         requestThrottledMapRefresh()
@@ -734,6 +767,7 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
     fun toggleTrack(mmsi: Int): Boolean {
         val newState = if (enabledTrackMmsis.contains(mmsi)) {
             enabledTrackMmsis.remove(mmsi)
+            clearPersistedTrail(mmsi)
             false
         } else {
             enabledTrackMmsis.add(mmsi)
@@ -931,8 +965,7 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
 
                 if (obj.isLost(pruneTimeout)) {
                     log.debug("Remove AIS object with MMSI ${obj.mmsi}")
-                    val mmsi = entry.key
-                    aisExtras.remove(mmsi)
+                    onAisTargetRemoved(entry.key)
                     iterator.remove()
                     _aisEvents.tryEmit(AisEvent.Removed(obj))
                     listeners.forEach { it.onAisObjectRemoved(obj) }
