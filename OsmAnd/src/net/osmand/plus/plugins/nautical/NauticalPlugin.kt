@@ -846,6 +846,14 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
         if (isPluginInitialized) {
             registerListeners()
             signalKLocationManager?.start()
+            // Resume the reused engine's paused background loops for every
+            // NMEA source (pauseBackgroundWork() runs in disable()).
+            // connectionManager.startEngine() below additionally drives
+            // the Signal K connection for that source. For direct NMEA
+            // sources the message/delta loops also self-heal from
+            // handleDelta(); the auto-save loop does not, so this call
+            // is what resumes it.
+            engine?.startEngine()
             updateNmeaSource()
             val currentSource = app.settings.NAUTICAL_NMEA_SOURCE.get()
             if (currentSource == NmeaSource.SIGNALK) {
@@ -1300,6 +1308,16 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
         signalKLocationManager?.stop()
         signalKLocationManager = null
         refreshHandler.removeCallbacks(refreshRunnable)
+        // Pause the engine's periodic loops (history auto-save, alarm
+        // pulse, message/delta processing) while the plugin is off. They
+        // were previously left running on the engine instance, which is
+        // REUSED across disable/enable cycles (isPluginInitialized is
+        // never reset), so the 5-minute auto-save kept writing history
+        // buffers to disk with the plugin disabled. startEngine() on the
+        // next enable resumes them. stop() is deliberately NOT called
+        // here: it is a terminal teardown (closes channels, cancels the
+        // parsing scope) that would permanently break the reused engine.
+        engine?.pauseBackgroundWork()
         getScope().launch(Dispatchers.IO) {
             try {
                 engine?.historyManager?.saveBuffersToDisk(app)

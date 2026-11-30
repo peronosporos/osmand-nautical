@@ -195,6 +195,34 @@ class SignalKEngine(
     fun startEngine() {
         setPowerSaveMode(false)
         startMessageProcessing()
+        // Also resume the periodic history auto-save: pauseBackgroundWork()
+        // cancels it when the plugin is disabled, and it was previously
+        // only ever launched once at construction, so a disable/enable
+        // cycle silently left the auto-save loop off forever.
+        startAutoSave()
+    }
+
+    /**
+     * Pauses the engine's periodic background work (history auto-save,
+     * alarm pulsing, message and delta processing loops) WITHOUT the
+     * terminal teardown of stop(). The plugin reuses this engine
+     * instance across disable/enable cycles, so the shutdown must be
+     * reversible: every loop here is relaunchable, unlike stop(), which
+     * closes channels and cancels the parsing scope permanently.
+     * Resumed by startEngine() (message, delta and auto-save loops); the
+     * alarm pulse relaunches itself from updatePulseLifecycle() as soon
+     * as an alarm state appears again.
+     */
+    fun pauseBackgroundWork() {
+        autoSaveJob?.cancel()
+        autoSaveJob = null
+        pulseJob?.cancel()
+        pulseJob = null
+        _pulseFlow.value = false
+        messageProcessingJob?.cancel()
+        messageProcessingJob = null
+        deltaProcessingJob?.cancel()
+        deltaProcessingJob = null
     }
 
     private fun startAutoSave() {
