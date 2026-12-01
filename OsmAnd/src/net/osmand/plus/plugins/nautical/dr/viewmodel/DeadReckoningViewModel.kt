@@ -54,6 +54,7 @@ class DeadReckoningViewModel(
     private var watchdogJob: Job? = null
     private var projectionJob: Job? = null
     private val fixPersistThrottle = DrFixPersistThrottle()
+    private val drElapsedClock = DrElapsedClock()
 
     init {
         restoreState()
@@ -196,6 +197,9 @@ class DeadReckoningViewModel(
         // A fresh session persists its first fix immediately even when a
         // previous session throttled its writes recently.
         fixPersistThrottle.reset()
+        // Anchor the projection clock so the first step is nominal and
+        // later steps advance by the real elapsed wall time.
+        drElapsedClock.reset()
         
         projectionJob?.cancel()
         projectionJob = viewModelScope.launch {
@@ -207,10 +211,16 @@ class DeadReckoningViewModel(
                 
                 val now = System.currentTimeMillis()
                 
+                // Advance by the ACTUAL wall time since the previous step
+                // (nominally 1 s at this cadence). A fixed 1 s step per tick
+                // would lag arbitrarily behind reality whenever the
+                // scheduler throttles this loop; see DrElapsedClock.
+                val elapsedSeconds = drElapsedClock.elapsedMs(now, 1000L) / 1000.0
+
                 val estimatedFix = DrProjectionEngine.projectPosition(
                     lastFix = lastFix,
                     vector = vector,
-                    elapsedTimeSeconds = 1 // Project 1 second forward from the current "lastFix"
+                    elapsedTimeSeconds = elapsedSeconds
                 )
                 
                 // Update our working fix for the next iteration

@@ -21,10 +21,21 @@ object DrProjectionEngine {
         lastFix: DrFix,
         vector: DrVector,
         elapsedTimeSeconds: Long
+    ): DrFix = projectPosition(lastFix, vector, elapsedTimeSeconds.toDouble())
+
+    /**
+     * Fractional-seconds variant. The dead-reckoning projection loops
+     * advance by the ACTUAL elapsed wall time between ticks (see
+     * DrElapsedClock), which is generally not a whole number of seconds.
+     */
+    fun projectPosition(
+        lastFix: DrFix,
+        vector: DrVector,
+        elapsedTimeSeconds: Double
     ): DrFix {
         if (elapsedTimeSeconds <= 0 || (vector.speedThroughWater <= 0.0 && vector.driftSpeedMps <= 0.0)) {
             return lastFix.copy(
-                timestamp = lastFix.timestamp + (elapsedTimeSeconds * 1000),
+                timestamp = lastFix.timestamp + (elapsedTimeSeconds * 1000.0).roundToLong(),
                 source = FixSource.DEAD_RECKONING
             )
         }
@@ -69,7 +80,7 @@ object DrProjectionEngine {
         return DrFix(
             latitude = destLat,
             longitude = destLon,
-            timestamp = lastFix.timestamp + (elapsedTimeSeconds * 1000),
+            timestamp = lastFix.timestamp + (elapsedTimeSeconds * 1000.0).roundToLong(),
             source = FixSource.DEAD_RECKONING
         )
     }

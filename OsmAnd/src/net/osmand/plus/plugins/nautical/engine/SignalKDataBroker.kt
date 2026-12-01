@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import net.osmand.plus.plugins.nautical.NauticalPlugin
+import net.osmand.plus.plugins.nautical.dr.engine.DrElapsedClock
 import net.osmand.plus.plugins.nautical.network.LivePerformanceData
 import net.osmand.plus.plugins.nautical.utils.AngleEMA
 import net.osmand.plus.plugins.nautical.utils.EMA
@@ -561,29 +562,40 @@ class SignalKDataBroker(private val settings: OsmandSettings? = null) {
     private fun startDeadReckoning() {
         deadReckoningJob?.cancel()
         deadReckoningJob = scope.launch {
+            val drClock = DrElapsedClock()
             while (isActive) {
                 delay(500.milliseconds)
                 val current = _marineState.value
                 val isStale = (current.connectionStatus == ConnectionStatus.STALE) || (current.connectionStatus == ConnectionStatus.DISCONNECTED)
                 val drEnabled = settings?.NAUTICAL_ENABLE_AUTO_DR?.get() ?: false
-                
+
                 if (isStale && drEnabled) {
                     val lat = current.latitude
                     val lon = current.longitude
                     val cog = current.courseOverGroundTrue
                     val sog = current.speedOverGround
-                    
+
                     if ((lat != null) && (lon != null) && (cog != null) && (sog != null) && (sog > 0.1)) {
-                        // Apply Dead Reckoning: move 0.5s worth of distance
-                        val distanceMeters = sog * 0.5
+                        // Apply Dead Reckoning: advance by the ACTUAL wall time
+                        // since the last step (nominally 0.5 s at this cadence).
+                        // A fixed 0.5 s step per tick would lag arbitrarily
+                        // behind reality whenever the scheduler throttles this
+                        // loop (background, doze, load); see DrElapsedClock.
+                        val elapsedMs = drClock.elapsedMs(System.currentTimeMillis(), 500L)
+                        val distanceMeters = sog * elapsedMs / 1000.0
                         val next = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, Math.toDegrees(cog), distanceMeters)
-                        
+
                         _marineState.update { s ->
                             s.copy(latitude = next.latitude, longitude = next.longitude, isDeadReckoning = true)
                         }
                     }
-                } else if (current.isDeadReckoning) {
-                    _marineState.update { it.copy(isDeadReckoning = false) }
+                } else {
+                    // Fresh data flowing or DR disabled: drop the anchor so a
+                    // later DR episode does not charge the full idle gap.
+                    drClock.reset()
+                    if (current.isDeadReckoning) {
+                        _marineState.update { it.copy(isDeadReckoning = false) }
+                    }
                 }
             }
         }
