@@ -53,6 +53,7 @@ class DeadReckoningViewModel(
     private var drStartTime: Long = 0
     private var watchdogJob: Job? = null
     private var projectionJob: Job? = null
+    private val fixPersistThrottle = DrFixPersistThrottle()
 
     init {
         restoreState()
@@ -192,6 +193,9 @@ class DeadReckoningViewModel(
             drStartTime = System.currentTimeMillis()
             settings.NAUTICAL_DR_START_TIME.set(drStartTime)
         }
+        // A fresh session persists its first fix immediately even when a
+        // previous session throttled its writes recently.
+        fixPersistThrottle.reset()
         
         projectionJob?.cancel()
         projectionJob = viewModelScope.launch {
@@ -212,9 +216,22 @@ class DeadReckoningViewModel(
                 // Update our working fix for the next iteration
                 lastValidGpsFix = estimatedFix.copy(timestamp = now)
                 
-                // Persist latest estimated position
-                settings.NAUTICAL_DR_LAST_LAT.set(estimatedFix.latitude)
-                settings.NAUTICAL_DR_LAST_LON.set(estimatedFix.longitude)
+                // Persist the estimated fix for crash recovery. Writes are
+                // throttled (see DrFixPersistThrottle) and run on
+                // Dispatchers.IO: each set() is a synchronous
+                // SharedPreferences commit, which must not run on the main
+                // thread at projection cadence. A write racing the zero-clear
+                // in stopDeadReckoning() is harmless: resume is gated on
+                // DR_START_TIME and every session start persists a fresh fix
+                // on its first iteration.
+                if (fixPersistThrottle.shouldPersist(now)) {
+                    val persistLat = estimatedFix.latitude
+                    val persistLon = estimatedFix.longitude
+                    viewModelScope.launch(Dispatchers.IO) {
+                        settings.NAUTICAL_DR_LAST_LAT.set(persistLat)
+                        settings.NAUTICAL_DR_LAST_LON.set(persistLon)
+                    }
+                }
 
                 val projections = generateProjections(estimatedFix, vector, groundSpeedMps)
                 
