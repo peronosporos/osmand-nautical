@@ -104,4 +104,74 @@ class DeadReckoningViewModelTest {
             viewModel.viewModelScope.cancel()
         }
     }
+
+    private fun persistedDrApp(startTime: Long, persistTime: Long): OsmandApplication {
+        val app = mockk<OsmandApplication>(relaxed = true)
+        val settings = TestOsmandSettings.create(app)
+        every { app.settings } returns settings
+        if (startTime != 0L) settings.NAUTICAL_DR_START_TIME.set(startTime)
+        if (persistTime != 0L) settings.NAUTICAL_DR_LAST_PERSIST_TIME.set(persistTime)
+        settings.NAUTICAL_DR_LAST_LAT.set(37.9)
+        settings.NAUTICAL_DR_LAST_LON.set(23.7)
+        return app
+    }
+
+    @Test
+    fun `viewModel should resume a recently persisted long-running DR session`() = runTest(testDispatcher) {
+        // A session ten minutes old is beyond the old five-minute SESSION
+        // window, but the persisted fix was written 20 s ago: recovery must
+        // work for long sessions, which is where a crash hurts most.
+        val repo = mockk<SailingPerformanceRepository>()
+        every { repo.livePerformanceData } returns MutableStateFlow(LivePerformanceData())
+        val now = System.currentTimeMillis()
+        val app = persistedDrApp(startTime = now - 600_000L, persistTime = now - 20_000L)
+
+        val viewModel = DeadReckoningViewModel(app, repo)
+
+        try {
+            testDispatcher.scheduler.runCurrent()
+            assertEquals(FixSource.DEAD_RECKONING, viewModel.uiState.value.source)
+            assertEquals(37.9, viewModel.uiState.value.latitude ?: 0.0, 0.0001)
+            assertEquals(23.7, viewModel.uiState.value.longitude ?: 0.0, 0.0001)
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun `viewModel should not resume when the persisted fix itself is stale`() = runTest(testDispatcher) {
+        val repo = mockk<SailingPerformanceRepository>()
+        every { repo.livePerformanceData } returns MutableStateFlow(LivePerformanceData())
+        val now = System.currentTimeMillis()
+        val app = persistedDrApp(startTime = now - 1_200_000L, persistTime = now - 600_000L)
+
+        val viewModel = DeadReckoningViewModel(app, repo)
+
+        try {
+            testDispatcher.scheduler.runCurrent()
+            assertEquals(FixSource.GPS, viewModel.uiState.value.source)
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun `viewModel should fall back to session start for legacy persisted fixes`() = runTest(testDispatcher) {
+        // A fix persisted by a version that did not yet record the persist
+        // time (preference absent/zero) keeps the old behavior: recovery is
+        // gated on the session age instead.
+        val repo = mockk<SailingPerformanceRepository>()
+        every { repo.livePerformanceData } returns MutableStateFlow(LivePerformanceData())
+        val now = System.currentTimeMillis()
+        val app = persistedDrApp(startTime = now - 60_000L, persistTime = 0L)
+
+        val viewModel = DeadReckoningViewModel(app, repo)
+
+        try {
+            testDispatcher.scheduler.runCurrent()
+            assertEquals(FixSource.DEAD_RECKONING, viewModel.uiState.value.source)
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
+    }
 }

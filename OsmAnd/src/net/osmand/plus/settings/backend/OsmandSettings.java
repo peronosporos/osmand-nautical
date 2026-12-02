@@ -3748,6 +3748,7 @@ public class OsmandSettings {
 	public final CommonPreference<Boolean> NAUTICAL_MODULE_RASTER = registerBooleanPreference("nautical_module_raster", true).makeProfile();
 
 	public final CommonPreference<Long> NAUTICAL_DR_START_TIME = registerLongPreference("nautical_dr_start_time", 0L);
+	public final CommonPreference<Long> NAUTICAL_DR_LAST_PERSIST_TIME = registerLongPreference("nautical_dr_last_persist_time", 0L);
 	public final CommonPreference<Double> NAUTICAL_DR_LAST_LAT = registerStringPreference("nautical_dr_last_lat", "0.0").map(Double::parseDouble, String::valueOf);
 	public final CommonPreference<Double> NAUTICAL_DR_LAST_LON = registerStringPreference("nautical_dr_last_lon", "0.0").map(Double::parseDouble, String::valueOf);
 	public final CommonPreference<Boolean> NAUTICAL_MOB_AUDIO_GUIDANCE = registerBooleanPreference("nautical_mob_audio_guidance", true);

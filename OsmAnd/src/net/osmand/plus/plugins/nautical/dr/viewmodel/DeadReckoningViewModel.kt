@@ -63,12 +63,18 @@ class DeadReckoningViewModel(
 
     private fun restoreState() {
         val startTime = settings.NAUTICAL_DR_START_TIME.get()
-        if ((startTime != 0L) && (System.currentTimeMillis() - startTime < 300000)) { // 5 mins
+        // Gate crash recovery on the age of the FRESHEST persisted fix, not
+        // on the session age: a DR session older than the window would
+        // otherwise lose recovery entirely even though the fix on disk is
+        // only seconds old. Fall back to the session start for a persisted
+        // fix written before the persist-time preference existed.
+        val persistTime = settings.NAUTICAL_DR_LAST_PERSIST_TIME.get().takeIf { it != 0L } ?: startTime
+        if ((startTime != 0L) && (System.currentTimeMillis() - persistTime < 300000)) { // 5 mins
             val lat = settings.NAUTICAL_DR_LAST_LAT.get()
             val lon = settings.NAUTICAL_DR_LAST_LON.get()
             if (lat != 0.0 && lon != 0.0) {
                 drStartTime = startTime
-                lastValidGpsFix = DrFix(lat, lon, startTime, FixSource.DEAD_RECKONING)
+                lastValidGpsFix = DrFix(lat, lon, persistTime, FixSource.DEAD_RECKONING)
                 startDeadReckoning(resuming = true)
             }
         }
@@ -230,16 +236,19 @@ class DeadReckoningViewModel(
                 // throttled (see DrFixPersistThrottle) and run on
                 // Dispatchers.IO: each set() is a synchronous
                 // SharedPreferences commit, which must not run on the main
-                // thread at projection cadence. A write racing the zero-clear
-                // in stopDeadReckoning() is harmless: resume is gated on
-                // DR_START_TIME and every session start persists a fresh fix
-                // on its first iteration.
+                // thread at projection cadence. The persist time is captured
+                // with the fix (not at write time) so restoreState gates on
+                // the true age of the persisted pair. Writes racing the
+                // zero-clear in stopDeadReckoning() are harmless: resume is
+                // gated on DR_START_TIME and every session start persists a
+                // fresh fix on its first iteration.
                 if (fixPersistThrottle.shouldPersist(now)) {
                     val persistLat = estimatedFix.latitude
                     val persistLon = estimatedFix.longitude
                     viewModelScope.launch(Dispatchers.IO) {
                         settings.NAUTICAL_DR_LAST_LAT.set(persistLat)
                         settings.NAUTICAL_DR_LAST_LON.set(persistLon)
+                        settings.NAUTICAL_DR_LAST_PERSIST_TIME.set(now)
                     }
                 }
 
@@ -274,6 +283,9 @@ class DeadReckoningViewModel(
         }
         if (settings.NAUTICAL_DR_LAST_LON.get() != 0.0) {
             settings.NAUTICAL_DR_LAST_LON.set(0.0)
+        }
+        if (settings.NAUTICAL_DR_LAST_PERSIST_TIME.get() != 0L) {
+            settings.NAUTICAL_DR_LAST_PERSIST_TIME.set(0L)
         }
         _uiState.update { it.copy(projectionPoints = emptyList()) }
     }
