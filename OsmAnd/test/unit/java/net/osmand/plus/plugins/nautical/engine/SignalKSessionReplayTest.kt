@@ -91,10 +91,17 @@ class SignalKSessionReplayTest {
 
     @After
     fun tearDown() {
-        Dispatchers.resetMain()
-        // Stops the engine maintenance and multiplexer worker threads
-        // (their IO loops would otherwise leak across tests).
+        // Cancel the engine scope BEFORE unsetting Main, then give in-flight
+        // workers a moment to unwind: a worker that is mid-finalize still
+        // reaches scheduleUiNotification -> launch(Dispatchers.Main.immediate),
+        // which throws once resetMain() has run and surfaces as an uncaught
+        // exception attributed to the NEXT test. The same mechanism was
+        // observed on a loaded CI runner as UncaughtExceptionsBeforeTest in
+        // SignalKEnginePipelineTest (run 46854041489); this suite drives the
+        // identical notify path, so it needs the identical teardown order.
         engineScope.cancel()
+        Thread.sleep(250)
+        Dispatchers.resetMain()
         NauticalPlugin.setInstanceForTesting(null)
     }
 

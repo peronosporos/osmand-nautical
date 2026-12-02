@@ -191,11 +191,17 @@ class SignalKEnginePipelineTest {
 
         engine.handleDelta(aisDelta)
 
-        // Settle on the target's position, not on the object's existence:
-        // the object is registered before its values are applied, and the
-        // assertion below needs the position to have landed.
+        // Settle on every non-constructor field the assertions below read.
+        // updateVessel applies the update's values to the LIVE object one
+        // value at a time (position first, name second), each via its own
+        // field-by-field set() write, so a poll that only waits for the
+        // position can catch the target between the two writes and read a
+        // null shipName on a runner that preempts the worker
+        // mid-application. The object is also registered before its values
+        // are applied, so its existence alone settles nothing.
         assertTrue("AIS delta pipeline did not settle in time", awaitPipeline {
-            aisManager.getAisObjects().firstOrNull()?.position != null
+            val target = aisManager.getAisObjects().firstOrNull()
+            target?.position != null && target?.shipName == "TEST_VESSEL"
         })
 
         val aisObjects = aisManager.getAisObjects()
