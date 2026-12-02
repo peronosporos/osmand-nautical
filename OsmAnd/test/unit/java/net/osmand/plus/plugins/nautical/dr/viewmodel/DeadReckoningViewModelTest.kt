@@ -174,4 +174,43 @@ class DeadReckoningViewModelTest {
             viewModel.viewModelScope.cancel()
         }
     }
+
+    @Test
+    fun `resumed session charges the crash gap on its first step`() = runTest(testDispatcher) {
+        val repo = mockk<SailingPerformanceRepository>()
+        val now = System.currentTimeMillis()
+        // Telemetry provides a 1 m/s due-north vector but no GPS fix, so
+        // the only motion comes from the projection. The persisted fix is
+        // 20 s old: the first resumed step must advance it by the FULL
+        // crash gap (about 20 m north), not by one nominal second.
+        val flow = MutableStateFlow(
+            LivePerformanceData(
+                latitude = null,
+                longitude = null,
+                speedThroughWater = 1.0,
+                headingTrue = 0.0
+            )
+        )
+        every { repo.livePerformanceData } returns flow
+        val app = persistedDrApp(startTime = now - 600_000L, persistTime = now - 20_000L)
+
+        val viewModel = DeadReckoningViewModel(app, repo)
+
+        try {
+            testDispatcher.scheduler.runCurrent()
+            val state = viewModel.uiState.value
+            assertEquals(FixSource.DEAD_RECKONING, state.source)
+            // Great-circle destination from (37.9, 23.7) bearing 0 at
+            // 1 m/s for 20 s (37.90017986); the tolerance also covers
+            // scheduler jitter between fixture setup and the first
+            // projection step. The pre-fix behavior, a nominal 1 s step
+            // (37.90000899, about 1 m), misses this band by an order of
+            // magnitude.
+            assertEquals(37.90018, state.latitude ?: 0.0, 0.00005)
+            // Due-north along the meridian leaves the longitude unchanged.
+            assertEquals(23.7, state.longitude ?: 0.0, 0.000001)
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
+    }
 }

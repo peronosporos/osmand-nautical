@@ -204,8 +204,19 @@ class DeadReckoningViewModel(
         // previous session throttled its writes recently.
         fixPersistThrottle.reset()
         // Anchor the projection clock so the first step is nominal and
-        // later steps advance by the real elapsed wall time.
-        drElapsedClock.reset()
+        // later steps advance by the real elapsed wall time. Crash-recovery
+        // resume is the one start path where the stale gap IS knowable: the
+        // restored fix carries its own persist timestamp, so anchor there
+        // and charge the full crash gap on the first step. A plain reset
+        // would advance the resumed fix by one nominal second and leave
+        // the estimate permanently behind reality by the whole recovery
+        // window (up to five minutes at speed).
+        val resumeAnchor = if (resuming) lastValidGpsFix?.timestamp else null
+        if (resumeAnchor != null) {
+            drElapsedClock.anchor(resumeAnchor)
+        } else {
+            drElapsedClock.reset()
+        }
         
         projectionJob?.cancel()
         projectionJob = viewModelScope.launch {
@@ -238,14 +249,24 @@ class DeadReckoningViewModel(
                 // SharedPreferences commit, which must not run on the main
                 // thread at projection cadence. The persist time is captured
                 // with the fix (not at write time) so restoreState gates on
-                // the true age of the persisted pair. Writes racing the
-                // zero-clear in stopDeadReckoning() are harmless: resume is
-                // gated on DR_START_TIME and every session start persists a
-                // fresh fix on its first iteration.
+                // the true age of the persisted pair. The session token
+                // check below drops writes from a stopped or superseded
+                // session: drStartTime always equals the DR start time
+                // persisted for the CURRENT session (set at a fresh start,
+                // restored from disk on resume), so without the check a
+                // stale in-flight write delayed on Dispatchers.IO (doze,
+                // load) could land after the next session's first persist
+                // and leave that session's recovery pair pointing at the
+                // PREVIOUS session's fix. The residual window (preemption
+                // between the check and the three set() calls while a stop
+                // interleaves) is the SharedPreferences write primitive
+                // itself, the same order as the crash-mid-write tear risk.
                 if (fixPersistThrottle.shouldPersist(now)) {
                     val persistLat = estimatedFix.latitude
                     val persistLon = estimatedFix.longitude
+                    val sessionToken = drStartTime
                     viewModelScope.launch(Dispatchers.IO) {
+                        if (settings.NAUTICAL_DR_START_TIME.get() != sessionToken) return@launch
                         settings.NAUTICAL_DR_LAST_LAT.set(persistLat)
                         settings.NAUTICAL_DR_LAST_LON.set(persistLon)
                         settings.NAUTICAL_DR_LAST_PERSIST_TIME.set(now)

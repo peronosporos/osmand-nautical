@@ -35,4 +35,22 @@ class DrElapsedClockTest {
         // Must not charge the gap back to the old anchor.
         assertEquals(500L, clock.elapsedMs(101_000L, 500L))
     }
+
+    @Test
+    fun `anchor seeds the true gap for the next call`() {
+        val clock = DrElapsedClock()
+        clock.anchor(100_000L)
+        // A projection resuming 3.25 s after the anchored fix must charge
+        // the full crash gap in one step, not the nominal step.
+        assertEquals(3_250L, clock.elapsedMs(103_250L, 500L))
+        // Subsequent calls keep using the real delta from the new anchor.
+        assertEquals(500L, clock.elapsedMs(103_750L, 500L))
+    }
+
+    @Test
+    fun `anchor in the future clamps to zero advance`() {
+        val clock = DrElapsedClock()
+        clock.anchor(105_000L)
+        assertEquals(0L, clock.elapsedMs(103_000L, 500L))
+    }
 }

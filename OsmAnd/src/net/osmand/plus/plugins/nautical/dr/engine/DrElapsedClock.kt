@@ -38,4 +38,17 @@ class DrElapsedClock {
     fun reset() {
         anchorMs = 0L
     }
+
+    /**
+     * Seed the anchor with a KNOWN past instant instead of dropping it,
+     * so the next [elapsedMs] returns now - [atMs] (clamped at zero) and
+     * the true gap is charged in one step. Used by crash-recovery resume,
+     * where the persisted fix carries its own timestamp, so the stale gap
+     * before the projection restart IS knowable (unlike a fresh start
+     * after stale GPS). An [atMs] of zero behaves like [reset], because
+     * zero is the unset-anchor sentinel.
+     */
+    fun anchor(atMs: Long) {
+        anchorMs = atMs
+    }
 }
