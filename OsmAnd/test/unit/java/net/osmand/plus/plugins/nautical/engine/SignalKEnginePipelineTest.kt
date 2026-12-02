@@ -91,10 +91,17 @@ class SignalKEnginePipelineTest {
 
     @After
     fun tearDown() {
+        // Cancel the engine scope BEFORE unsetting Main, then give in-flight
+        // workers a moment to unwind: a worker that is mid-finalize still
+        // reaches scheduleUiNotification -> launch(Dispatchers.Main), which
+        // throws once resetMain() has run and surfaces as an uncaught
+        // exception attributed to the NEXT test (observed on a loaded CI
+        // runner as UncaughtExceptionsBeforeTest, run 46854041489).
+        engineScope.cancel()
+        Thread.sleep(250)
         Dispatchers.resetMain()
         // Stops the engine maintenance and multiplexer worker threads
         // (their IO loops would otherwise leak across tests).
-        engineScope.cancel()
         SailingDependencyContainer.setNmeaMultiplexer(null)
         NauticalPlugin.setInstanceForTesting(null)
     }

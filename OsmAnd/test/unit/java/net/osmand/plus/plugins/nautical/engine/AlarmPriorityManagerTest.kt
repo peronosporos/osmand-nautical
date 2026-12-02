@@ -116,6 +116,11 @@ class AlarmPriorityManagerTest {
     fun testCollisionThreatRisingEdgeVoicesOnceAndClearsWithHysteresis() {
         broker.updateState { it.copy(cpa = 0.4, tcpa = 120.0, threatName = "RISKY") }
         awaitTrue { manager.isCollisionAlarmActive.value }
+        // The details flow emits separately from the alarm flag; await it
+        // explicitly instead of reading it immediately (a loaded runner can
+        // schedule the second emission later; observed on CI run 46854041489
+        // as expected:<RISKY> but was:<null>).
+        awaitTrue { manager.threatDetails.value?.vesselName == "RISKY" }
 
         val details = manager.threatDetails.value
         assertEquals("RISKY", details?.vesselName)
