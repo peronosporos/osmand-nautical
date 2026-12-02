@@ -8175,4 +8175,14 @@
     <string name="nautical_logbook_unavailable">Το ημερολόγιο δεν είναι διαθέσιμο</string>
     <string name="nautical_buddy_already_exists">Το %1$s είναι ήδη φίλος AIS</string>
     <string name="nautical_buddy_own_mmsi">Αυτό είναι το δικό σας MMSI</string>
+    <string name="dr_banner_time">Διάρκεια εκτίμησης: %1$d s</string>
+    <string name="dr_status_fallback">Εκτίμηση θέσης ενεργή (απώλεια GPS)</string>
+    <string name="dr_status_gps">Στίγμα GPS ενεργό</string>
+    <string name="layline_status_fetchable">Ο στόχος είναι εφικτός στον τρέχοντα τακ</string>
+    <string name="layline_status_tack_required">Απαιτείται τακ για την επίτευξη του στόχου</string>
+    <string name="maneuver_aborted">Ο ελιγμός ματαιώθηκε.</string>
+    <string name="maneuver_armed">Ο ελιγμός οπλίστηκε. Έτοιμος για εκτέλεση.</string>
+    <string name="maneuver_execute">Εκτέλεση</string>
+    <string name="maneuver_executing">Εκτέλεση ελιγμού.</string>
+    <string name="shared_string_invalid_value">Η τιμή που εισήχθη δεν είναι έγκυρη</string>
 </resources>

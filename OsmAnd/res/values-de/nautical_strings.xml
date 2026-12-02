@@ -2205,4 +2205,14 @@
     <string name="nautical_s63_auth_rejected">Die Karte %1$s bestand die S-63-Datenauthentifizierung nicht und wurde nicht geladen</string>
     <string name="nautical_buddy_already_exists">%1$s ist bereits ein AIS-Freund</string>
     <string name="nautical_buddy_own_mmsi">Das ist Ihre eigene MMSI</string>
+    <string name="dr_banner_time">Koppelnavigation-Dauer: %1$d s</string>
+    <string name="dr_status_fallback">Koppelnavigation aktiv (GPS-Signal verloren)</string>
+    <string name="dr_status_gps">GPS-Fix aktiv</string>
+    <string name="layline_status_fetchable">Ziel ist auf dem aktuellen Bug erreichbar</string>
+    <string name="layline_status_tack_required">Wende erforderlich, um das Ziel zu erreichen</string>
+    <string name="maneuver_aborted">Manöver abgebrochen.</string>
+    <string name="maneuver_armed">Manöver scharf. Bereit zur Ausführung.</string>
+    <string name="maneuver_execute">Ausführen</string>
+    <string name="maneuver_executing">Manöver wird ausgeführt.</string>
+    <string name="wizard_polar_title">Polarprofile konfigurieren und protokollieren</string>
 </resources>

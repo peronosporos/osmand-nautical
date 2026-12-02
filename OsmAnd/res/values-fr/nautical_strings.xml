@@ -2205,4 +2205,14 @@
     <string name="nautical_s63_auth_rejected">La carte %1$s a échoué à l\'authentification des données S-63 et n\'a pas été chargée</string>
     <string name="nautical_buddy_already_exists">%1$s est déjà un ami AIS</string>
     <string name="nautical_buddy_own_mmsi">C\'est votre propre MMSI</string>
+    <string name="dr_banner_time">Durée de l\'estime : %1$d s</string>
+    <string name="dr_status_fallback">Estime active (signal GPS perdu)</string>
+    <string name="dr_status_gps">Fix GPS actif</string>
+    <string name="layline_status_fetchable">Objectif atteignable sur le bord actuel</string>
+    <string name="layline_status_tack_required">Virement nécessaire pour atteindre l\'objectif</string>
+    <string name="maneuver_aborted">Manœuvre annulée.</string>
+    <string name="maneuver_armed">Manœuvre armée. Prête à être exécutée.</string>
+    <string name="maneuver_execute">Exécuter</string>
+    <string name="maneuver_executing">Exécution de la manœuvre.</string>
+    <string name="wizard_polar_title">Configurer et enregistrer les profils polaires</string>
 </resources>

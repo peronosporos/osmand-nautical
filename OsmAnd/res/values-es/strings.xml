@@ -6078,4 +6078,5 @@
     <string name="nautical_vhf_history_empty">Aún no se han grabado transmisiones</string>
     <string name="nautical_logbook_no_position">Entrada no guardada: aún no hay posición disponible</string>
     <string name="nautical_logbook_unavailable">El diario de navegación no está disponible</string>
+    <string name="shared_string_invalid_value">Valor introducido no válido</string>
 </resources>

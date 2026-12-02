@@ -6189,4 +6189,5 @@
     <string name="nautical_vhf_history_empty">Noch keine Übertragungen aufgezeichnet</string>
     <string name="nautical_logbook_no_position">Eintrag nicht gespeichert: noch keine Position verfügbar</string>
     <string name="nautical_logbook_unavailable">Das Logbuch ist nicht verfügbar</string>
+    <string name="shared_string_invalid_value">Ungültiger Wert eingegeben</string>
 </resources>

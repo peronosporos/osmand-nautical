@@ -6138,4 +6138,5 @@
     <string name="nautical_vhf_history_empty">Aucune transmission enregistrée à ce jour</string>
     <string name="nautical_logbook_no_position">Entrée non enregistrée : position pas encore disponible</string>
     <string name="nautical_logbook_unavailable">Journal de bord indisponible</string>
+    <string name="shared_string_invalid_value">Valeur saisie non valide</string>
 </resources>
