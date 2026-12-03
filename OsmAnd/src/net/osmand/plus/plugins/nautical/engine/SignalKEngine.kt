@@ -94,6 +94,14 @@ class SignalKEngine(
 
     private val routeStepListeners = CopyOnWriteArraySet<() -> Unit>()
     private val stateListeners = CopyOnWriteArraySet<(MarineState) -> Unit>()
+    // Single-slot AIS listener registry: written by plugin lifecycle code
+    // (registerAisListener, including the null-out in stop()) on lifecycle
+    // threads, but read through the aisListenerProvider lambda inside
+    // SignalKDeltaParser on the parsing scope (Dispatchers.Default). Without
+    // @Volatile there is no happens-before edge between the write and the
+    // background read, so re-registration or deregistration could be visible
+    // to the parsing thread arbitrarily late (JMM).
+    @Volatile
     private var aisListener: ((AisObject) -> Unit)? = null
 
     val deltaParser = SignalKDeltaParser(

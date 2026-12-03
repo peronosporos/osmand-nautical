@@ -36,7 +36,15 @@ class DirectNmeaMultiplexer(
     private val activeClients = mutableListOf<NmeaTransport>()
     private val collectionJobs = mutableMapOf<NmeaTransport, Job>()
     private val statusJobs = mutableMapOf<NmeaTransport, Job>()
-    private val transportBuffers = mutableMapOf<NmeaTransport, StringBuilder>()
+    // Buffer assembly state for the NAVTEX raw-text path, keyed by transport.
+    // The sentence worker (Dispatchers.Default) getOrPuts entries here WITHOUT the
+    // management mutex, while start/stop/stopAll remove and clear entries with it,
+    // and emergencyShutdown clears without any lock at all; the container scope is
+    // a Default dispatcher, so these run on different pool threads. A plain
+    // mutableMapOf is therefore mutated concurrently; ConcurrentHashMap makes the
+    // put/remove/clear operations atomic against each other (each individual
+    // StringBuilder keeps a single writer: the sequential worker loop).
+    private val transportBuffers = java.util.concurrent.ConcurrentHashMap<NmeaTransport, StringBuilder>()
     private val mutex = Mutex()
     var recorder: NmeaStreamRecorder? = null
     
