@@ -996,7 +996,7 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
 
         val ownAisLocation = ownPosition.toAisLocation()
         val plugin: NauticalPlugin = NauticalPlugin.getInstance() ?: return@launch
-        val cpaWarningTime = plugin.aisCpaWarningTime.get()
+        val cpaWarningTimeMinutes = plugin.aisCpaWarningTime.get().toDouble()
         val cpaWarningDistance = plugin.aisCpaWarningDistance.get()
         var anyDanger = false
 
@@ -1024,13 +1024,24 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
                 AisTrackerMath.getCpa(ownAisLocation, otherLoc, obj.cpa)
                 var danger = false
                 if (obj.cpa.valid) {
-                    val tcpa = obj.cpa.tcpa
-                    val tcpaSeconds = tcpa * 3600.0
-                    if (tcpa > 0 && obj.cpa.cpa <= cpaWarningDistance.toDouble() && tcpaSeconds <= cpaWarningTime.toDouble()) {
-                        if (obj.cpa.t1 >= 0 && obj.cpa.t2 >= 0) {
-                            danger = true
-                            anyDanger = true
-                        }
+                    val tcpaSeconds = obj.cpa.tcpa * 3600.0
+                    // Route through the single-source threat rule: the
+                    // preference stores MINUTES while tcpaSeconds is
+                    // SECONDS. This site used to compare the raw minutes
+                    // value against tcpaSeconds, so a configured
+                    // "10 minute" warning only flagged a target in the
+                    // final 10 seconds before closest approach (the exact
+                    // unit bug AisCpaThreatRules exists to prevent; every
+                    // other call site already routes through it).
+                    if (AisCpaThreatRules.isThreat(
+                            cpaNm = obj.cpa.cpa.toDouble(),
+                            tcpaSeconds = tcpaSeconds,
+                            cpaWarningDistanceNm = cpaWarningDistance.toDouble(),
+                            cpaWarningTimeMinutes = cpaWarningTimeMinutes
+                        ) && obj.cpa.t1 >= 0 && obj.cpa.t2 >= 0
+                    ) {
+                        danger = true
+                        anyDanger = true
                     }
                 }
                 
