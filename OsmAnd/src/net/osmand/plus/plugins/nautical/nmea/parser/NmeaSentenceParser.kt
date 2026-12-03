@@ -169,10 +169,17 @@ class NmeaSentenceParser(private val app: OsmandApplication) {
         val values = mutableListOf<Value>()
 
         if (shouldProcess(LivePerformanceData.PATH_POSITION, talker)) {
-            val lat = parseNmeaLatitude(parts[2], parts[3])
-            val lon = parseNmeaLongitude(parts[4], parts[5])
-            if (MarineStateConstants.isValidLat(lat) && MarineStateConstants.isValidLon(lon)) {
-                values.add(Value(LivePerformanceData.PATH_POSITION, mapOf("latitude" to lat, "longitude" to lon)))
+            // Fix quality "0" means the receiver has no fix and the lat/lon fields may
+            // hold stale values; gate the position the same way the A/V flag is gated
+            // in RMC/GLL. An empty quality field falls through and the coordinate
+            // validity check remains the last line of defense.
+            val fixQuality = parts[6]
+            if (fixQuality.isEmpty() || fixQuality != "0") {
+                val lat = parseNmeaLatitude(parts[2], parts[3])
+                val lon = parseNmeaLongitude(parts[4], parts[5])
+                if (MarineStateConstants.isValidLat(lat) && MarineStateConstants.isValidLon(lon)) {
+                    values.add(Value(LivePerformanceData.PATH_POSITION, mapOf("latitude" to lat, "longitude" to lon)))
+                }
             }
         }
 
@@ -226,7 +233,13 @@ class NmeaSentenceParser(private val app: OsmandApplication) {
         val stwKnots = parts[5].toDoubleOrNull() ?: return emptyList()
         val stwMs = stwKnots * 0.514444
         
-        val values = mutableListOf(Value(LivePerformanceData.PATH_STW, stwMs))
+        val values = mutableListOf<Value>()
+        // Same gate as SOG in parseRMC/parseVTG: an implausible speed must not
+        // reach PATH_STW, which the aggregator stores without further checks and
+        // feeds into the leeway calculation. Headings stay unaffected.
+        if (MarineStateConstants.isValidSpeed(stwMs)) {
+            values.add(Value(LivePerformanceData.PATH_STW, stwMs))
+        }
         
         parts[1].toDoubleOrNull()?.let { hT -> values.add(Value(LivePerformanceData.PATH_HEADING_TRUE, Math.toRadians(hT))) }
         parts[3].toDoubleOrNull()?.let { hM -> values.add(Value(LivePerformanceData.PATH_HEADING_MAG, Math.toRadians(hM))) }
@@ -263,11 +276,14 @@ class NmeaSentenceParser(private val app: OsmandApplication) {
         val units = parts[4]
         
         // Convert speed to m/s
+        // Unknown or empty unit characters cannot be interpreted safely: silently
+        // treating them as m/s turns e.g. a knot value into a ~2x unit error on
+        // PATH_TWS/PATH_AWS, which the aggregator stores without further checks.
         val speedMs = when (units) {
             "K" -> speed / 3.6
             "N" -> speed * 0.514444
             "M" -> speed
-            else -> speed
+            else -> return emptyList()
         }
         
         if (!MarineStateConstants.isValidWindSpeed(speedMs)) return emptyList()
@@ -362,7 +378,10 @@ class NmeaSentenceParser(private val app: OsmandApplication) {
 
         if (shouldProcess(LivePerformanceData.PATH_COG, talker)) {
             parts[1].toDoubleOrNull()?.let { cogDeg ->
-                if (!cogDeg.isNaN()) {
+                // Same gate as parseRMC: reject the 360 "not available" sentinel and
+                // out-of-range values. The aggregator consumes PATH_COG without any
+                // downstream validity check, so the parser is the only gate here.
+                if (cogDeg >= 0.0 && cogDeg < 360.0) {
                     values.add(Value(LivePerformanceData.PATH_COG, Math.toRadians(cogDeg)))
                 }
             }

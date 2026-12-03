@@ -90,4 +90,77 @@ class NmeaSentenceParserTest {
         // So AIVDM should return null (emptyList values).
         assertNull(parser.parse(sentence))
     }
+
+    @Test
+    fun testParseVTGRejectsCogSentinel() {
+        // 360.0 is the "not available" sentinel; SOG stays valid and must survive.
+        val sentinel = "\$GPVTG,360.0,T,,M,005.5,N,010.2,K,A*0B"
+        val sentinelDelta = parser.parse(sentinel)
+        assertNotNull(sentinelDelta)
+        val sentinelValues = sentinelDelta?.updates!![0].values!!
+        assertNull(sentinelValues.find { it.path == LivePerformanceData.PATH_COG })
+        assertNotNull(sentinelValues.find { it.path == LivePerformanceData.PATH_SOG })
+
+        // A valid COG must still pass through.
+        val valid = "\$GPVTG,054.7,T,033.4,M,005.5,N,010.2,K,A*22"
+        val validDelta = parser.parse(valid)
+        assertNotNull(validDelta)
+        val validValues = validDelta?.updates!![0].values!!
+        val cogValue = validValues.find { it.path == LivePerformanceData.PATH_COG }
+        assertNotNull(cogValue)
+        assertEquals(Math.toRadians(54.7), cogValue?.value as Double, 0.000001)
+    }
+
+    @Test
+    fun testParseVHWRejectsImpossibleSpeed() {
+        // 999.9 knots (514.4 m/s) is beyond any boat speed; the headings must survive.
+        val bad = "\$IIVHW,213.5,T,208.0,M,999.9,N,1851.6,K*61"
+        val badDelta = parser.parse(bad)
+        assertNotNull(badDelta)
+        val badValues = badDelta?.updates!![0].values!!
+        assertNull(badValues.find { it.path == LivePerformanceData.PATH_STW })
+        assertEquals(Math.toRadians(213.5), badValues.find { it.path == LivePerformanceData.PATH_HEADING_TRUE }?.value as Double, 0.000001)
+        assertEquals(Math.toRadians(208.0), badValues.find { it.path == LivePerformanceData.PATH_HEADING_MAG }?.value as Double, 0.000001)
+
+        // A plausible speed still passes.
+        val valid = "\$IIVHW,213.5,T,208.0,M,5.5,N,10.2,K*69"
+        val validDelta = parser.parse(valid)
+        assertNotNull(validDelta)
+        val validValues = validDelta?.updates!![0].values!!
+        val stwValue = validValues.find { it.path == LivePerformanceData.PATH_STW }
+        assertNotNull(stwValue)
+        assertEquals(5.5 * 0.514444, stwValue?.value as Double, 0.000001)
+    }
+
+    @Test
+    fun testParseMWVRejectsUnknownUnit() {
+        // "S" is not one of the K/M/N unit codes the parser can interpret.
+        assertNull(parser.parse("\$IIMWV,214.8,T,05.1,S,A*1D"))
+        // An empty unit field cannot be interpreted either.
+        assertNull(parser.parse("\$IIMWV,214.8,T,05.1,,A*4E"))
+        // A known unit still parses.
+        val valid = parser.parse("\$IIMWV,214.8,T,05.1,N,A*00")
+        assertNotNull(valid)
+    }
+
+    @Test
+    fun testParseGGARejectsZeroFixQuality() {
+        // Quality 0 means no fix: stale coordinates must not surface as a position.
+        val noFix = "\$GPGGA,123519,4807.038,N,01131.000,E,0,08,0.9,545.4,M,46.9,M,,*46"
+        val noFixDelta = parser.parse(noFix)
+        assertNotNull(noFixDelta)
+        val noFixValues = noFixDelta?.updates!![0].values!!
+        assertNull(noFixValues.find { it.path == LivePerformanceData.PATH_POSITION })
+
+        // Quality 1 (GPS fix) yields the position.
+        val fix = "\$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47"
+        val fixDelta = parser.parse(fix)
+        assertNotNull(fixDelta)
+        val fixValues = fixDelta?.updates!![0].values!!
+        val posValue = fixValues.find { it.path == LivePerformanceData.PATH_POSITION }
+        assertNotNull(posValue)
+        val pos = posValue?.value as Map<*, *>
+        assertEquals(48.1173, pos["latitude"] as Double, 0.0001)
+        assertEquals(11.516666666666667, pos["longitude"] as Double, 0.0001)
+    }
 }
