@@ -286,16 +286,4 @@ class DirectNmeaMultiplexer(
         activeClients.forEach { it.emergencyShutdown() }
         transportBuffers.clear()
     }
-
-    fun onAppBackgrounded() {
-        activeClients.toList().forEach { 
-            if (it is NmeaPlaybackEngine) it.onAppBackgrounded()
-        }
-    }
-
-    fun onAppForegrounded() {
-        activeClients.toList().forEach { 
-            if (it is NmeaPlaybackEngine) it.onAppForegrounded()
-        }
-    }
 }

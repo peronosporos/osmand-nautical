@@ -18,21 +18,6 @@ class AnchoringManeuver(app: OsmandApplication) : ManeuverEngine(app) {
     private var lastRodeChangeTime: Long = 0
     private var windlassFailureAnnounced = false
 
-    override fun checkSafetyPreconditions(state: MarineState): Boolean {
-        // Run standard checks first
-        if (!super.checkSafetyPreconditions(state)) return false
-
-        // Ensure we have active GPS fix
-        if (state.latitude == null || state.longitude == null || state.stalePaths.contains("navigation.position")) {
-            val msg = app.getString(R.string.nautical_error_no_gps)
-            speak(msg)
-            transitionToAborted(msg)
-            return false
-        }
-
-        return true
-    }
-
     override fun transitionToExecuting() {
         // Lock Helm for Anchoring
         net.osmand.plus.plugins.nautical.engine.NauticalHelmArbitrator.getInstance(app).acquireLock(

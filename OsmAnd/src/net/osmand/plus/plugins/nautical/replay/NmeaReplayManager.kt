@@ -85,14 +85,6 @@ class NmeaReplayManager(
             ?.toList() ?: emptyList()
     }
 
-    fun onAppBackgrounded() {
-        activeEngine?.onAppBackgrounded()
-    }
-
-    fun onAppForegrounded() {
-        activeEngine?.onAppForegrounded()
-    }
-
     fun close() {
         stopPlayback()
         recorder.close()

@@ -25,20 +25,6 @@ class TackingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
     
     private val maneuverScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
-    override val shouldCheckWindSafety: Boolean = true
-    override val isTackingManeuver: Boolean = true
-
-    override fun checkSafetyPreconditions(state: MarineState): Boolean {
-        if (!super.checkSafetyPreconditions(state)) return false
-        
-        val windSpeed = state.windSpeedTrue ?: 0.0
-        val limit = app.settings.NAUTICAL_TACKING_WIND_LIMIT.get().toDouble()
-        if (windSpeed > limit) {
-            return false
-        }
-        return true
-    }
-
     override fun transitionToExecuting() {
         // ITEM 12/8 FIX: Unified proactive security check
         if (!net.osmand.plus.plugins.nautical.utils.NauticalSecurityHelper.isConnectionSecure(app.settings)) {

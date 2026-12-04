@@ -13,21 +13,6 @@ class ShuntingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
     override val iconRes: Int = R.drawable.ic_action_sail_boat_dark
     override val isHighRisk: Boolean = true
 
-    override fun checkSafetyPreconditions(state: MarineState): Boolean {
-        if (!super.checkSafetyPreconditions(state)) return false
-
-        // Safeguard: Only allow shunting for symmetric vessels (Proas)
-        val vesselType = app.settings.NAUTICAL_VESSEL_TYPE.get()
-        if (vesselType != net.osmand.plus.settings.enums.VesselType.PROA) {
-            return false
-        }
-        
-        // SOG must be effectively 0 for a safe bow/stern swap
-        val sog = state.speedOverGround ?: 0.0
-        val sogKnots = SignalKUnitConverter.msToKnots(sog)
-        return sogKnots < 0.5 // Knots tolerance
-    }
-
     override fun transitionToExecuting() {
         // Lock Helm for Shunting
         NauticalHelmArbitrator.getInstance(app).acquireLock(
