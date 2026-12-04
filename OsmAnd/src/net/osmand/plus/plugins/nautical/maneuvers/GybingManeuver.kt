@@ -17,8 +17,6 @@ class GybingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
     override val isHighRisk: Boolean = true
     override val maneuverTimeoutMs: Long = 120000L
 
-    override val shouldCheckWindSafety: Boolean = true
-    override val isTackingManeuver: Boolean = false
     private var countdownJob: Job? = null
     private var initialAwa: Double? = null
     private var sheetInTriggered = false

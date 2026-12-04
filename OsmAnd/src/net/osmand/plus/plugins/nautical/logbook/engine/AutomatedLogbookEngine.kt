@@ -83,24 +83,6 @@ class AutomatedLogbookEngine(
         scope.cancel()
     }
 
-    fun onAppBackgrounded() {
-        // Item 16: Don't suspend if periodic logging is enabled. 
-        // Mariners want dock logging for remote monitoring.
-        val intervalHours = app.settings.NAUTICAL_LOGBOOK_INTERVAL.get() ?: 0
-        if (intervalHours == 0 && !signalKEngine.isFollowingRoute && app.settings.NAUTICAL_ANCHOR_LAT.get() == 0.0) {
-            log.info("LogbookEngine: Suspending background logging.")
-            loggingJob?.cancel()
-            loggingJob = null
-        }
-    }
-
-    fun onAppForegrounded() {
-        if (loggingJob == null) {
-            log.info("LogbookEngine: Resuming background logging.")
-            restartLoggingJob()
-        }
-    }
-
     private suspend fun checkTacticalEvents(state: MarineState) {
         // 1. Engine Start/Stop
         val rpm = state.engineRpm ?: 0.0

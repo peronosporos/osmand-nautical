@@ -48,24 +48,6 @@ class MedMooringManeuver(app: OsmandApplication) : ManeuverEngine(app) {
         targetLon = lon
     }
 
-    override fun checkSafetyPreconditions(state: MarineState): Boolean {
-        if (!super.checkSafetyPreconditions(state)) return false
-
-        val depthBelow = state.depthBelowKeel ?: state.depthBelowTransducer
-        if (depthBelow == null) {
-            speak(app.getString(R.string.nautical_med_mooring_depth_warning))
-        } else {
-            val draft = app.settings.NAUTICAL_VESSEL_DRAFT.get().toDouble()
-            if (depthBelow < (draft + 0.5)) { // 0.5m safety margin
-                val msg = app.getString(R.string.nautical_med_mooring_depth_unsafe)
-                speak(msg)
-                transitionToAborted(msg)
-                return false
-            }
-        }
-        return true
-    }
-
     override fun transitionToExecuting() {
         currentPhase = MedMooringPhase.APPROACH_DROP_ZONE
         val state = NauticalPlugin.engine?.getCurrentState()

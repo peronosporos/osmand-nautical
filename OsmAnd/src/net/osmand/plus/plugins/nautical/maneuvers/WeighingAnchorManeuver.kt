@@ -30,25 +30,6 @@ class WeighingAnchorManeuver(app: OsmandApplication) : ManeuverEngine(app) {
         dropLon = lon
     }
 
-    override fun checkSafetyPreconditions(state: MarineState): Boolean {
-        if (!super.checkSafetyPreconditions(state)) return false
-
-        if (state.latitude == null || state.longitude == null || state.stalePaths.contains("navigation.position")) {
-            val msg = app.getString(R.string.nautical_error_no_gps)
-            speak(msg)
-            transitionToAborted(msg)
-            return false
-        }
-
-        if (dropLat == 0.0 || dropLon == 0.0) {
-            val msg = app.getString(R.string.nautical_error_no_anchor_drop)
-            transitionToAborted(msg)
-            return false
-        }
-
-        return true
-    }
-
     override fun transitionToExecuting() {
         val state = NauticalPlugin.engine?.getCurrentState() ?: return
         val lat = state.latitude ?: return

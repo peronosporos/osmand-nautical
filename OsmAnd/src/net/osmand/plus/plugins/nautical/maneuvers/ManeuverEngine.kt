@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
-import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.audio.AlarmType
 import net.osmand.plus.plugins.nautical.audio.NauticalAudioArbiter
 import net.osmand.plus.plugins.nautical.engine.MarineState
@@ -40,9 +39,6 @@ abstract class ManeuverEngine(
     abstract val iconRes: Int
     open val isHighRisk: Boolean = false
 
-    protected open val shouldCheckWindSafety: Boolean = false
-    protected open val isTackingManeuver: Boolean = true
-
     fun registerEngineListener(listener: ManeuverEngineListener) {
         if (!engineListeners.contains(listener)) {
             engineListeners.add(listener)
@@ -63,24 +59,6 @@ abstract class ManeuverEngine(
 
     fun speak(text: String) {
         NauticalAudioArbiter.getInstance(app).dispatchTts(text, AlarmType.TTS_INSTRUCTION)
-    }
-
-    override fun checkSafetyPreconditions(state: MarineState): Boolean {
-        if (shouldCheckWindSafety) {
-            val autopilot = NauticalPlugin.autopilot ?: return false
-            val isSafe = autopilot.isWindSafeForManeuver(isTackingManeuver) 
-            
-            if (!isSafe) {
-                val msg = app.getString(R.string.nautical_warn_unsafe_maneuver)
-                app.player?.let { player ->
-                    player.playCommands(player.newCommandBuilder().attention(msg))
-                }
-                val mm = net.osmand.plus.plugins.PluginsHelper.getEnabledPlugin(NauticalPlugin::class.java)?.maneuverManager
-                mm?.abort(msg, isAlarm = true)
-                return false
-            }
-        }
-        return true
     }
 
     protected var executionStartTime: Long = 0

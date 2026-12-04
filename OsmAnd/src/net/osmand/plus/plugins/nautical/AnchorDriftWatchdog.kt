@@ -387,24 +387,6 @@ class AnchorDriftWatchdog(private val app: OsmandApplication) {
         log.info("AnchorWatchdog: Stopped.")
     }
 
-    fun onAppBackgrounded() {
-        val anchorLat = app.settings.NAUTICAL_ANCHOR_LAT.get()
-        if (anchorLat == 0.0) {
-            log.info("AnchorWatchdog: Suspending location processing in background (Disarmed).")
-            observationJob?.cancel()
-            observationJob = null
-        } else {
-            log.info("AnchorWatchdog: Continuing background processing (Armed).")
-        }
-    }
-
-    fun onAppForegrounded() {
-        if (observationJob == null) {
-            log.info("AnchorWatchdog: Resuming location processing.")
-            start()
-        }
-    }
-
     private fun applyMedianFilter(lat: Double, lon: Double): Pair<Double, Double> {
         synchronized(gpsWindow) {
             if (gpsWindow.size >= 5) {

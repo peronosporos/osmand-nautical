@@ -20,24 +20,6 @@ class SlipExitManeuver(app: OsmandApplication) : ManeuverEngine(app) {
     override val maneuverTimeoutMs: Long
         get() = app.settings.NAUTICAL_SLIP_EXIT_TIMEOUT_MS.get()
 
-    override fun checkSafetyPreconditions(state: MarineState): Boolean {
-        if (!super.checkSafetyPreconditions(state)) return false
-
-        if (state.latitude == null || state.longitude == null || state.stalePaths.contains("navigation.position")) {
-            val msg = app.getString(R.string.nautical_error_no_gps)
-            speak(msg)
-            return false
-        }
-
-        if (state.headingTrue == null && state.headingMagnetic == null) {
-            val msg = app.getString(R.string.nautical_hdg_no_data)
-            speak(msg)
-            return false
-        }
-
-        return true
-    }
-
     override fun transitionToExecuting() {
         val state = NauticalPlugin.engine?.getCurrentState()
         if (state == null || state.latitude == null || state.longitude == null) {

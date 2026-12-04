@@ -26,12 +26,6 @@ class DockingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
         targetLon = lon
     }
 
-    override fun checkSafetyPreconditions(state: MarineState): Boolean {
-        if (!super.checkSafetyPreconditions(state)) return false
-        
-        return true
-    }
-
     override fun transitionToArmed() {
         super.transitionToArmed()
         val apm = net.osmand.plus.plugins.nautical.NauticalPlugin.autopilot

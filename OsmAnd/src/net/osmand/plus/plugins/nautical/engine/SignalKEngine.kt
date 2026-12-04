@@ -95,7 +95,7 @@ class SignalKEngine(
     private val routeStepListeners = CopyOnWriteArraySet<() -> Unit>()
     private val stateListeners = CopyOnWriteArraySet<(MarineState) -> Unit>()
     // Single-slot AIS listener registry: written by plugin lifecycle code
-    // (registerAisListener, including the null-out in stop()) on lifecycle
+    // (registerAisListener) on lifecycle
     // threads, but read through the aisListenerProvider lambda inside
     // SignalKDeltaParser on the parsing scope (Dispatchers.Default). Without
     // @Volatile there is no happens-before edge between the write and the
@@ -212,11 +212,9 @@ class SignalKEngine(
 
     /**
      * Pauses the engine's periodic background work (history auto-save,
-     * alarm pulsing, message and delta processing loops) WITHOUT the
-     * terminal teardown of stop(). The plugin reuses this engine
-     * instance across disable/enable cycles, so the shutdown must be
-     * reversible: every loop here is relaunchable, unlike stop(), which
-     * closes channels and cancels the parsing scope permanently.
+     * alarm pulsing, message and delta processing loops). The plugin
+     * reuses this engine instance across disable/enable cycles, so the
+     * shutdown must be reversible: every loop here is relaunchable.
      * Resumed by startEngine() (message, delta and auto-save loops); the
      * alarm pulse relaunches itself from updatePulseLifecycle() as soon
      * as an alarm state appears again.
@@ -538,27 +536,6 @@ class SignalKEngine(
 
     fun clearBuffers(context: Context) {
         historyManager.clearBuffers(context)
-    }
-
-    @Synchronized
-    fun stop() {
-        nmeaBroadcaster.stop()
-        autoSaveJob?.cancel()
-        autoSaveJob = null
-        messageProcessingJob?.cancel()
-        messageProcessingJob = null
-        pulseJob?.cancel()
-        pulseJob = null
-        _pulseFlow.value = false
-        messageChannel.close()
-        parsingScope.cancel()
-        resourceManager.stopSync()
-        sessionManager.stop()
-        routeStepListeners.clear()
-        stateListeners.clear()
-        dataBroker.stop()
-        aisListener = null
-        routeTracker.clearRoute()
     }
 
     fun sendDelta(path: String, value: Any) = sessionManager.sendDelta(path, value)

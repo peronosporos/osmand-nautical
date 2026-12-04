@@ -39,7 +39,6 @@ class NmeaPlaybackEngine(
     val progress = _progress.asStateFlow()
 
     var speedMultiplier = 1.0f
-    var pauseInBackground = false
 
     private var playbackJob: Job? = null
     private var isRunning = false
@@ -86,16 +85,6 @@ class NmeaPlaybackEngine(
                 _playbackState.value = PlaybackState.STOPPED
             }
         }
-    }
-
-    fun onAppBackgrounded() {
-        if (pauseInBackground && _playbackState.value == PlaybackState.PLAYING) {
-            log.info("NmeaPlaybackEngine: Auto-pausing playback in background.")
-            pause()
-        }
-    }
-
-    fun onAppForegrounded() {
     }
 
     fun pause() {
