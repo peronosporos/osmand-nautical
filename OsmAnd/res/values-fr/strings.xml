@@ -1360,7 +1360,6 @@
     <string name="plugin_ski_name">Carte de ski</string>
     <string name="plugin_nautical_name">Carte nautique</string>
     <string name="world_ski_missing">Téléchargez la carte hors ligne dédiée pour afficher les pistes de ski.</string>
-    <string name="nautical_maps_missing">Téléchargez la carte hors ligne dédiée pour afficher les informations nautiques.</string>
     <string name="rendering_attr_pisteGrooming_name">Damage des pistes</string>
     <string name="free">%1$s libre</string>
     <string name="device_memory">Stockage de l\'appareil</string>

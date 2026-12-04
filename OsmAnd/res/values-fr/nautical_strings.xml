@@ -55,7 +55,6 @@
     <string name="nautical_emergency_mob">Homme à la mer (MOB)</string>
     <string name="nautical_emergency_power_low">URGENCE : Tension batterie faible</string>
     <string name="nautical_emergency_sinking">Naufrage / Voie d\'eau</string>
-    <string name="nautical_emergency_stop">Arrêt d\'urgence exécuté</string>
     <string name="nautical_emergency_stop_executed">Arrêt d\'urgence exécuté</string>
     <string name="nautical_emergency_stop_label">Arrêt d\'urgence</string>
     <string name="nautical_hazard_ahead">Danger devant</string>
@@ -1390,7 +1389,6 @@
     <string name="nautical_error_ap_offline">Pilote hors ligne. Prenez la barre.</string>
     <string name="nautical_error_engine_off">Moteur ARRÊTÉ. Manœuvre motorisée annulée.</string>
     <string name="nautical_error_insecure_connection">Connexion non sécurisée. Utilisez HTTPS pour les commandes.</string>
-    <string name="nautical_error_no_anchor_drop">Aucun point de largage de l\'ancre défini</string>
     <string name="nautical_error_no_route">Impossible de passer en mode Route : aucune route active.</string>
     <string name="nautical_error_no_wind_data">Impossible de passer en mode Vent : aucune donnée de vent.</string>
     <string name="nautical_error_preflight_failed">Échec de la vérification préalable</string>
@@ -1456,8 +1454,6 @@
     <string name="nautical_med_mooring_approaching">Approche de la zone de largage</string>
     <string name="nautical_med_mooring_armed_msg">Mouillage méditerranéen armé. Larguez l\'ancre à %1$d mètres du quai.</string>
     <string name="nautical_med_mooring_completed">Mouillage méditerranéen terminé. Amarrez les aussières.</string>
-    <string name="nautical_med_mooring_depth_unsafe">Profondeur dangereuse pour le mouillage méditerranéen ! Manœuvre annulée.</string>
-    <string name="nautical_med_mooring_depth_warning">Avertissement mouillage méditerranéen : données de profondeur indisponibles. Marges de sécurité par défaut utilisées.</string>
     <string name="nautical_med_mooring_drop_anchor_now">LARGUEZ L\'ANCRE MAINTENANT !</string>
     <string name="nautical_med_mooring_leeway_warning">Dérive critique, utilisez le propulseur d\'étrave.</string>
     <string name="nautical_med_mooring_maneuver_completed">Manœuvre terminée</string>
@@ -1611,7 +1607,6 @@
     <string name="nautical_warn_stalled_in_irons">Arrêt face au vent. Refaire le virement ?</string>
     <string name="nautical_warn_stalled_in_irons_tts">Avertissement : arrêt face au vent. Vérifiez les écoutes et la vitesse.</string>
     <string name="nautical_warn_tide_rising">Marée montante détectée. Rapport de mouillage calculé pour la prochaine pleine mer (%1$s %2$s).</string>
-    <string name="nautical_warn_unsafe_maneuver">ATTENTION : le cap du navire ou l\'angle du vent peut être dangereux pour cette manœuvre. Continuer avec prudence ?</string>
     <string name="nautical_waste_water_level_desc">Niveau du réservoir d\'eaux usées</string>
     <string name="nautical_water_temp_desc">Température de l\'eau de mer</string>
     <string name="nautical_watermaker_desc">État et débits de production du dessalinisateur du navire</string>

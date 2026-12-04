@@ -55,7 +55,6 @@
     <string name="nautical_emergency_mob">Mann über Bord (MOB)</string>
     <string name="nautical_emergency_power_low">NOTFALL: Batteriespannung niedrig</string>
     <string name="nautical_emergency_sinking">Sinkgang / Wassereinbruch</string>
-    <string name="nautical_emergency_stop">Not-Halt ausgeführt</string>
     <string name="nautical_emergency_stop_executed">Not-Halt ausgeführt</string>
     <string name="nautical_emergency_stop_label">Not-Halt</string>
     <string name="nautical_hazard_ahead">Gefahr voraus</string>
@@ -1390,7 +1389,6 @@
     <string name="nautical_error_ap_offline">Autopilot offline. Übernehmen Sie das Ruder.</string>
     <string name="nautical_error_engine_off">Motor ist AUS. Manöver mit Motor abgebrochen.</string>
     <string name="nautical_error_insecure_connection">Unsichere Verbindung. Für Befehle HTTPS verwenden.</string>
-    <string name="nautical_error_no_anchor_drop">Kein Ankerwurfpunkt gesetzt</string>
     <string name="nautical_error_no_route">Wechsel in den Track-Modus nicht möglich: Keine aktive Route.</string>
     <string name="nautical_error_no_wind_data">Wechsel in den Wind-Modus nicht möglich: Keine Winddaten.</string>
     <string name="nautical_error_preflight_failed">Vorabprüfung fehlgeschlagen</string>
@@ -1456,8 +1454,6 @@
     <string name="nautical_med_mooring_approaching">Anmarsch zur Wurfzone</string>
     <string name="nautical_med_mooring_armed_msg">Mittelmeer-Ankern scharfgeschaltet. Anker %1$d Meter vor der Kaimauer werfen.</string>
     <string name="nautical_med_mooring_completed">Mittelmeer-Ankern abgeschlossen. Festmacher belegen.</string>
-    <string name="nautical_med_mooring_depth_unsafe">Zu geringe Tiefe für das Mittelmeer-Ankern! Manöver abgebrochen.</string>
-    <string name="nautical_med_mooring_depth_warning">Warnung Mittelmeer-Ankern: Keine Tiefendaten verfügbar. Standard-Sicherheitsmargen werden verwendet.</string>
     <string name="nautical_med_mooring_drop_anchor_now">ANKER JETZT WERFEN!</string>
     <string name="nautical_med_mooring_leeway_warning">Abdrift kritisch, Bugstrahlruder verwenden.</string>
     <string name="nautical_med_mooring_maneuver_completed">Manöver abgeschlossen</string>
@@ -1611,7 +1607,6 @@
     <string name="nautical_warn_stalled_in_irons">Im Wind steckengeblieben. Wende wiederholen?</string>
     <string name="nautical_warn_stalled_in_irons_tts">Warnung: Im Wind steckengeblieben. Schoten und Geschwindigkeit prüfen.</string>
     <string name="nautical_warn_tide_rising">Steigende Tide erkannt. Kettenverhältnis für den nächsten Hochwasserstand berechnet (%1$s %2$s).</string>
-    <string name="nautical_warn_unsafe_maneuver">WARNUNG: Kurs oder Windwinkel könnte für dieses Manöver unsicher sein. Mit Vorsicht fortfahren?</string>
     <string name="nautical_waste_water_level_desc">Füllstand des Abwassertanks</string>
     <string name="nautical_water_temp_desc">Wassertemperatur</string>
     <string name="nautical_watermaker_desc">Status und Produktionsraten der Wassermacher-Anlage</string>

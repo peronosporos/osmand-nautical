@@ -468,8 +468,6 @@
     <string name="nautical_emergency_stop_label">Emergency Stop</string>
     <string name="nautical_gybe_port_short">Gybe Port</string>
     <string name="nautical_gybe_stbd_short">Gybe Starboard</string>
-    <string name="nautical_dodge_port">Dodge Port (-10°)</string>
-    <string name="nautical_dodge_stbd">Dodge Stbd (+10°)</string>
     <string name="nautical_center_rudder">Center Rudder</string>
     <string name="nautical_more_maneuvers">Maneuvers</string>
     <string name="nautical_configure_displayed_metrics">Configure Displayed Metrics</string>
@@ -603,8 +601,6 @@
     <string name="nautical_med_mooring_anchor_set">Anchor set. Backing stern towards quay. Target reverse speed 0.5 to 1 knot.</string>
     <string name="nautical_med_mooring_leeway_warning">Leeway critical, apply bow thruster.</string>
     <string name="nautical_med_mooring_speed_abort">Approach speed excessive near quay! Aborting.</string>
-    <string name="nautical_med_mooring_depth_warning">Med-Mooring warning: Depth data unavailable. Using default safety margins.</string>
-    <string name="nautical_med_mooring_depth_unsafe">Unsafe depth for Med-mooring! Maneuver aborted.</string>
     <string name="nautical_med_mooring_rode_payout_format">Paying out: %1$.1fm / %2$.1fm</string>
     <string name="nautical_error_insecure_connection">Insecure connection. Use HTTPS for commands.</string>
     <string name="nautical_hazard_ahead">Hazard Ahead</string>
@@ -818,10 +814,6 @@
     <string name="nautical_ap_priority_emergency">Emergency Stop</string>
     <string name="nautical_ap_priority_manual">Manual Steering</string>
     <string name="nautical_ap_priority_maneuver">Tactical Maneuver</string>
-    <string name="nautical_sar_expanding_square">Expanding Square</string>
-    <string name="nautical_sar_sector_search">Sector Search</string>
-    <string name="nautical_sar_creeping_line">Creeping Line</string>
-    <string name="nautical_sar_parallel_sweep">Parallel Sweep</string>
     <string name="nautical_error_engine_off">Engine is OFF. Power maneuver aborted.</string>
     <string name="nautical_error_ap_offline">Autopilot Offline. Take the helm.</string>
     <string name="nautical_error_ais_threat">Collision threat detected. Maneuver aborted.</string>
@@ -855,7 +847,6 @@
     <string name="nautical_buddy_type_status">Type: %1$s | Status: %2$s</string>
     <string name="nautical_sar_iterations_hint">Iterations</string>
     <string name="nautical_sar_radius_hint">Radius (NM)</string>
-    <string name="nautical_sar_turns_right">Turns Right (Starboard)</string>
     <string name="nautical_compass_wizard_step_1">Step 1: Preparation</string>
     <string name="nautical_compass_wizard_step_1_msg">Ensure the vessel is in open water. We will begin by rotating the vessel 360 degrees slowly.</string>
     <string name="nautical_compass_calibration_started">Compass calibration started</string>
@@ -1327,7 +1318,6 @@
     <string name="nautical_hazard_submarine">PROHIBITED ANCHORAGE: Submarine Cable / Pipeline Hazard</string>
     <string name="nautical_hazard_tss_fmt">TSS VIOLATION: Opposing Lane Flow (Lane: %1$d°, COG: %2$d°)</string>
     <string name="nautical_helm_locked_fmt">Helm Locked by %1$s</string>
-    <string name="nautical_error_no_anchor_drop">No anchor drop point set</string>
     <string name="nautical_no_historical_data">No historical data available</string>
     <string name="nautical_s57_status_idle">Idle</string>
     <string name="nautical_s57_status_no_charts">No charts found</string>
@@ -1636,7 +1626,6 @@
     <string name="nautical_error_invalid_draft">Invalid vessel draft. Must be a positive number.</string>
     <string name="nautical_offline">OFFLINE</string>
     <string name="nautical_clear_marine_data">Clear Marine Data</string>
-    <string name="nautical_ais_target">AIS: %1$s</string>
     <string name="nautical_navtex_target">NAVTEX: %1$s</string>
     <string name="nautical_s57_target">S-57: %1$s</string>
     <string name="nautical_data_cleared">Marine data cache cleared</string>
@@ -1815,7 +1804,6 @@
     <string name="nautical_rot_label">ROT: %1$s %2$s</string>
     <string name="nautical_drift_label">DRIFT: %1$s %2$s</string>
     <string name="nautical_set_label">SET: %1$s %2$s</string>
-    <string name="nautical_route_upload_success">Route uploaded to Signal K</string>
     <string name="nautical_anchor_shallow_swing_alarm">Shallow Swing Alert: %1$.1fm</string>
     <string name="nautical_range_empty">Range to Empty</string>
     <string name="nautical_range_unit_km">km</string>
@@ -1861,7 +1849,6 @@
 	<string name="nautical_logbook_export_csv">Export CSV</string>
 	<string name="nautical_logbook_export_gpx">Export GPX</string>
 	<string name="nautical_depth_unavailable">Depth data unavailable</string>
-	<string name="nautical_heading_data_stale_fallback">NMEA Heading stale. Falling back to internal compass.</string>
 	<string name="nautical_anchoring_at_depth_localized">Anchoring at %1$s %2$s.</string>
 	<string name="nautical_mob_target_bearing">Target %1$d meters, bearing %2$d degrees</string>
 	<string name="nautical_s63_error_prefix">Error: %1$s</string>
@@ -1879,7 +1866,6 @@
 	<string name="nautical_cpa_tcpa_format">CPA: %1$.2f%2$s | TCPA: %3$ds</string>
 	<string name="nautical_collision_audio_msg">Collision alert! %1$s at %2$.1f nautical miles.</string>
 	<string name="nautical_user_abort">User abort</string>
-	<string name="nautical_hdg">HDG</string>
 	<string name="nautical_target_vessel">Target Vessel</string>
 	<string name="nautical_anchor_label">Anchor Watch</string>
 	<string name="nautical_anchor_set">Anchor set at current position.</string>
@@ -1936,7 +1922,6 @@
 	<!-- Nautical replay -->
 	<string name="nautical_replay_title">NMEA Replay Engine</string>
 	<string name="nautical_replay_select_file">Select NMEA Log File</string>
-	<string name="nautical_replay_speed">Playback Speed: %1$sx</string>
 	<string name="nautical_replay_recording_format">Recording NMEA Telemetry: %1$s</string>
 	<string name="nautical_replay_btn_play">Play</string>
 	<string name="nautical_replay_btn_pause">Pause</string>
@@ -2090,7 +2075,6 @@
 	<string name="tide_label_high">High Tide</string>
 	<string name="tide_label_low">Low Tide</string>
 	<string name="layer_tides_title">Tidal Stations &amp; Currents</string>
-	<string name="nautical_warn_unsafe_maneuver">WARNING: Vessel heading or wind angle may be unsafe for this maneuver. Proceed with caution?</string>
 	<string name="nautical_autopilot">Autopilot</string>
 	<string name="nautical_new_course">New course: %1$d°</string>
 	<string name="nautical_laylines_tack_angle">Laylines tack angle</string>
@@ -2159,7 +2143,6 @@
 	<string name="nautical_tack_port">TACK PORT</string>
 	<string name="nautical_tack_stbd">TACK STBD</string>
 	<string name="nautical_advanced_settings">Advanced Settings</string>
-	<string name="nautical_off_course">OFF COURSE</string>
 	<string name="nautical_passage_plan">Passage Plan</string>
 	<string name="nautical_view_passage_plan">View Passage Plan</string>
 	<string name="nautical_plugin_description">Advanced marine navigation and instrument data. Supports NMEA/SignalK backends and autopilot control.</string>
@@ -2189,9 +2172,7 @@
 	<string name="nautical_loaded_points">Loaded %1$d points</string>
 	<string name="nautical_xte_threshold_desc">Threshold for Off Course alarm (NM)</string>
 	<string name="nautical_no_data">No data</string>
-	<string name="nautical_status_off">OFF</string>
 	<string name="nautical_command_sent">Command Sent to SignalK</string>
-	<string name="nautical_emergency_stop">Emergency Stop Executed</string>
 	<string name="nautical_emergency_stop_executed">Emergency Stop Executed</string>
 	<string name="nautical_autopilot_not_connected">Autopilot not connected: check settings</string>
 	<string name="nautical_pilot_title">Nautical Pilot</string>
@@ -2273,7 +2254,6 @@
 	<string name="nautical_unit_volt">V</string>
 	<string name="nautical_unit_ampere">A</string>
 	<string name="nautical_unit_bar">bar</string>
-	<string name="nautical_unit_hour_short">h</string>
 	<string name="nautical_toast_heading_sent">Heading sent to autopilot</string>
 	<string name="nautical_toast_stopped">Autopilot stopped</string>
 	<string name="nautical_toast_conn_failed">Autopilot: Connection failed</string>
@@ -7231,7 +7211,6 @@ Download tile maps directly, or copy them as SQLite database files to OsmAnd\'s 
     <string name="device_memory">Device memory</string>
     <string name="rendering_attr_pisteGrooming_name">Piste grooming</string>
     <string name="world_ski_missing">Download the special offline map to display skiing facilities.</string>
-    <string name="nautical_maps_missing">Download the special offline map to display nautical details.</string>
     <string name="edit_group">Edit group</string>
     <string name="parking_place">Parking spot</string>
     <string name="remove_the_tag">REMOVE THE TAG</string>
@@ -8913,8 +8892,6 @@ Download tile maps directly, or copy them as SQLite database files to OsmAnd\'s 
     <string name="nautical_vhf_streaming_port">VHF Streaming Port</string>
     <string name="nautical_vhf_transmission_received">New VHF Transmission: %1$s</string>
     <string name="nautical_obstacle">Obstacle</string>
-    <string name="nautical_sk_exported_description">Exported from OsmAnd Nautical</string>
-    <string name="nautical_sk_updated_description">Updated from OsmAnd Nautical</string>
     <string name="nautical_crash_recovery_notes">CRASH RECOVERY: %1$s\n%2$s</string>
     <string name="nautical_maneuver_no_wind">No live wind data, tack/gybe cannot be planned</string>
     <string name="nautical_ais_mute_target">Mute target</string>

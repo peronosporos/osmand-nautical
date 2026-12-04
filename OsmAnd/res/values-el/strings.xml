@@ -2214,7 +2214,6 @@
     <string name="online_map">Χάρτης με σύνδεση</string>
     <string name="rendering_attr_pisteGrooming_name">Συντήρηση πίστας</string>
     <string name="world_ski_missing">Μεταφορτώστε τον ειδικό χάρτη χωρίς σύνδεση για να εμφανίσετε εγκαταστάσεις χιονοδρομίας.</string>
-    <string name="nautical_maps_missing">Μεταφορτώστε τον ειδικό χάρτη χωρίς σύνδεση για να εμφανίσετε ναυτικές λεπτομέρειες.</string>
     <string name="version_settings">Δομήσεις</string>
     <string name="proxy_pref_descr">Καθορίστε έναν διακομιστή μεσολάβησης.</string>
     <string name="settings_privacy">Ιδιωτικότητα</string>
@@ -6103,7 +6102,6 @@
     <string name="nautical_a11y_tide_graph">Γράφημα Παλίρροιας</string>
     <string name="nautical_a11y_telemetry_chart">Γράφημα Ιστορικού Τηλεμετρίας</string>
     <string name="nautical_confirm_delete_waypoint_fmt">Σίγουρα θέλετε να διαγράψετε το σημείο διαδρομής \'%1$s\' από τον διακομιστή;</string>
-    <string name="nautical_error_no_anchor_drop">Δεν έχει οριστεί σημείο αφέσης άγκυρας</string>
     <string name="nautical_insecure_command_warning">Μη ασφαλής σύνδεση: οι εντολές προς αυτόν τον διακομιστή αποστέλλονται χωρίς κρυπτογράφηση. Ενεργοποιήστε το HTTPS στις ρυθμίσεις του διακομιστή όταν είναι δυνατόν.</string>
     <string name="nautical_radar_controls_title">Χειριστήρια ναυτικού ραντάρ</string>
     <string name="nautical_radar_gain_auto_fmt">Ενίσχυση: ΑΥΤΟΜΑΤΟ (%1$s)</string>
@@ -6627,8 +6625,6 @@
     <string name="nautical_emergency_stop_label">Επείγουσα Ακινητοποίηση</string>
     <string name="nautical_gybe_port_short">Υποστ. Αριστ.</string>
     <string name="nautical_gybe_stbd_short">Υποστ. Δεξ.</string>
-    <string name="nautical_dodge_port">Αποφυγή Αριστ. (-10°)</string>
-    <string name="nautical_dodge_stbd">Αποφυγή Δεξ. (+10°)</string>
     <string name="nautical_center_rudder">Ευθυγράμμιση Πηδαλίου</string>
     <string name="nautical_more_maneuvers">Ελιγμοί</string>
     <string name="nautical_configure_displayed_metrics">Διαμόρφωση Εμφανιζόμενων Μετρήσεων</string>
@@ -6887,8 +6883,6 @@
     <string name="nautical_med_mooring_anchor_set">Η άγκυρα έπιασε. Κίνηση πρύμνης προς τον ντόκο. Στόχος ταχύτητας ανάποδα 0.5 έως 1 κόμβος.</string>
     <string name="nautical_med_mooring_leeway_warning">Κρίσιμη παρέκκλιση (leeway), χρησιμοποιήστε πρωραίο έλικα ελιγμών (Bow Thruster).</string>
     <string name="nautical_med_mooring_speed_abort">Υπερβολική ταχύτητα προσέγγισης κοντά στον ντόκο! Ματαίωση.</string>
-    <string name="nautical_med_mooring_depth_warning">Προειδοποίηση πρυμνοδέτησης: Μη διαθέσιμα δεδομένα βάθους. Χρήση προεπιλεγμένων περιθωρίων.</string>
-    <string name="nautical_med_mooring_depth_unsafe">Επισφαλές βάθος για πρυμνοδέτηση! Ο ελιγμός ματαιώθηκε.</string>
     <string name="nautical_med_mooring_rode_payout_format">Πόντιση: %1$.1fm / %2$.1fm</string>
     <string name="nautical_error_insecure_connection">Μη ασφαλής σύνδεση. Χρησιμοποιήστε HTTPS για εντολές.</string>
     <string name="nautical_hazard_ahead">Κίνδυνος Εμπρός</string>
@@ -7129,10 +7123,6 @@
     <string name="nautical_ap_priority_emergency">Επείγουσα Ακινητοποίηση</string>
     <string name="nautical_ap_priority_manual">Χειροκίνητη Πηδαλιουχία</string>
     <string name="nautical_ap_priority_maneuver">Τακτικός Ελιγμός</string>
-    <string name="nautical_sar_expanding_square">Διευρυνόμενο Τετράγωνο</string>
-    <string name="nautical_sar_sector_search">Τομεακή Έρευνα</string>
-    <string name="nautical_sar_creeping_line">Έρπουσα Γραμμή</string>
-    <string name="nautical_sar_parallel_sweep">Παράλληλη Σάρωση</string>
     <string name="nautical_error_engine_off">Η μηχανή είναι ΣΒΗΣΤΗ. Ο μηχανοκίνητος ελιγμός ματαιώθηκε.</string>
     <string name="nautical_error_ap_offline">Αυτόματος Πιλότος Εκτός Σύνδεσης. Πάρτε το τιμόνι.</string>
     <string name="nautical_error_ais_threat">Εντοπίστηκε απειλή σύγκρουσης. Ο ελιγμός ματαιώθηκε.</string>
@@ -7171,7 +7161,6 @@
     <string name="nautical_buddy_type_status">Τύπος: %1$s | Κατάσταση: %2$s</string>
     <string name="nautical_sar_iterations_hint">Επαναλήψεις</string>
     <string name="nautical_sar_radius_hint">Ακτίνα (NM)</string>
-    <string name="nautical_sar_turns_right">Δεξιές Στροφές (Δεξιά / Starboard)</string>
     <string name="nautical_compass_wizard_step_1">Βήμα 1: Προετοιμασία</string>
     <string name="nautical_compass_wizard_step_1_msg">Βεβαιωθείτε ότι το σκάφος βρίσκεται σε ανοιχτή θάλασσα. Θα ξεκινήσουμε περιστρέφοντας το σκάφος 360 μοίρες αργά.</string>
     <string name="nautical_compass_calibration_started">Η βαθμονόμηση πυξίδας ξεκίνησε</string>
@@ -7569,7 +7558,6 @@
     <string name="nautical_error_invalid_draft">Μη έγκυρο βύθισμα σκάφους. Πρέπει να είναι θετικός αριθμός.</string>
     <string name="nautical_offline">ΕΚΤΟΣ ΣΥΝΔΕΣΗΣ</string>
     <string name="nautical_clear_marine_data">Εκκαθάριση Ναυτικών Δεδομένων</string>
-    <string name="nautical_ais_target">AIS: %1$s</string>
     <string name="nautical_navtex_target">NAVTEX: %1$s</string>
     <string name="nautical_s57_target">S-57: %1$s</string>
     <string name="nautical_data_cleared">Η ενδιάμεση μνήμη ναυτικών δεδομένων εκκαθαρίστηκε</string>
@@ -7604,7 +7592,6 @@
     <string name="nautical_rot_label">ROT: %1$s %2$s</string>
     <string name="nautical_drift_label">DRIFT: %1$s %2$s</string>
     <string name="nautical_set_label">SET: %1$s %2$s</string>
-    <string name="nautical_route_upload_success">Η διαδρομή μεταφορτώθηκε στο Signal K</string>
     <string name="nautical_anchor_shallow_swing_alarm">Ειδοποίηση Αβαθών κατά την Περιστροφή: %1$.1fm</string>
     <string name="nautical_range_empty">Εμβέλεια έως Κενό</string>
     <string name="nautical_range_unit_km">χλμ</string>
@@ -7651,7 +7638,6 @@
     <string name="nautical_log_update_title_fmt">Ενημέρωση Ναυτιλιακού Ημερολογίου: %1$s</string>
     <string name="nautical_log_update_title">Ενημέρωση Ναυτιλιακού Ημερολογίου</string>
     <string name="nautical_depth_unavailable">Δεδομένα βάθους μη διαθέσιμα</string>
-    <string name="nautical_heading_data_stale_fallback">Πορεία NMEA παρωχημένη. Επαναφορά στην εσωτερική πυξίδα.</string>
     <string name="nautical_anchoring_at_depth_localized">Αγκυροβολία σε βάθος %1$s %2$s.</string>
     <string name="nautical_mob_target_bearing">Στόχος %1$d μέτρα, διόπτευση %2$d μοίρες</string>
     <string name="nautical_s63_error_prefix">Σφάλμα: %1$s</string>
@@ -7669,7 +7655,6 @@
     <string name="nautical_cpa_tcpa_format">CPA: %1$.2f%2$s | TCPA: %3$ds</string>
     <string name="nautical_collision_audio_msg">Συναγερμός σύγκρουσης! %1$s στα %2$.1f ναυτικά μίλια.</string>
     <string name="nautical_user_abort">Ματαίωση από χρήστη</string>
-    <string name="nautical_hdg">HDG</string>
     <string name="nautical_target_vessel">Σκάφος Στόχος</string>
     <string name="nautical_anchor_label">Επιτήρηση Άγκυρας</string>
     <string name="nautical_anchor_set">Η άγκυρα ποντίστηκε στην τρέχουσα θέση.</string>
@@ -7689,7 +7674,6 @@
     <string name="nautical_error_no_route">Αδύνατη η μετάβαση σε λειτουργία Ίχνους: Δεν υπάρχει ενεργή διαδρομή.</string>
     <string name="nautical_replay_title">Μηχανή Αναπαραγωγής NMEA</string>
     <string name="nautical_replay_select_file">Επιλογή Αρχείου Καταγραφής NMEA</string>
-    <string name="nautical_replay_speed">Ταχύτητα Αναπαραγωγής: %1$sx</string>
     <string name="nautical_replay_recording_format">Καταγραφή Τηλεμετρίας NMEA: %1$s</string>
     <string name="nautical_replay_btn_play">Αναπαραγωγή</string>
     <string name="nautical_replay_btn_pause">Παύση</string>
@@ -7769,7 +7753,6 @@
     <string name="nautical_logbook_interval">Διάστημα καταγραφής ημερολογίου</string>
     <string name="nautical_sail_plan">Ενεργό Σχέδιο Ιστίων</string>
     <string name="nautical_discovery_searching">Αναζήτηση για διακομιστές Signal K...</string>
-    <string name="nautical_discovery_found">Εντοπισμένοι διακομιστές</string>
     <string name="grib_status_loading">Φόρτωση Μετεωρολογικών Δεδομένων GRIB...</string>
     <string name="grib_status_ready">Δεδομένα GRIB Έτοιμα</string>
     <string name="grib_parse_error">Αποτυχία ανάλυσης αρχείου GRIB</string>
@@ -7792,7 +7775,6 @@
     <string name="nautical_connection_restored">Η σύνδεση Signal K αποκαταστάθηκε</string>
     <string name="nautical_tack">Τακ</string>
     <string name="nautical_gybe">Υποστροφή</string>
-    <string name="nautical_warn_unsafe_maneuver">ΠΡΟΕΙΔΟΠΟΙΗΣΗ: Η πορεία του σκάφους ή η γωνία ανέμου μπορεί να είναι επισφαλής για αυτόν τον ελιγμό. Συνέχεια με προσοχή;</string>
     <string name="nautical_autopilot">Αυτόματος Πιλότος</string>
     <string name="nautical_new_course">Νέα πορεία: %1$d°</string>
     <string name="nautical_laylines_tack_angle">Γωνία τακ για γραμμές laylines</string>
@@ -7861,7 +7843,6 @@
     <string name="nautical_tack_port">ΤΑΚ ΑΡΙΣΤΕΡΑ</string>
     <string name="nautical_tack_stbd">ΤΑΚ ΔΕΞΙΑ</string>
     <string name="nautical_advanced_settings">Ρυθμίσεις για Προχωρημένους</string>
-    <string name="nautical_off_course">ΕΚΤΟΣ ΠΟΡΕΙΑΣ</string>
     <string name="nautical_passage_plan">Σχέδιο Πλου</string>
     <string name="nautical_view_passage_plan">Προβολή Σχεδίου Πλου</string>
     <string name="nautical_plugin_description">Προηγμένη ναυτική πλοήγηση και δεδομένα οργάνων. Υποστηρίζει διακομιστές NMEA/SignalK και έλεγχο αυτόματου πιλότου.</string>
@@ -7891,9 +7872,7 @@
     <string name="nautical_loaded_points">Φορτώθηκαν %1$d σημεία</string>
     <string name="nautical_xte_threshold_desc">Όριο για συναγερμό Εκτός Πορείας (NM)</string>
     <string name="nautical_no_data">Δεν υπάρχουν δεδομένα</string>
-    <string name="nautical_status_off">ΑΠΕΝΕΡΓ</string>
     <string name="nautical_command_sent">Η εντολή στάλθηκε στο SignalK</string>
-    <string name="nautical_emergency_stop">Επείγουσα Ακινητοποίηση Εκτελέστηκε</string>
     <string name="nautical_emergency_stop_executed">Επείγουσα Ακινητοποίηση Εκτελέστηκε</string>
     <string name="nautical_autopilot_not_connected">Αυτόματος πιλότος μη συνδεδεμένος: ελέγξτε τις ρυθμίσεις</string>
     <string name="nautical_pilot_title">Ναυτικός Πιλότος</string>
@@ -7973,7 +7952,6 @@
     <string name="nautical_unit_volt">V</string>
     <string name="nautical_unit_ampere">A</string>
     <string name="nautical_unit_bar">bar</string>
-    <string name="nautical_unit_hour_short">h</string>
     <string name="nautical_toast_heading_sent">Η πορεία στάλθηκε στον αυτόματο πιλότο</string>
     <string name="nautical_toast_stopped">Ο αυτόματος πιλότος διακόπηκε</string>
     <string name="nautical_toast_conn_failed">Αυτόματος πιλότος: Αποτυχία σύνδεσης</string>
@@ -8003,8 +7981,6 @@
     <string name="nautical_vhf_streaming_port">Θύρα Ροής VHF</string>
     <string name="nautical_vhf_transmission_received">Νέα Εκπομπή VHF: %1$s</string>
     <string name="nautical_obstacle">Εμπόδιο</string>
-    <string name="nautical_sk_exported_description">Εξήχθη από το OsmAnd Nautical</string>
-    <string name="nautical_sk_updated_description">Ενημερώθηκε από το OsmAnd Nautical</string>
     <string name="nautical_crash_recovery_notes">ΑΝΑΚΑΜΨΗ ΑΠΟ ΚΑΤΑΡΡΕΥΣΗ: %1$s\n%2$s</string>
     <string name="nautical_maneuver_no_wind">Δεν υπάρχουν ενεργά δεδομένα ανέμου, αδύνατος ο προγραμματισμός λάβρου/γύρου</string>
     <string name="nautical_banner_remote_berth_mirror">ΚΑΘΡΕΦΤΗΣ ΕΞΕΔΡΑΣ: %1$s (συνδεθείτε από πλοηγό browser στο Wi-Fi)</string>
