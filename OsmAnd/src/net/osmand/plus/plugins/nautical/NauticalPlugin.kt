@@ -1313,9 +1313,9 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
         // REUSED across disable/enable cycles (isPluginInitialized is
         // never reset), so the 5-minute auto-save kept writing history
         // buffers to disk with the plugin disabled. startEngine() on the
-        // next enable resumes them. stop() is deliberately NOT called
-        // here: it is a terminal teardown (closes channels, cancels the
-        // parsing scope) that would permanently break the reused engine.
+        // next enable resumes them. The engine's former stop()
+        // teardown (closing channels, cancelling the parsing scope)
+        // was removed as dead code; disable() only pauses the loops.
         engine?.pauseBackgroundWork()
         getScope().launch(Dispatchers.IO) {
             try {

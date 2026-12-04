@@ -346,16 +346,4 @@ class SignalKSessionManager(
             log.error("Failed to flush deltas: ${e.message}")
         }
     }
-
-    fun stop() {
-        watchdogJob?.cancel()
-        watchdogJob = null
-        deltaFlushJob?.cancel()
-        deltaFlushJob = null
-        onConnectionLost = null
-        onConnectionError = null
-        onAuthError = null
-        onConnectionRestored = null
-        deltaSender = null
-    }
 }
