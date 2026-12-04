@@ -170,14 +170,4 @@ class NmeaBroadcaster(private val defaultPort: Int = 10110) {
             log.warn("NMEA broadcast packet send error: ${e.message}")
         }
     }
-
-    fun stop() {
-        loopJob?.cancel()
-        loopJob = null
-        try {
-            socket?.close()
-        } catch (_: Exception) {}
-        socket = null
-        activeNav = false
-    }
 }

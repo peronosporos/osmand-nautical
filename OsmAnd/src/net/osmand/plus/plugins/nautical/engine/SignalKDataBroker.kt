@@ -601,12 +601,6 @@ class SignalKDataBroker(private val settings: OsmandSettings? = null) {
         }
     }
 
-    fun stop() {
-        deadReckoningJob?.cancel()
-        stwUnreliableStartTime = 0L
-        scope.cancel()
-    }
-
     private fun shouldUpdate(newValue: Double, lastValue: Double?, now: Long, lastTime: Long, threshold: Double): Boolean {
         if (lastValue == null) return true
         if ((now - lastTime) < throttleInterval.inWholeMilliseconds) return false
