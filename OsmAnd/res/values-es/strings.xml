@@ -1352,7 +1352,6 @@
     <string name="plugin_ski_name">Vista invernal</string>
     <string name="plugin_nautical_name">Vista náutica</string>
     <string name="world_ski_missing">Descarga el mapa especial sin conexión para mostrar las instalaciones de esquí.</string>
-    <string name="nautical_maps_missing">Descarga el mapa especial sin conexión para mostrar los detalles náuticos.</string>
     <string name="shared_string_enable">Activar</string>
     <string name="shared_string_disable">Desactivar</string>
     <string name="shared_string_get">Obtener</string>

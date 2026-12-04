@@ -55,7 +55,6 @@
     <string name="nautical_emergency_mob">Hombre al Agua (MOB)</string>
     <string name="nautical_emergency_power_low">EMERGENCIA: Voltaje de Batería Bajo</string>
     <string name="nautical_emergency_sinking">Hundimiento / Vía de Agua</string>
-    <string name="nautical_emergency_stop">Parada de Emergencia Ejecutada</string>
     <string name="nautical_emergency_stop_executed">Parada de Emergencia Ejecutada</string>
     <string name="nautical_emergency_stop_label">Parada de Emergencia</string>
     <string name="nautical_hazard_ahead">Peligro Adelante</string>
@@ -1390,7 +1389,6 @@
     <string name="nautical_error_ap_offline">Piloto automático sin conexión. Tome el timón.</string>
     <string name="nautical_error_engine_off">El motor está APAGADO. Maniobra con motor abortada.</string>
     <string name="nautical_error_insecure_connection">Conexión no segura. Use HTTPS para los comandos.</string>
-    <string name="nautical_error_no_anchor_drop">No hay punto de soltada del ancla definido</string>
     <string name="nautical_error_no_route">No se puede cambiar al modo Seguimiento: no hay ruta activa.</string>
     <string name="nautical_error_no_wind_data">No se puede cambiar al modo Viento: sin datos de viento.</string>
     <string name="nautical_error_preflight_failed">Verificación previa fallida</string>
@@ -1456,8 +1454,6 @@
     <string name="nautical_med_mooring_approaching">Aproximando a la zona de fondeo</string>
     <string name="nautical_med_mooring_armed_msg">Amarre mediterráneo armado. Suelte el ancla a %1$d metros del muro del muelle.</string>
     <string name="nautical_med_mooring_completed">Amarre mediterráneo completado. Asegure las amarras.</string>
-    <string name="nautical_med_mooring_depth_unsafe">¡Profundidad insegura para el amarre mediterráneo! Maniobra abortada.</string>
-    <string name="nautical_med_mooring_depth_warning">Aviso de amarre mediterráneo: datos de profundidad no disponibles. Usando márgenes de seguridad por defecto.</string>
     <string name="nautical_med_mooring_drop_anchor_now">¡SOLTE EL ANCLA AHORA!</string>
     <string name="nautical_med_mooring_leeway_warning">Abatimiento crítico, aplique hélice de proa.</string>
     <string name="nautical_med_mooring_maneuver_completed">Maniobra completada</string>
@@ -1611,7 +1607,6 @@
     <string name="nautical_warn_stalled_in_irons">Detenido cara al viento. ¿Reintentar la virada?</string>
     <string name="nautical_warn_stalled_in_irons_tts">Aviso: detenido cara al viento. Compruebe escotas y velocidad.</string>
     <string name="nautical_warn_tide_rising">Marea creciente detectada. Ajuste calculado para la siguiente pleamar (%1$s %2$s).</string>
-    <string name="nautical_warn_unsafe_maneuver">AVISO: el rumbo del buque o el ángulo del viento pueden ser inseguros para esta maniobra. ¿Continuar con precaución?</string>
     <string name="nautical_waste_water_level_desc">Nivel del depósito de aguas residuales</string>
     <string name="nautical_water_temp_desc">Temperatura del agua del mar</string>
     <string name="nautical_watermaker_desc">Estado y tasas de producción del desalinizador del buque</string>

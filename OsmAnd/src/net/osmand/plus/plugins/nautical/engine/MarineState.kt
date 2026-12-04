@@ -344,8 +344,6 @@ data class MarineState(
     val engineInstance: String? = null,
     @Deprecated("Use engines map", ReplaceWith("engines[\"0\"].oilPressure"))
     val engineOilPressure: Double? = null, // Pascal (Pa)
-    @Deprecated("Use engines map", ReplaceWith("engines[\"0\"].fuelRate"))
-    val fuelRate: Double? = null, // cubic meters per second
     val estimatedRange: Double? = null, // meters (Aggregate)
     @Deprecated("Use engines map", ReplaceWith("engines[\"0\"].runTime"))
     val engineRunTime: Double? = null, // Seconds (s)
