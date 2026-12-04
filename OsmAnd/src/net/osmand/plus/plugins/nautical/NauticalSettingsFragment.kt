@@ -34,9 +34,6 @@ import net.osmand.plus.plugins.nautical.ui.NauticalNightWindowHelper
 class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
 
     private var discoveryManager: SignalKDiscoveryManager? = null
-    private val connectionSettings = NauticalConnectionSettings(this)
-
-    internal val osmandSettings get() = settings
 
     private fun getSafeThemedContext(): Context {
         val base = activity ?: runCatching { requireActivity() }.getOrNull()
@@ -58,14 +55,6 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
     }
 
 
-    internal fun setThemedIconFor(preference: Preference, resId: Int) {
-        preference.setThemedIcon(resId)
-    }
-
-    internal fun showHardwareStatsScreen() {
-        showInstance(requireActivity(), SettingsScreenType.NAUTICAL_HARDWARE_STATS)
-    }
-
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val isNightVision = NauticalPlugin.isNightVision(app)
@@ -80,7 +69,7 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
         setupDisplayCategory()
         setupVesselContext()
         setupModulesCategory()
-        connectionSettings.setupConnectionCategory()
+        setupConnectionCategory()
         setupVesselCategory()
         setupAutopilotTuningCategory()
         setupSafetyCategory()
@@ -98,7 +87,7 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
         setupScreensCategory()
 
         updateSecureSettingsVisibility(settings.NAUTICAL_USE_SECURE_CONNECTION.get())
-        connectionSettings.updateHardwareVisibility(settings.NAUTICAL_NMEA_SOURCE.get())
+        updateHardwareVisibility(settings.NAUTICAL_NMEA_SOURCE.get())
         updateModuleDetailsVisibility()
         updateConnectionStatusSummaries()
 
@@ -362,7 +351,134 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
         return getString(OsmAndR.string.nautical_sea_state_fmt, state, getString(nameRes))
     }
 
-    internal fun showDiscoveryDialog() {
+    private fun setupConnectionCategory() {
+        findPreference<Preference>("nautical_discovery_mdns")?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_sensors_search)
+            setOnPreferenceClickListener {
+                showDiscoveryDialog()
+                true
+            }
+        }
+
+        findPreference<EditTextPreferenceEx>(settings.NAUTICAL_SERVER_IP.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_world_globe)
+            summary = settings.NAUTICAL_SERVER_IP.get().ifEmpty { getString(OsmAndR.string.nautical_server_ip_desc) }
+        }
+
+        findPreference<EditTextPreferenceEx>(settings.NAUTICAL_SERVER_PORT.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_settings)
+            summary = settings.NAUTICAL_SERVER_PORT.get().ifEmpty { getString(OsmAndR.string.nautical_server_port_desc) }
+        }
+
+        findPreference<SwitchPreferenceEx>(settings.NAUTICAL_USE_SECURE_CONNECTION.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_lock)
+            isChecked = settings.NAUTICAL_USE_SECURE_CONNECTION.get()
+        }
+
+        findPreference<EditTextPreferenceEx>(settings.NAUTICAL_SERVER_USERNAME.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_user)
+            summary = settings.NAUTICAL_SERVER_USERNAME.get().ifEmpty { getString(OsmAndR.string.nautical_server_username_desc) }
+        }
+
+        findPreference<EditTextPreferenceEx>(settings.NAUTICAL_SERVER_PASSWORD.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_lock)
+            summary = if (settings.NAUTICAL_SERVER_PASSWORD.get().isEmpty()) {
+                getString(OsmAndR.string.nautical_server_password_desc)
+            } else {
+                getString(OsmAndR.string.nautical_password_mask)
+            }
+        }
+
+        findPreference<EditTextPreferenceEx>(settings.NAUTICAL_SIGNAL_K_AUTH_TOKEN.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_lock)
+            summary = if (settings.NAUTICAL_SIGNAL_K_AUTH_TOKEN.get().isEmpty()) getString(OsmAndR.string.shared_string_none) else getString(OsmAndR.string.nautical_password_mask)
+        }
+
+        findPreference<SwitchPreferenceEx>(settings.NAUTICAL_TRUST_ALL_CERTIFICATES.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_additional_option)
+            isChecked = settings.NAUTICAL_TRUST_ALL_CERTIFICATES.get()
+        }
+
+        findPreference<SwitchPreferenceEx>(settings.NAUTICAL_FORCE_WATCH_LAYOUT.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_additional_option)
+            isEnabled = !WearOsNauticalManager(requireContext()).isWatchMode() || settings.NAUTICAL_FORCE_WATCH_LAYOUT.get()
+            if (!isEnabled) {
+                summary = getString(OsmAndR.string.nautical_force_watch_layout_desc) + " (" + getString(OsmAndR.string.nautical_watch_mode_active) + ")"
+            }
+        }
+
+        findPreference<ListPreferenceEx>(settings.NAUTICAL_TELEMETRY_REFRESH_RATE.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_time)
+            entries = arrayOf(getString(OsmAndR.string.nautical_refresh_rate_1s), getString(OsmAndR.string.nautical_refresh_rate_2s), getString(OsmAndR.string.nautical_refresh_rate_5s))
+            entryValues = arrayOf("1", "2", "5")
+            val refreshRate = settings.NAUTICAL_TELEMETRY_REFRESH_RATE.get()
+            value = refreshRate.toString()
+            summary = when (refreshRate) {
+                1 -> getString(OsmAndR.string.nautical_refresh_rate_1s)
+                2 -> getString(OsmAndR.string.nautical_refresh_rate_2s)
+                5 -> getString(OsmAndR.string.nautical_refresh_rate_5s)
+                else -> getString(OsmAndR.string.nautical_refresh_rate_1s)
+            }
+        }
+
+        findPreference<ListPreferenceEx>(settings.NAUTICAL_NMEA_SOURCE.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_settings)
+            entries = arrayOf(
+                getString(OsmAndR.string.nautical_nmea_source_signalk),
+                getString(OsmAndR.string.nautical_nmea_source_bluetooth),
+                getString(OsmAndR.string.nautical_nmea_source_usb),
+                getString(OsmAndR.string.nautical_nmea_source_tcp),
+            )
+            entryValues = arrayOf(
+                net.osmand.plus.settings.enums.NmeaSource.SIGNALK.name,
+                net.osmand.plus.settings.enums.NmeaSource.BLUETOOTH.name,
+                net.osmand.plus.settings.enums.NmeaSource.USB.name,
+                net.osmand.plus.settings.enums.NmeaSource.TCP.name
+            )
+            val source = settings.NAUTICAL_NMEA_SOURCE.get()
+            value = source.name
+            summary = getString(source.titleId)
+        }
+
+        findPreference<EditTextPreferenceEx>(settings.NAUTICAL_BT_DEVICE_ADDRESS.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_bluetooth)
+            summary = settings.NAUTICAL_BT_DEVICE_ADDRESS.get().ifEmpty { getString(OsmAndR.string.shared_string_none) }
+        }
+
+        findPreference<EditTextPreferenceEx>(settings.NAUTICAL_USB_DEVICE_NAME.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_settings)
+            summary = settings.NAUTICAL_USB_DEVICE_NAME.get().ifEmpty { getString(OsmAndR.string.shared_string_none) }
+        }
+
+        findPreference<ListPreferenceEx>(settings.NAUTICAL_NMEA_BAUD_RATE.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_settings)
+            val baudRates = arrayOf("4800", "9600", "19200", "38400", "57600", "115200")
+            entries = baudRates
+            entryValues = baudRates
+            val current = settings.NAUTICAL_NMEA_BAUD_RATE.get().toString()
+            value = current
+            summary = current
+        }
+
+        findPreference<ListPreferenceEx>(settings.NAUTICAL_RECEIVE_IN_BACKGROUND.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_play_dark)
+            entries = arrayOf(getString(OsmAndR.string.shared_string_yes), getString(OsmAndR.string.shared_string_no))
+            entryValues = arrayOf(true.toString(), false.toString())
+            val isEnabled = settings.NAUTICAL_RECEIVE_IN_BACKGROUND.get()
+            value = isEnabled.toString()
+            summary = if (isEnabled) getString(OsmAndR.string.shared_string_yes) else getString(OsmAndR.string.shared_string_no)
+        }
+
+        findPreference<Preference>("nautical_hardware_health")?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_additional_option)
+            setOnPreferenceClickListener {
+                showInstance(requireActivity(), SettingsScreenType.NAUTICAL_HARDWARE_STATS)
+                true
+            }
+        }
+    }
+
+    private fun showDiscoveryDialog() {
         val manager = SignalKDiscoveryManager(requireContext())
         discoveryManager = manager
         manager.startDiscovery()
@@ -917,6 +1033,12 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
         findPreference<Preference>(settings.NAUTICAL_TRUST_ALL_CERTIFICATES.id)?.isVisible = useSecure
     }
 
+    private fun updateHardwareVisibility(source: net.osmand.plus.settings.enums.NmeaSource) {
+        findPreference<Preference>(settings.NAUTICAL_BT_DEVICE_ADDRESS.id)?.isVisible = (source == net.osmand.plus.settings.enums.NmeaSource.BLUETOOTH)
+        findPreference<Preference>(settings.NAUTICAL_USB_DEVICE_NAME.id)?.isVisible = (source == net.osmand.plus.settings.enums.NmeaSource.USB)
+        findPreference<Preference>(settings.NAUTICAL_NMEA_BAUD_RATE.id)?.isVisible = (source == net.osmand.plus.settings.enums.NmeaSource.USB)
+    }
+
     private fun setupScreensCategory() {
         findPreference<Preference>("nautical_screen_vessel")?.setThemedIcon(OsmAndR.drawable.ic_action_sail_boat_dark)
         findPreference<Preference>("nautical_screen_safety")?.setThemedIcon(OsmAndR.drawable.ic_action_alert)
@@ -1118,7 +1240,7 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
                 plugin?.reconnect()
             }
             settings.NAUTICAL_NMEA_SOURCE.id -> {
-                connectionSettings.updateHardwareVisibility(settings.NAUTICAL_NMEA_SOURCE.get())
+                updateHardwareVisibility(settings.NAUTICAL_NMEA_SOURCE.get())
                 plugin?.updateNmeaSource()
             }
             settings.NAUTICAL_AIS_ENABLED.id,
@@ -1302,7 +1424,7 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
                 }
                 settings.NAUTICAL_NMEA_SOURCE.id -> {
                     val source = net.osmand.plus.settings.enums.NmeaSource.valueOf(newString)
-                    connectionSettings.updateHardwareVisibility(source)
+                    updateHardwareVisibility(source)
                     preference.summary = getString(source.titleId)
                     onPreferenceChanged(key)
                 }
