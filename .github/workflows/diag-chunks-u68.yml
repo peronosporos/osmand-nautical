@@ -1,0 +1,48 @@
+name: Diag chunks U68
+on:
+  push:
+    paths-ignore:
+      - '.diag/**'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: split
+        run: |
+          mkdir -p .diag
+          F1="OsmAnd/src/net/osmand/plus/plugins/nautical/NauticalMapLayer.kt"
+          F2="OsmAnd/src/net/osmand/plus/plugins/nautical/ui/NauticalContextMenuHelper.kt"
+          for f in "$F1" "$F2"; do
+            b=$(basename "$f" .kt)
+            wc -c "$f" >> .diag/sha.txt
+            sha1sum "$f" >> .diag/sha.txt
+            grep -c "" "$f" >> .diag/sha.txt
+            split -b 20000 -d -a 3 "$f" "/tmp/${b}_part_"
+            n=0
+            for part in /tmp/${b}_part_*; do
+              base64 -w0 "$part" > ".diag/${b}_$(printf '%03d' $n).b64"
+              rm "$part"
+              n=$((n+1))
+            done
+            grep -n "fun \|class \|object " "$f" > ".diag/${b}_map.txt"
+          done
+          git config user.name diag
+          git config user.email diag@localhost
+          git add .diag
+          git commit -m "diag chunks u68"
+          git push origin HEAD
+  cleanup:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: wait then delete branch
+        run: |
+          sleep 900
+          curl -s -X DELETE \
+            -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}" \
+            "/git/refs/heads/${{ github.ref_name }}"
