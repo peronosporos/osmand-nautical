@@ -288,7 +288,7 @@ dependencies {
 }
 
 afterEvaluate {
-	def remoteAarSnapshot = "master-snapshot"
+	def remoteAarSnapshot = "5.5" // pinned 2026-12-06 for reproducible builds (was "master-snapshot")
 	def localAarFile = file("../../core/wrappers/android/build/outputs/aar/OsmAndCore_android-debug.aar")
 
 	def requestedTasks = gradle.startParameter.taskNames.join(",").toLowerCase()
