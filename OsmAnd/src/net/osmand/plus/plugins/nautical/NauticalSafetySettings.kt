@@ -16,7 +16,7 @@ internal class NauticalSafetySettings(private val host: NauticalSettingsFragment
 
     private fun <T : Preference> findPreference(id: String): T? = host.findPreference(id)
 
-    private fun getString(resId: Int): String = host.getString(resId)
+    private fun getString(resId: Int, vararg formatArgs: Any?): String = host.getString(resId, *formatArgs)
 
     private fun requireContext() = host.requireContext()
 
