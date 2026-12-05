@@ -1,0 +1,6 @@
+58908 OsmAnd/src/net/osmand/plus/plugins/nautical/NauticalMapLayer.kt
+0db95af9fa8e65d778ef25f4122a2bc60131211a  OsmAnd/src/net/osmand/plus/plugins/nautical/NauticalMapLayer.kt
+1196
+54901 OsmAnd/src/net/osmand/plus/plugins/nautical/ui/NauticalContextMenuHelper.kt
+0e1d3ea8f99439897e6f64c1ea24d7fc6d11a8d9  OsmAnd/src/net/osmand/plus/plugins/nautical/ui/NauticalContextMenuHelper.kt
+1105

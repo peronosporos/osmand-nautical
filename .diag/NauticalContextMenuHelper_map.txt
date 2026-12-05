@@ -1,0 +1,11 @@
+59:class NauticalContextMenuHelper(private val app: OsmandApplication) {
+61:    fun registerConfigureMapCategoryActions(
+205:    private fun createToggleWithGear(
+232:    private fun showSettings(mapActivity: MapActivity, type: SettingsScreenType) {
+236:    private fun createToggle(
+256:    fun registerMapContextMenuActions(
+282:        fun ContextMenuItem.applyNauticalStyle(): ContextMenuItem {
+1001:    private fun calculateWeatherRouteTo(
+1024:    fun handleGpxSelection(mapActivity: MapActivity, engine: SignalKEngine?) {
+1043:                        fun loadSelection(points: List<WptPt>) {
+1077:    fun exportCurrentTrajectory(activity: MapActivity, engine: SignalKEngine?, pluginScope: CoroutineScope) {

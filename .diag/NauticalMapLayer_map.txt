@@ -1,0 +1,33 @@
+31:class NauticalMapLayer(context: Context) : OsmandMapLayer(context), SharedPreferences.OnSharedPreferenceChangeListener {
+168:    private class GeodesicVectorCache {
+185:        fun needsLatLonUpdate(heading: Double, lat: Double, lon: Double, speed: Double, lookAhead: Int): Boolean {
+199:        fun needsPixelUpdate(tileBox: RotatedTileBox): Boolean {
+212:        fun updateLatLons(heading: Double, lat: Double, lon: Double, speed: Double, lookAhead: Int, latLons: List<net.osmand.data.LatLon>) {
+221:        fun updatePixels(tileBox: RotatedTileBox) {
+268:    override fun initLayer(view: net.osmand.plus.views.OsmandMapTileView) {
+291:    private fun requestThrottledMapRefresh() {
+303:    private fun invalidateTrajectory() {
+308:    override fun destroyLayer() {
+316:    override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
+340:    override fun drawInScreenPixels(): Boolean = true
+342:    override fun onDraw(canvas: Canvas, tileBox: RotatedTileBox, settings: DrawSettings) {
+526:    private fun drawAmbientMap(canvas: Canvas, tileBox: RotatedTileBox, engine: net.osmand.plus.plugins.nautical.engine.SignalKEngine, density: Float) {
+561:    private fun drawDrIndicator(canvas: Canvas, x: Float, y: Float, isSunlight: Boolean) {
+586:    private fun drawConnectionWarning(canvas: Canvas) {
+631:    private fun drawVesselProjections(
+903:    private fun drawPin(canvas: Canvas, tileBox: RotatedTileBox, lat: Double, lon: Double, label: String, color: Int, isSunlight: Boolean) {
+912:    private fun drawStartLine(canvas: Canvas, tileBox: RotatedTileBox, pLat: Double, pLon: Double, sLat: Double, sLon: Double, isSunlight: Boolean) {
+921:    private fun getPixelsPerMeter(tileBox: RotatedTileBox, lat: Double, lon: Double): Float {
+932:    private fun drawAnchorZone(canvas: Canvas, tileBox: RotatedTileBox, lat: Double, lon: Double, radiusMeters: Double, isSunlight: Boolean) {
+944:    private fun drawAnchorPreviewZone(canvas: Canvas, tileBox: RotatedTileBox, lat: Double, lon: Double, radiusMeters: Double, isSunlight: Boolean) {
+957:    private fun drawSteeringWorm(canvas: Canvas, tileBox: RotatedTileBox, lat: Double, lon: Double, heading: Double, sog: Double, rot: Double, isSunlight: Boolean) {
+979:    private fun generateGeodesicLatLons(startLat: Double, startLon: Double, dist: Double, bearingDeg: Double, segments: Int = 5): List<net.osmand.data.LatLon> {
+990:    private fun drawArrowHead(canvas: Canvas, x1: Float, y1: Float, x2: Float, y2: Float, paint: Paint, scale: Float = 1.0f) {
+1002:    fun getTileBox(): RotatedTileBox? = lastKnownTileBox
+1004:    override fun onSingleTap(point: PointF, tileBox: RotatedTileBox): Boolean {
+1011:    override fun onLongPressEvent(point: PointF, tileBox: RotatedTileBox): Boolean {
+1018:    fun invalidateCache() = synchronized(this) {
+1027:    private fun drawIsochrones(canvas: Canvas, tileBox: RotatedTileBox, isochrones: List<net.osmand.plus.plugins.nautical.network.SignalKRegion>) {
+1044:    private fun drawGeoJsonPolygon(canvas: Canvas, tileBox: RotatedTileBox, rings: List<*>) {
+1060:    private fun drawPolarPerformance(canvas: Canvas, tileBox: RotatedTileBox, state: net.osmand.plus.plugins.nautical.engine.MarineState, density: Float) {
+1120:    private fun drawNavigationPath(canvas: Canvas, tileBox: RotatedTileBox, engine: net.osmand.plus.plugins.nautical.engine.SignalKEngine, isCloseQuarters: Boolean) {
