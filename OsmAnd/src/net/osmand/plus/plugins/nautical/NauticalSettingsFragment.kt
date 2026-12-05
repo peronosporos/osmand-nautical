@@ -39,6 +39,7 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
     private val sailingSettings = NauticalSailingSettings(this)
     private val commsSettings = NauticalCommsSettings(this)
     private val vesselSettings = NauticalVesselSettings(this)
+    private val screensSettings = NauticalScreensSettings(this)
 
     internal val osmandSettings get() = settings
     internal val hostApp get() = app
@@ -100,11 +101,11 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
         commsSettings.setupNmeaDiagnosticsCategory()
         commsSettings.setupCockpitErgonomicsCategory()
         vesselSettings.setupMaintenanceCategory()
-        setupScreensCategory()
+        screensSettings.setupScreensCategory()
 
-        updateSecureSettingsVisibility(settings.NAUTICAL_USE_SECURE_CONNECTION.get())
+        screensSettings.updateSecureSettingsVisibility(settings.NAUTICAL_USE_SECURE_CONNECTION.get())
         connectionSettings.updateHardwareVisibility(settings.NAUTICAL_NMEA_SOURCE.get())
-        updateModuleDetailsVisibility()
+        screensSettings.updateModuleDetailsVisibility()
         updateConnectionStatusSummaries()
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -215,52 +216,6 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
                 }
             }
         }
-    }
-
-    private fun updateModuleDetailsVisibility() {
-        val caps = NauticalPlugin.engine?.capabilityManager?.capabilities?.value
-        val isWatch = WearOsNauticalManager(requireContext()).isWatchMode()
-        
-        findPreference<PreferenceCategory>("ais_details_group")?.isVisible = settings.NAUTICAL_AIS_ENABLED.get() && !isWatch
-        findPreference<PreferenceCategory>("vhf_details_group")?.isVisible = settings.NAUTICAL_VHF_ENABLED.get() && !isWatch
-        findPreference<PreferenceCategory>("navtex_details_group")?.isVisible = settings.NAUTICAL_NAVTEX_ENABLED.get() && !isWatch
-        findPreference<PreferenceCategory>("logbook_details_group")?.isVisible = settings.NAUTICAL_MODULE_LOGBOOK.get() && !isWatch
-        findPreference<PreferenceCategory>("grib_details_group")?.isVisible = settings.NAUTICAL_MODULE_GRIB.get() && !isWatch
-        
-        findPreference<PreferenceCategory>("nautical_autopilot_tuning_category")?.isVisible = caps?.hasAdvancedAutopilot == true && !isWatch
-        findPreference<PreferenceCategory>("nautical_energy_category")?.isVisible = caps?.hasEnergyManagement == true && !isWatch
-        
-        val hasSmart = (caps?.hasNavtex == true || caps?.hasAiBridge == true) && !isWatch
-        findPreference<PreferenceCategory>("nautical_smart_category")?.isVisible = hasSmart
-        findPreference<Preference>("nautical_boat_ai")?.isVisible = caps?.hasAiBridge == true && !isWatch
-        findPreference<Preference>("nautical_notifications")?.isVisible = true
-        findPreference<Preference>("nautical_safety_regions")?.isVisible = !isWatch
-        findPreference<Preference>("nautical_checklists")?.isVisible = caps?.hasChecklists == true && !isWatch
-        
-        // Maneuver section logic - hide if not in BOAT mode (safety)
-        val isBoat = app.settings.APPLICATION_MODE.get().isDerivedRoutingFrom(net.osmand.plus.settings.backend.ApplicationMode.BOAT)
-        findPreference<PreferenceCategory>("nautical_maneuver_category")?.isVisible = isBoat && !isWatch
-        
-        // Hide advanced maintenance on watch
-        findPreference<Preference>("nautical_advanced_tuning")?.isVisible = !isWatch
-        findPreference<Preference>("nautical_diagnostics")?.isVisible = !isWatch
-        findPreference<Preference>("nautical_discovery_mdns")?.isVisible = !isWatch
-    }
-
-    private fun updateSecureSettingsVisibility(useSecure: Boolean) {
-        findPreference<Preference>(settings.NAUTICAL_SERVER_USERNAME.id)?.isVisible = useSecure
-        findPreference<Preference>(settings.NAUTICAL_SERVER_PASSWORD.id)?.isVisible = useSecure
-        findPreference<Preference>(settings.NAUTICAL_SIGNAL_K_AUTH_TOKEN.id)?.isVisible = useSecure
-        findPreference<Preference>(settings.NAUTICAL_TRUST_ALL_CERTIFICATES.id)?.isVisible = useSecure
-    }
-
-    private fun setupScreensCategory() {
-        findPreference<Preference>("nautical_screen_vessel")?.setThemedIcon(OsmAndR.drawable.ic_action_sail_boat_dark)
-        findPreference<Preference>("nautical_screen_safety")?.setThemedIcon(OsmAndR.drawable.ic_action_alert)
-        findPreference<Preference>("nautical_screen_targets")?.setThemedIcon(OsmAndR.drawable.ic_action_group_list)
-        findPreference<Preference>("nautical_screen_connection")?.setThemedIcon(OsmAndR.drawable.ic_action_antenna)
-        findPreference<Preference>("nautical_screen_charts")?.setThemedIcon(OsmAndR.drawable.ic_action_world_globe)
-        findPreference<Preference>("nautical_master_telemetry")?.setThemedIcon(OsmAndR.drawable.ic_sensors_search)
     }
 
     override fun onPreferenceClick(preference: Preference): Boolean {
@@ -442,7 +397,7 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
                 plugin?.applyVesselContext(ctx)
             }
             settings.NAUTICAL_USE_SECURE_CONNECTION.id -> {
-                updateSecureSettingsVisibility(settings.NAUTICAL_USE_SECURE_CONNECTION.get())
+                screensSettings.updateSecureSettingsVisibility(settings.NAUTICAL_USE_SECURE_CONNECTION.get())
                 plugin?.reconnect()
             }
             settings.NAUTICAL_SERVER_IP.id,
@@ -466,7 +421,7 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
             settings.NAUTICAL_MODULE_ENC.id,
             settings.NAUTICAL_MODULE_RASTER.id,
             settings.NAUTICAL_NAVTEX_ENABLED.id -> {
-                updateModuleDetailsVisibility()
+                screensSettings.updateModuleDetailsVisibility()
                 plugin?.updateFeatureLifecycle()
             }
         }
@@ -511,7 +466,7 @@ class NauticalSettingsFragment : BaseSettingsFragment(), OnPreferenceChanged {
                     onPreferenceChanged(key)
                 }
                 settings.NAUTICAL_USE_SECURE_CONNECTION.id -> {
-                    updateSecureSettingsVisibility(newValue as Boolean)
+                    screensSettings.updateSecureSettingsVisibility(newValue as Boolean)
                     onPreferenceChanged(key)
                 }
                 settings.NAUTICAL_RECEIVE_IN_BACKGROUND.id -> {
