@@ -94,21 +94,21 @@ class NauticalMapLayer(context: Context) : OsmandMapLayer(context), SharedPrefer
         alpha = 160
     }
 
-    private val pinPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    internal val pinPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.GREEN
         style = Paint.Style.FILL
         textAlign = Paint.Align.CENTER
         typeface = android.graphics.Typeface.DEFAULT_BOLD
     }
 
-    private val startLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    internal val startLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, R.color.nautical_map_start_line)
         style = Paint.Style.STROKE
         strokeWidth = 5f
         pathEffect = DashPathEffect(floatArrayOf(15f, 10f), 0f)
     }
 
-    private val anchorZonePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    internal val anchorZonePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.RED
         style = Paint.Style.STROKE
         alpha = 120
@@ -120,7 +120,7 @@ class NauticalMapLayer(context: Context) : OsmandMapLayer(context), SharedPrefer
         alpha = 180
     }
 
-    private val steeringWormPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    internal val steeringWormPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, R.color.nautical_map_steering_worm)
         style = Paint.Style.STROKE
         alpha = 180

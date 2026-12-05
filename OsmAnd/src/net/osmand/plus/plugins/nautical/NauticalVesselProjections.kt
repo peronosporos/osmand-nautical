@@ -29,6 +29,10 @@ internal class NauticalVesselProjections(
     private val backingVectorPaint get() = host.backingVectorPaint
     private val slipAnglePaint get() = host.slipAnglePaint
     private val textPaint get() = host.textPaint
+    private val pinPaint get() = host.pinPaint
+    private val startLinePaint get() = host.startLinePaint
+    private val anchorZonePaint get() = host.anchorZonePaint
+    private val steeringWormPaint get() = host.steeringWormPaint
 
     private fun getPixelsPerMeter(
         tileBox: RotatedTileBox,
