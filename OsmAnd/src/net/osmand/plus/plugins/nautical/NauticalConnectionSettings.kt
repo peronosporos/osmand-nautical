@@ -12,30 +12,31 @@ import net.osmand.plus.settings.preferences.SwitchPreferenceEx
  * Fragment members are reached through the small delegation surface
  * below; behavior is unchanged.
  */
-internal class NauticalConnectionSettings(private val fragment: NauticalSettingsFragment) {
+internal class NauticalConnectionSettings(private val host: NauticalSettingsFragment) {
 
-    private val settings get() = fragment.osmandSettings
+    private val settings get() = host.osmandSettings
 
-    private fun <T : Preference> findPreference(id: String): T? = fragment.findPreference(id)
+    private fun <T : Preference> findPreference(id: String): T? = host.findPreference(id)
 
-    private fun getString(resId: Int): String = fragment.getString(resId)
+    private fun getString(resId: Int): String = host.getString(resId)
 
-    private fun requireContext() = fragment.requireContext()
+    private fun requireContext() = host.requireContext()
 
     private fun Preference.setThemedIcon(resId: Int) {
-        fragment.setThemedIconFor(this, resId)
+        host.setThemedIconFor(this, resId)
     }
 
-    // NOTE: inside preference.apply {} blocks the unqualified name `fragment`
-    // resolves to androidx Preference.fragment (String), shadowing the helper
-    // property; host references there must use the explicit
-    // this@NauticalConnectionSettings.fragment receiver.
+    // NOTE: the host property is deliberately NOT named `fragment`:
+    // androidx Preference exposes a `fragment` (String) property that shadows
+    // same-named helper members inside preference.apply {} and Preference
+    // extension scopes, turning host calls into unresolved references
+    // (see the U67 stage 1 CI incident).
 
     fun setupConnectionCategory() {
         findPreference<Preference>("nautical_discovery_mdns")?.apply {
             setThemedIcon(OsmAndR.drawable.ic_sensors_search)
             setOnPreferenceClickListener {
-                this@NauticalConnectionSettings.fragment.showDiscoveryDialog()
+                host.showDiscoveryDialog()
                 true
             }
         }
@@ -152,7 +153,7 @@ internal class NauticalConnectionSettings(private val fragment: NauticalSettings
         findPreference<Preference>("nautical_hardware_health")?.apply {
             setThemedIcon(OsmAndR.drawable.ic_action_additional_option)
             setOnPreferenceClickListener {
-                this@NauticalConnectionSettings.fragment.showHardwareStatsScreen()
+                host.showHardwareStatsScreen()
                 true
             }
         }
