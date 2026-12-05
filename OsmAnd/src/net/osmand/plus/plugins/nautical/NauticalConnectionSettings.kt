@@ -26,11 +26,16 @@ internal class NauticalConnectionSettings(private val fragment: NauticalSettings
         fragment.setThemedIconFor(this, resId)
     }
 
+    // NOTE: inside preference.apply {} blocks the unqualified name `fragment`
+    // resolves to androidx Preference.fragment (String), shadowing the helper
+    // property; host references there must use the explicit
+    // this@NauticalConnectionSettings.fragment receiver.
+
     fun setupConnectionCategory() {
         findPreference<Preference>("nautical_discovery_mdns")?.apply {
             setThemedIcon(OsmAndR.drawable.ic_sensors_search)
             setOnPreferenceClickListener {
-                fragment.showDiscoveryDialog()
+                this@NauticalConnectionSettings.fragment.showDiscoveryDialog()
                 true
             }
         }
@@ -147,7 +152,7 @@ internal class NauticalConnectionSettings(private val fragment: NauticalSettings
         findPreference<Preference>("nautical_hardware_health")?.apply {
             setThemedIcon(OsmAndR.drawable.ic_action_additional_option)
             setOnPreferenceClickListener {
-                fragment.showHardwareStatsScreen()
+                this@NauticalConnectionSettings.fragment.showHardwareStatsScreen()
                 true
             }
         }
