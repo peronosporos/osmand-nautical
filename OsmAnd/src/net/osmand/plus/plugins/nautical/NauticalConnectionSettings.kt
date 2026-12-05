@@ -18,7 +18,7 @@ internal class NauticalConnectionSettings(private val host: NauticalSettingsFrag
 
     private fun <T : Preference> findPreference(id: String): T? = host.findPreference(id)
 
-    private fun getString(resId: Int): String = host.getString(resId)
+    private fun getString(resId: Int, vararg formatArgs: Any?): String = host.getString(resId, *formatArgs)
 
     private fun requireContext() = host.requireContext()
 
@@ -163,5 +163,48 @@ internal class NauticalConnectionSettings(private val host: NauticalSettingsFrag
         findPreference<Preference>(settings.NAUTICAL_BT_DEVICE_ADDRESS.id)?.isVisible = (source == net.osmand.plus.settings.enums.NmeaSource.BLUETOOTH)
         findPreference<Preference>(settings.NAUTICAL_USB_DEVICE_NAME.id)?.isVisible = (source == net.osmand.plus.settings.enums.NmeaSource.USB)
         findPreference<Preference>(settings.NAUTICAL_NMEA_BAUD_RATE.id)?.isVisible = (source == net.osmand.plus.settings.enums.NmeaSource.USB)
+    }
+
+    fun updateConnectionStatusSummaries() {
+        val plugin = NauticalPlugin.getInstance()
+        val connected = plugin?.isSignalKConnected() == true
+        val caps = NauticalPlugin.engine?.capabilityManager?.capabilities?.value
+        
+        fun installGuidance(pkg: String): String =
+            getString(OsmAndR.string.nautical_guidance_install_plugin_fmt, pkg)
+        val needsConnection = mapOf(
+            "nautical_switch_panel" to Pair(caps?.hasDigitalSwitching ?: false, installGuidance("signalk-digital-switching")),
+            "nautical_boat_ai" to Pair(caps?.hasMediaControl ?: false, installGuidance("signalk-ai-bridge")),
+            "nautical_notifications" to Pair(true, ""),
+            "nautical_server_routes" to Pair(caps?.hasNavicoSync ?: true, getString(OsmAndR.string.nautical_guidance_check_server_resources)),
+            "nautical_server_charts" to Pair(caps?.hasCharts ?: true, installGuidance("signalk-charts-plugin")),
+            "nautical_module_logbook" to Pair(caps?.hasLogging ?: false, installGuidance("signalk-logbook")),
+            "nautical_module_vhf" to Pair(caps?.hasNavtex ?: true, getString(OsmAndR.string.nautical_guidance_check_backend_url)),
+            "sailing_performance" to Pair(caps?.hasPolarPerformance ?: false, installGuidance("signalk-polar-performance"))
+        )
+        
+        needsConnection.forEach { (key, info) ->
+            findPreference<Preference>(key)?.let { pref ->
+                val hasCap = info.first
+                val guidance = info.second
+                val baseSummary = when(key) {
+                    "nautical_switch_panel" -> getString(OsmAndR.string.nautical_switch_panel_desc)
+                    "nautical_boat_ai" -> getString(OsmAndR.string.nautical_boat_ai_desc)
+                    "nautical_notifications" -> getString(OsmAndR.string.nautical_notifications_desc)
+                    "nautical_server_routes" -> getString(OsmAndR.string.nautical_server_routes_desc)
+                    "nautical_server_charts" -> getString(OsmAndR.string.nautical_server_charts_desc)
+                    "nautical_module_logbook" -> getString(OsmAndR.string.nautical_logbook_sync_msg)
+                    "nautical_module_vhf" -> getString(OsmAndR.string.nautical_vhf_backend_desc)
+                    "sailing_performance" -> getString(OsmAndR.string.wizard_polar_title)
+                    else -> ""
+                }
+                
+                pref.summary = when {
+                    !connected -> getString(OsmAndR.string.nautical_settings_offline_summary_fmt, baseSummary, getString(OsmAndR.string.nautical_offline_status))
+                    !hasCap -> getString(OsmAndR.string.nautical_settings_plugin_missing_fmt, baseSummary, guidance)
+                    else -> baseSummary
+                }
+            }
+        }
     }
 }
