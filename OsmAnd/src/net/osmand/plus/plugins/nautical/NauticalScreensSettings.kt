@@ -32,6 +32,7 @@ internal class NauticalScreensSettings(private val host: NauticalSettingsFragmen
     // (see the U67 stage 1 CI incident).
 
     fun updateModuleDetailsVisibility() {
+        val caps = NauticalPlugin.engine?.capabilityManager?.capabilities?.value
         val isWatch = WearOsNauticalManager(requireContext()).isWatchMode()
         
         findPreference<PreferenceCategory>("ais_details_group")?.isVisible = settings.NAUTICAL_AIS_ENABLED.get() && !isWatch
@@ -61,11 +62,15 @@ internal class NauticalScreensSettings(private val host: NauticalSettingsFragmen
     }
 
     fun updateSecureSettingsVisibility(useSecure: Boolean) {
+        findPreference<Preference>(settings.NAUTICAL_SERVER_USERNAME.id)?.isVisible = useSecure
+        findPreference<Preference>(settings.NAUTICAL_SERVER_PASSWORD.id)?.isVisible = useSecure
         findPreference<Preference>(settings.NAUTICAL_SIGNAL_K_AUTH_TOKEN.id)?.isVisible = useSecure
         findPreference<Preference>(settings.NAUTICAL_TRUST_ALL_CERTIFICATES.id)?.isVisible = useSecure
     }
 
     fun setupScreensCategory() {
+        findPreference<Preference>("nautical_screen_vessel")?.setThemedIcon(OsmAndR.drawable.ic_action_sail_boat_dark)
+        findPreference<Preference>("nautical_screen_safety")?.setThemedIcon(OsmAndR.drawable.ic_action_alert)
         findPreference<Preference>("nautical_screen_targets")?.setThemedIcon(OsmAndR.drawable.ic_action_group_list)
         findPreference<Preference>("nautical_screen_connection")?.setThemedIcon(OsmAndR.drawable.ic_action_antenna)
         findPreference<Preference>("nautical_screen_charts")?.setThemedIcon(OsmAndR.drawable.ic_action_world_globe)
