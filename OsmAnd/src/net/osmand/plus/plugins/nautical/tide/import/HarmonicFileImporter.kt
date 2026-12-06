@@ -13,7 +13,10 @@ import java.io.FileOutputStream
 import java.util.Locale
 
 /**
- * Utility for importing XTide harmonic data files into OsmAnd.
+ * Utility for importing the plugin's simple harmonics text file (see
+ * HarmonicDataParser for the exact dialect) into OsmAnd. XTide TCD/XML
+ * exports and the restore_tide_db text format are different formats and
+ * are not understood.
  */
 class HarmonicFileImporter(private val app: OsmandApplication) {
 
@@ -84,7 +87,10 @@ class HarmonicFileImporter(private val app: OsmandApplication) {
                 }
                 if (unknownSpeedNames.isNotEmpty()) {
                     log.warn("HarmonicFileImporter: no known speed for constituents " +
-                        "$unknownSpeedNames; they are excluded from the merged file.")
+                        "$unknownSpeedNames; they are kept in the merged file without a " +
+                        "header speed, so no imported data is lost. The prediction engine " +
+                        "skips constituents unknown to its Doodson registry (with its own " +
+                        "once-per-name warning) until a registry entry is added.")
                 }
 
                 val builder = StringBuilder()
@@ -102,7 +108,9 @@ class HarmonicFileImporter(private val app: OsmandApplication) {
                     // Preserve current-station flood direction.
                     station.orientationDeg?.let { builder.append("orientation ").append(it).append('\n') }
                     for (c in station.constituents) {
-                        if (c.name.uppercase(Locale.US) in unknownSpeedNames) continue
+                        // Constituents without a known speed are still written:
+                        // dropping them here would silently lose imported data
+                        // whenever the engine registry does not know a name.
                         builder.append(c.name).append(' ').append(c.amplitude).append(' ').append(c.epoch).append('\n')
                     }
                 }
