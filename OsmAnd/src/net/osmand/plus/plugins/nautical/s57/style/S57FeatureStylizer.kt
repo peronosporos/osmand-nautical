@@ -1,6 +1,7 @@
 package net.osmand.plus.plugins.nautical.s57.style
 
 import net.osmand.plus.plugins.nautical.s57.S57Object
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
@@ -29,12 +30,18 @@ object S57FeatureStylizer {
     }
 
     fun formatSounding(depthMeters: Double, unit: DepthUnit, tideOffsetMeters: Double = 0.0): Pair<String, String> {
-        val effectiveDepth = (depthMeters + tideOffsetMeters).coerceAtLeast(0.0)
+        // A negative effective value is a drying height: an S-57 sounding
+        // above the vertical datum, optionally submerged by the tide offset.
+        // It is not clamped to zero: INT 1 and the S-52 presentation library
+        // draw the magnitude underlined instead (the renderer drops the
+        // minus sign and underlines the value). floor keeps the fraction in
+        // 0..9 for negative values too (toInt would truncate toward zero and
+        // flip the first fraction digit of a drying height).
+        val effectiveDepth = depthMeters + tideOffsetMeters
         val converted = convertDepth(effectiveDepth, unit)
-        val intVal = converted.toInt()
-        val intPart = intVal.toString()
+        val intVal = floor(converted).toInt()
         val fracDigit = ((converted - intVal) * 10.0).roundToInt().coerceIn(0, 9).toString()
-        return Pair(intPart, fracDigit)
+        return Pair(intVal.toString(), fracDigit)
     }
 
     fun getStyleForFeature(feature: S57Object, safetyContour: Double, shallowContour: Double): S57StyleRule {

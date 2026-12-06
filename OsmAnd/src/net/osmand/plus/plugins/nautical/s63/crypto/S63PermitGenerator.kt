@@ -17,7 +17,12 @@ sealed class CellPermitStatus {
         val key2Hex: String = ""
     ) : CellPermitStatus()
 
-    data class Expired(val cellName: String, val expiryDate: String) : CellPermitStatus()
+    data class Expired(
+        val cellName: String,
+        val expiryDate: String,
+        val keyHex: String = "",
+        val key2Hex: String = ""
+    ) : CellPermitStatus()
     data class ChecksumError(val rawLine: String) : CellPermitStatus()
     data class Malformed(val rawLine: String) : CellPermitStatus()
 }
@@ -125,7 +130,7 @@ object S63PermitGenerator {
                 is CellPermitStatus.Valid -> permits[status.cellName] =
                     PermitInfo(status.keyHex, status.key2Hex, status.expiryDate)
                 is CellPermitStatus.Expired -> permits[status.cellName] =
-                    PermitInfo("", "", status.expiryDate)
+                    PermitInfo(status.keyHex, status.key2Hex, status.expiryDate)
                 else -> {}
             }
         }
@@ -212,8 +217,13 @@ object S63PermitGenerator {
                 val keyHex = toHexString(ck1).uppercase()
                 val key2Hex = toHexString(ck2).uppercase()
 
+                // S-63 10.5.5 and SSE 25: expired permits are still installed
+                // (with their keys) and their cells stay viewable under a
+                // permanent warning; only cells and updates issued after the
+                // expiry date must not be used. The keys are therefore
+                // carried with the Expired status so the store can keep them.
                 if (isExpired(expiryDate, todayYYYYMMDD)) {
-                    results.add(CellPermitStatus.Expired(cellName, expiryDate))
+                    results.add(CellPermitStatus.Expired(cellName, expiryDate, keyHex, key2Hex))
                 } else {
                     results.add(CellPermitStatus.Valid(cellName, expiryDate, keyHex, key2Hex))
                 }

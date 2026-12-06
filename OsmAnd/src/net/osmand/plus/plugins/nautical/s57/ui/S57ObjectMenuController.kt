@@ -151,6 +151,11 @@ class S57ObjectMenuController(
             "10" -> activity?.getString(R.string.nautical_s57_litchr_interrupted_very_quick)
             "11" -> activity?.getString(R.string.nautical_s57_litchr_interrupted_ultra_quick)
             "12" -> activity?.getString(R.string.nautical_s57_litchr_morse)
+            // 13 = fixed and flashing; no dedicated string exists, so the
+            // word is composed from the fixed and flashing words.
+            "13" -> activity?.let {
+                it.getString(R.string.nautical_s57_litchr_fixed) + "/" + it.getString(R.string.nautical_s57_litchr_flashing)
+            }
             "28" -> activity?.getString(R.string.nautical_s57_litchr_alternating)
             else -> null
         } ?: return raw
@@ -173,6 +178,7 @@ class S57ObjectMenuController(
         "10" -> "IVQ"
         "11" -> "IUQ"
         "12" -> "Mo"
+        "13" -> "F.Fl"
         "28" -> "Al"
         else -> null
     }
@@ -279,7 +285,7 @@ class S57ObjectMenuController(
                 "10" -> "IVQ"
                 "11" -> "IUQ"
                 "12" -> "Mo"
-                "13" -> "FFl"
+                "13" -> "F.Fl"
                 "28" -> "Al"
                 else -> litchr
             }
