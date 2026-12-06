@@ -54,11 +54,21 @@ class NauticalVhfManager(private val app: OsmandApplication) {
         // Push-to-Fetch: Observe Signal K state for VHF channel changes or notifications
         pollJob = scope.launch {
             launch {
+                var lastChannel: String? = null
+                var lastNotifKeys: Set<String> = emptySet()
                 NauticalPlugin.engine?.marineStateFlow?.collect { state ->
-                    // Trigger fetch if channel changes or if there's a specific communication notification
-                    val hasVhfNotif = state.notifications.keys.any { it.startsWith("notifications.communication.vhf") }
-                    if (hasVhfNotif || state.vhfChannel != null) {
-                         pollBackend()
+                    // Fetch only when the channel or a VHF notification actually
+                    // changes: marine state emits about once per second, and the
+                    // old presence-only check re-polled the backend on every
+                    // emission for as long as a channel was set. The 30 s
+                    // fallback loop below still guarantees periodic refresh.
+                    val notifKeys = state.notifications.keys
+                        .filter { it.startsWith("notifications.communication.vhf") }
+                        .toSet()
+                    if (state.vhfChannel != lastChannel || notifKeys != lastNotifKeys) {
+                        lastChannel = state.vhfChannel
+                        lastNotifKeys = notifKeys
+                        pollBackend()
                     }
                 }
             }
@@ -147,12 +157,17 @@ class NauticalVhfManager(private val app: OsmandApplication) {
         if (isStreaming.get()) {
             stopAudio()
         } else {
-            val url = app.settings.NAUTICAL_VHF_BACKEND_URL.get()
+            var rawUrl = app.settings.NAUTICAL_VHF_BACKEND_URL.get().trim()
+            if (rawUrl.isEmpty()) return
+            // Normalize the backend URL (same rule as pollBackend) and parse
+            // the host out of it: the old substringBeforeLast chain mangled any
+            // scheme-prefixed URL into "http:/" ("http://host:8080" became
+            // "http:/:8091"), and a scheme-less URL produced a host:port
+            // string no player accepts as a stream.
+            if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) rawUrl = "http://$rawUrl"
+            val host = rawUrl.toUri().host ?: return
             val port = app.settings.NAUTICAL_VHF_STREAMING_PORT.get()
-            if (url.isNotEmpty()) {
-                val base = url.substringBeforeLast(":").substringBeforeLast("/")
-                playStream("$base:$port")
-            }
+            playStream("http://$host:$port")
         }
     }
 

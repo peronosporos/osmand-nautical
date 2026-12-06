@@ -131,7 +131,13 @@ class VhfPoiSearchLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
     }
 
     private fun hasVhfTags(obj: BinaryMapDataObject): Boolean {
-        return (obj.getTagValue("seamark:radio:channel") != null) ||
+        // "vhf_channel" and "seamark:radio_station:channel" are the documented
+        // OSM tags (OSM Wiki: Seamarks/Harbours and Seamarks/Radio Stations,
+        // the latter carrying the S-57 COMCHA attribute). The remaining keys
+        // are undocumented variants kept as lenient fallbacks for legacy data.
+        return (obj.getTagValue("vhf_channel") != null) ||
+               (obj.getTagValue("seamark:radio_station:channel") != null) ||
+               (obj.getTagValue("seamark:radio:channel") != null) ||
                (obj.getTagValue("communication:vhf") != null) ||
                (obj.getTagValue("seamark:harbour:radio:channel") != null) ||
                (obj.getTagValue("radio:channel") != null) ||
@@ -183,7 +189,12 @@ class VhfPoiSearchLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
     }
 
     private fun getVhfChannel(obj: BinaryMapDataObject): String? {
-        return obj.getTagValue("seamark:radio:channel") 
+        // Documented OSM keys first (OSM Wiki: Seamarks/Harbours for
+        // vhf_channel, Seamarks/Radio Stations for the COMCHA channel),
+        // then the legacy undocumented variants in their old order.
+        return obj.getTagValue("vhf_channel")
+            ?: obj.getTagValue("seamark:radio_station:channel")
+            ?: obj.getTagValue("seamark:radio:channel")
             ?: obj.getTagValue("communication:vhf")
             ?: obj.getTagValue("seamark:harbour:radio:channel")
             ?: obj.getTagValue("radio:channel")
