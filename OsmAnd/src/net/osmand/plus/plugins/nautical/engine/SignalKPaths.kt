@@ -39,6 +39,7 @@ object SignalKPaths {
     const val NAV_DATETIME_SUNRISE = "navigation.datetime.sunrise"
     const val NAV_DATETIME_SUNSET = "navigation.datetime.sunset"
     const val NAV_CALLSIGN = "navigation.callsign"
+    const val COMM_CALLSIGN_VHF = "communication.callsignVhf"
     const val NAV_AIS_BUDDIES = "communication.aisBuddies"
     const val NAME = "name"
     const val FLAG = "flag"

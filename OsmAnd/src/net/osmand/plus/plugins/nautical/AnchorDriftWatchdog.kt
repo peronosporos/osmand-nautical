@@ -298,7 +298,7 @@ class AnchorDriftWatchdog(private val app: OsmandApplication) {
                 state.anchor?.let { serverAnchor ->
                     val sLat = serverAnchor.latitude
                     val sLon = serverAnchor.longitude
-                    val sRadius = serverAnchor.radius ?: serverAnchor.maxDrift
+                    val sRadius = serverAnchor.radius ?: serverAnchor.maxDrift ?: serverAnchor.maxRadius
                     
                     val isLocked = app.settings.NAUTICAL_ANCHOR_LOCKED_LOCALLY.get()
                     

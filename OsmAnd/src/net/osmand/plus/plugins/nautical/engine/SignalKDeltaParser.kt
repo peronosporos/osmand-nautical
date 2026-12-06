@@ -408,7 +408,9 @@ class SignalKDeltaParser(
                         routeStepListeners.forEach { it.invoke() }
                     }
                     historyManager.addTrajectoryPoint(lat, lon)
-                    Pair(stateWithTs.copy(latitude = lat, longitude = lon, timeOfPositionFix = now), true)
+                    // A genuine Signal K position clears the device-GPS fallback
+                    // marker; SignalKLocationManager gates GPS suspension on it.
+                    Pair(stateWithTs.copy(latitude = lat, longitude = lon, timeOfPositionFix = now, isInternalSensorFallback = false), true)
                 } else {
                     Pair(stateWithTs, false)
                 }
@@ -417,6 +419,15 @@ class SignalKDeltaParser(
                 val v = (valueObj as? Number)?.toDouble() ?: Double.NaN
                 if (!v.isNaN()) {
                     Pair(stateWithTs.copy(magneticVariation = v), true)
+                } else Pair(stateWithTs, false)
+            }
+            SignalKPaths.COMM_CALLSIGN_VHF -> {
+                // Signal K spec (schemas/groups/communication.json): the VHF callsign
+                // lives under communication.callsignVhf; the nonstandard
+                // navigation.callsign key remains supported below for older senders.
+                val callSign = valueObj?.toString() ?: ""
+                if (callSign.isNotEmpty()) {
+                    Pair(stateWithTs.copy(vesselCallSign = callSign), true)
                 } else Pair(stateWithTs, false)
             }
             SignalKPaths.NAV_GNSS_PREFIX + "antennaAltitude", "navigation.position.altitude" -> {
@@ -1195,6 +1206,36 @@ class SignalKDeltaParser(
                                 updateEngine(state, instance) { it.copy(transmissionOilTemperature = value) }
                             } else state
                         }
+                        "transmission" -> {
+                            // Signal K spec (schemas/groups/propulsion.json): the spec nests
+                            // gear and transmission oil data under propulsion.<id>.transmission.*;
+                            // the flattened keys above remain for senders that use them.
+                            when (parts.getOrNull(2)) {
+                                "gear" -> {
+                                    val gear = valueObj?.toString()
+                                    updateEngine(state, instance) { it.copy(transmissionGear = gear) }
+                                }
+                                "oilPressure" -> {
+                                    if (!value.isNaN()) {
+                                        updateEngine(state, instance) { it.copy(transmissionPressure = value) }
+                                    } else state
+                                }
+                                "oilTemperature" -> {
+                                    if (!value.isNaN()) {
+                                        updateEngine(state, instance) { it.copy(transmissionOilTemperature = value) }
+                                    } else state
+                                }
+                                else -> state
+                            }
+                        }
+                        "fuel" -> {
+                            // Signal K spec (schemas/groups/propulsion.json): fuel.rate is m3/s
+                            // and feeds the same field the flattened 'fuelRate' key uses
+                            // (calculateEfficiencyMetrics consumes m3/s).
+                            if (parts.getOrNull(2) == "rate" && !value.isNaN()) {
+                                updateEngine(state, instance) { it.copy(fuelRate = value) }
+                            } else state
+                        }
                         else -> state
                     }
                     updated = true
@@ -1274,6 +1315,13 @@ class SignalKDeltaParser(
                         "capacity" -> {
                             if (!value.isNaN()) {
                                 updateTank(state, instance, type) { it.copy(capacity = value) }
+                            } else state
+                        }
+                        "currentVolume" -> {
+                            // Signal K spec (schemas/groups/tanks.json): currentVolume is m3.
+                            // Previously unhandled, so spec servers publishing it were ignored.
+                            if (!value.isNaN()) {
+                                updateTank(state, instance, type) { it.copy(currentVolume = value) }
                             } else state
                         }
                         else -> state

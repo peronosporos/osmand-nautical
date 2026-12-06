@@ -99,7 +99,10 @@ class SignalKControlManager(
     fun setAnchor(lat: Double, lon: Double, radius: Double) {
         val posPayload = mapOf("latitude" to lat, "longitude" to lon)
         sendCommand("navigation.anchor.position", posPayload)
-        sendCommand("navigation.anchor.maxDrift", radius)
+        // Signal K spec (schemas/groups/navigation.json): the anchor watch radius
+        // path is navigation.anchor.maxRadius (m). The old 'maxDrift' key is not in
+        // the spec; the delta parser accepts both, so old servers keep working.
+        sendCommand("navigation.anchor.maxRadius", radius)
     }
 
     fun disarmAnchor() {

@@ -97,9 +97,11 @@ class SignalKDiscoveryManager(private val context: Context) {
                                         isWebSocket = serviceInfo.serviceType.contains("signalk-ws"),
                                     )
                                     addDiscoveredServer(discovered)
-                                    // Callback remains registered until stopDiscovery or similar, but for one-off resolve:
+                                    // One-off resolve: unregister this info callback but keep
+                                    // discovery running. Stopping on the first resolved service
+                                    // let a generic _http device end discovery before any Signal K
+                                    // server was found; the hosting UI calls stopDiscovery().
                                     try { nsdManager.unregisterServiceInfoCallback(this) } catch (_: Exception) {}
-                                    stopDiscovery()
                                 }
 
                                 override fun onServiceLost() {
@@ -129,7 +131,9 @@ class SignalKDiscoveryManager(private val context: Context) {
                                         isWebSocket = serviceInfo.serviceType.contains("signalk-ws"),
                                     )
                                     addDiscoveredServer(discovered)
-                                    stopDiscovery()
+                                    // Discovery continues until the hosting UI stops it;
+                                    // stopping at the first resolve hid Signal K servers
+                                    // behind unrelated _http devices on the network.
                                 }
                             }
                             @Suppress("DEPRECATION")

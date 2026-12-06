@@ -134,9 +134,12 @@ class OkHttpSignalKConnection(private val client: OkHttpClient) : SignalKConnect
                         // Start delta watchdog monitoring
                         startWatchdog()
 
-                        // Send required Signal K Hello handshake
-                        val hello = """{"name":"OsmAnd-Nautical","version":"1.0.0"}"""
-                        ws.send(hello)
+                        // Per the Signal K streaming spec (mdbook streaming_api.md /
+                        // schemas/hello.json) the 'hello' handshake is sent by the
+                        // SERVER to the client upon connection; a client hello is not
+                        // part of the protocol, so nothing is sent here. The server's
+                        // own hello (with its "self" context) is what the latency
+                        // probe in onMessage() measures.
                     }
 
                     override fun onMessage(ws: WebSocket, text: String) {
