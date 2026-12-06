@@ -129,6 +129,19 @@ object AisDecoder {
                 }
                 is AISMessage09 -> {
                     addPositionValues(values, message)
+                    // AISMessage09 extends AISPositionInfo only, so addPositionValues
+                    // ships neither SOG nor COG and the SAR aircraft's speed and
+                    // course were silently dropped. SOG is raw knots with 1023 =
+                    // not available; COG carries the 360-degree default when absent.
+                    if (message.speedOverGround != 1023) {
+                        val sogMs = message.speedOverGround * 0.514444
+                        if (MarineStateConstants.isValidSpeed(sogMs)) {
+                            values.add(Value("navigation.speedOverGround", sogMs))
+                        }
+                    }
+                    if (message.courseOverGround < 360.0) {
+                        values.add(Value("navigation.courseOverGroundTrue", Math.toRadians(message.courseOverGround)))
+                    }
                     values.add(Value("navigation.position.altitude", message.altitude.toDouble()))
                 }
                 is AISPositionInfo -> {

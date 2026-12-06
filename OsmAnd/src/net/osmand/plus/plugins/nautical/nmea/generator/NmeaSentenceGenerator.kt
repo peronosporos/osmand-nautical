@@ -13,6 +13,13 @@ object NmeaSentenceGenerator {
     private val buffer = StringBuilder(256)
 
     /**
+     * IEC 61162-1 / NMEA 0183 sentence limit: at most 82 characters including
+     * the '$' delimiter, checksum and CR/LF terminator. The waypoint id is the
+     * only free-length field in APB/RMB, so it is clamped to fit the budget.
+     */
+    private const val MAX_SENTENCE_LENGTH = 82
+
+    /**
      * Generates a standard NMEA 0183 $--APB (Autopilot Sentence "B") message.
      */
     fun generateAPB(
@@ -32,18 +39,9 @@ object NmeaSentenceGenerator {
         val wpt = if (destWaypointId.isNotEmpty()) destWaypointId else "WAYPOINT"
 
         // Format: ECAPB,status1,status2,xte,steerDir,xteUnits,arrivalCircle,perpendicularPassed,bearingOriginToDest,bearingOriginToDestType,destWaypointId,bearingPresentToDest,bearingPresentToDestType,headingToSteer,headingToSteerType
-        buffer.append("ECAPB,A,A,")
-        buffer.append(xte).append(',')
-        buffer.append(steerDir).append(',')
-        buffer.append("N,V,V,")
-        buffer.append(bearing).append(",T,")
-        buffer.append(wpt).append(',')
-        buffer.append(bearing).append(",T,")
-        buffer.append(bearing).append(",T")
-
-        val checksum = calculateChecksum(buffer)
-        val sentence = "\$" + buffer.toString() + "*" + checksum + "\r\n"
-        return sentence
+        val prefix = "ECAPB,A,A,$xte,$steerDir,N,V,V,$bearing,T,"
+        val suffix = ",$bearing,T,$bearing,T"
+        return composeClamped(prefix, wpt, suffix)
     }
 
     /**
@@ -84,23 +82,9 @@ object NmeaSentenceGenerator {
         val velocity = String.format(Locale.US, "%04.1f", maxOf(0.0, closingVelocityKnots))
 
         // Format: ECRMB,status,xte,steerDir,origWpt,destWpt,lat,latDir,lon,lonDir,range,bearing,velocity,arrivalStatus,faaMode
-        buffer.append("ECRMB,A,")
-        buffer.append(xte).append(',')
-        buffer.append(steerDir).append(',')
-        buffer.append(',') // Origin waypoint ID (optional/empty)
-        buffer.append(wpt).append(',')
-        buffer.append(latStr).append(',')
-        buffer.append(latDir).append(',')
-        buffer.append(lonStr).append(',')
-        buffer.append(lonDir).append(',')
-        buffer.append(range).append(',')
-        buffer.append(bearing).append(',')
-        buffer.append(velocity).append(',')
-        buffer.append("V,A")
-
-        val checksum = calculateChecksum(buffer)
-        val sentence = "\$" + buffer.toString() + "*" + checksum + "\r\n"
-        return sentence
+        val prefix = "ECRMB,A,$xte,$steerDir,,"
+        val suffix = ",$latStr,$latDir,$lonStr,$lonDir,$range,$bearing,$velocity,V,A"
+        return composeClamped(prefix, wpt, suffix)
     }
 
     /**
@@ -124,6 +108,30 @@ object NmeaSentenceGenerator {
         val checksum = calculateChecksum(buffer)
         val sentence = "\$" + buffer.toString() + "*" + checksum + "\r\n"
         return sentence
+    }
+
+    /**
+     * Builds "\$" + prefix + waypoint id + suffix with checksum and CR/LF. If
+     * the result would exceed the IEC 61162-1 82-character limit, the waypoint
+     * id is truncated by the excess and the sentence recomposed once.
+     */
+    private fun composeClamped(prefix: String, waypointId: String, suffix: String): String {
+        var sentence = buildSentence(prefix, waypointId, suffix)
+        val excess = sentence.length - MAX_SENTENCE_LENGTH
+        if (excess > 0 && waypointId.isNotEmpty()) {
+            val clamped = waypointId.dropLast(minOf(excess, waypointId.length))
+            sentence = buildSentence(prefix, clamped, suffix)
+        }
+        return sentence
+    }
+
+    private fun buildSentence(prefix: String, waypointId: String, suffix: String): String {
+        buffer.setLength(0)
+        buffer.append(prefix)
+        buffer.append(waypointId)
+        buffer.append(suffix)
+        val checksum = calculateChecksum(buffer)
+        return "\$" + buffer.toString() + "*" + checksum + "\r\n"
     }
 
     /**

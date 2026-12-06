@@ -81,7 +81,7 @@ internal class AISMessage09Parser(content: Sixbit) : AISMessageParser(content, 1
     init {
         altitude = content.getInt(FROM[ALTITUDE], TO[ALTITUDE])
         speedOverGround = content.getInt(FROM[SPEEDOVERGROUND], TO[SPEEDOVERGROUND])
-        isAccurate = content.getBoolean(TO[POSITIONACCURACY])
+        isAccurate = content.getBoolean(FROM[POSITIONACCURACY])
         fLongitude = content.getAs28BitInt(FROM[LONGITUDE], TO[LONGITUDE])
         if (!Longitude28.isCorrect(fLongitude)) addViolation(
             AISRuleViolation(
@@ -102,7 +102,7 @@ internal class AISMessage09Parser(content: Sixbit) : AISMessageParser(content, 1
         if (!Angle12.isCorrect(fCOG)) addViolation(AISRuleViolation("CourseOverGround", fCOG, Angle12.RANGE))
         timeStamp = content.getInt(FROM[TIMESTAMP], TO[TIMESTAMP])
         regional = content.getInt(FROM[REGIONAL], TO[REGIONAL])
-        dTEFlag = content.getBoolean(TO[DTE])
+        dTEFlag = content.getBoolean(FROM[DTE])
         assignedModeFlag = content.getBoolean(TO[ASSIGNEDMODEFLAG])
         rAIMFlag = content.getBoolean(TO[RAIMFLAG])
         radioStatus = content.getInt(FROM[RADIOSTATUS], TO[RADIOSTATUS])
