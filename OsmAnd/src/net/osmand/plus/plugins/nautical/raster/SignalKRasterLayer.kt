@@ -37,7 +37,12 @@ class SignalKRasterLayer(private val mapActivity: MapActivity) : OsmandMapLayer(
         "openmeteo" to "plugins/@signalk/open-meteo-provider/tiles",
         "smhi" to "plugins/signalk-smhi-weather-provider/tiles",
         "noaa" to "plugins/signalk-noaa-weather/tiles",
-        "radar" to "signalk/v1/api/resources/charts/radar"
+        // Official Signal K charts-plugin tile route: chartTilesPath is
+        // mounted at /signalk/chart-tiles/:identifier/:z/:x/:y (plugin
+        // src/index.ts), and the chart metadata's tilemapUrl points clients
+        // at the same path. The old /resources/charts/... tile URL matched
+        // no documented server or plugin route.
+        "radar" to "signalk/chart-tiles/radar"
     )
 
     fun setOpacity(opacity: Float) {
@@ -128,9 +133,13 @@ class SignalKRasterLayer(private val mapActivity: MapActivity) : OsmandMapLayer(
             val parentKey = "$type/$parentZoom/$parentX/$parentY"
             val parentBitmap = tileCache[parentKey]
             if (parentBitmap != null) {
-                // Calculate which quadrant of the parent tile we are in
-                val offsetX = x % 2
-                val offsetY = y % 2
+                // Which quadrant of this ancestor tile the missing tile
+                // occupies: bit (zoom - parentZoom - 1) of x and y. The old
+                // x % 2 was only correct for the immediate parent; two
+                // levels up it picked the wrong quadrant half the time.
+                val shift = zoom - parentZoom - 1
+                val offsetX = (x shr shift) and 1
+                val offsetY = (y shr shift) and 1
                 srcRect.set(
                     (offsetX * (parentBitmap.width / 2)),
                     (offsetY * (parentBitmap.height / 2)),
@@ -159,22 +168,24 @@ class SignalKRasterLayer(private val mapActivity: MapActivity) : OsmandMapLayer(
                 val port = app.settings.NAUTICAL_SERVER_PORT.get()
                 val protocol = if (app.settings.NAUTICAL_USE_SECURE_CONNECTION.get()) "https" else "http"
                 
-                val path = apiPaths[type] ?: "signalk/v1/api/resources/charts/$type"
+                val path = apiPaths[type] ?: "signalk/chart-tiles/$type"
                 val url = "$protocol://$ip:$port/$path/$zoom/$x/$y"
                 
                 val plugin = NauticalPlugin.getInstance()
                 val client = plugin?.okHttpClient ?: return@launch
                 val request = okhttp3.Request.Builder().url(url).build()
-                val response = client.newCall(request).execute()
-                
-                if (response.isSuccessful) {
-                    val stream = response.body?.byteStream()
-                    if (stream != null) {
-                        val bitmap = BitmapFactory.decodeStream(stream)
-                        if (bitmap != null) {
-                            tileCache.put(key, bitmap)
-                            withContext(Dispatchers.Main) {
-                                mapActivity.mapView.refreshMap()
+                // The response must be closed or the connection leaks
+                // (especially non-2xx answers whose body is never read).
+                client.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val stream = response.body?.byteStream()
+                        if (stream != null) {
+                            val bitmap = BitmapFactory.decodeStream(stream)
+                            if (bitmap != null) {
+                                tileCache.put(key, bitmap)
+                                withContext(Dispatchers.Main) {
+                                    mapActivity.mapView.refreshMap()
+                                }
                             }
                         }
                     }
