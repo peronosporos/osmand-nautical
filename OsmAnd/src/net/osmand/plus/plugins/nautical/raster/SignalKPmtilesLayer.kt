@@ -10,7 +10,16 @@ import kotlinx.coroutines.*
 import kotlin.math.*
 
 /**
- * Renders Signal K PMTiles overlays for vector-style charts provided as raster tiles by the server.
+ * Renders Signal K PMTiles chart overlays.
+ *
+ * HONEST LIMITATION (E8 audit): the tile endpoint below is an assumption.
+ * Per the signalk-pmtiles-plugin README, the plugin publishes chart
+ * metadata under /signalk/v1|v2/api/resources/charts and serves each
+ * PMTiles archive at /signalk/pmtiles/&lt;file&gt;, which clients read with
+ * the PMTiles range-request protocol (protomaps.com). It exposes no plain
+ * z/x/y tile route, so this layer cannot fetch tiles from a real server
+ * as written; a working implementation needs a PMTiles reader fed by the
+ * tilemapUrl from the chart metadata (tracked in the enhancement backlog).
  */
 class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(mapActivity) {
 
@@ -120,16 +129,18 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
                 val plugin = NauticalPlugin.getInstance()
                 val client = plugin?.okHttpClient ?: return@launch
                 val request = okhttp3.Request.Builder().url(url).build()
-                val response = client.newCall(request).execute()
-                
-                if (response.isSuccessful) {
-                    val stream = response.body?.byteStream()
-                    if (stream != null) {
-                        val bitmap = BitmapFactory.decodeStream(stream)
-                        if (bitmap != null) {
-                            tileCache.put(key, bitmap)
-                            withContext(Dispatchers.Main) {
-                                mapActivity.mapView.refreshMap()
+                // The response must be closed or the connection leaks
+                // (especially non-2xx answers whose body is never read).
+                client.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val stream = response.body?.byteStream()
+                        if (stream != null) {
+                            val bitmap = BitmapFactory.decodeStream(stream)
+                            if (bitmap != null) {
+                                tileCache.put(key, bitmap)
+                                withContext(Dispatchers.Main) {
+                                    mapActivity.mapView.refreshMap()
+                                }
                             }
                         }
                     }

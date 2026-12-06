@@ -29,6 +29,7 @@ class KapChartParser {
                 var datum = "Unknown"
                 var soundingsDatum = "Unknown"
                 val refPoints = mutableListOf<RefPoint>()
+                val plyPoints = mutableListOf<RefPoint>()
 
                 while (reader.readLine().also { line = it } != null) {
                     val l = line ?: break
@@ -54,9 +55,9 @@ class KapChartParser {
                             scale = fields["SC"]?.toIntOrNull() ?: scale
                             projection = fields["PR"] ?: projection
                             soundingsDatum = fields["SD"] ?: soundingsDatum
-                        }
-                        "DTM" -> {
-                            datum = fields["DTM"] ?: datum
+                            // GD is the geodetic datum of the chart (e.g.
+                            // WGS84, NAD83) per the BSB header record set.
+                            fields["GD"]?.takeIf { it.isNotBlank() }?.let { datum = it }
                         }
                         "REF" -> {
                             // format: REF/id,x,y,lat,lon
@@ -69,21 +70,26 @@ class KapChartParser {
                                 }
                             }
                         }
+                        "PLY" -> {
+                            // PLY/n,lat,lon: the chart border polygon, i.e.
+                            // the true coverage. REF points are calibration
+                            // points and need not sit at the chart corners.
+                            val plyParts = parts[1].split(",")
+                            if (plyParts.size >= 3) {
+                                val lat = plyParts[1].toDoubleOrNull()
+                                val lon = plyParts[2].toDoubleOrNull()
+                                if (lat != null && lon != null) {
+                                    plyPoints.add(RefPoint(lat, lon))
+                                }
+                            }
+                        }
                     }
                 }
 
-                val bounds = if (refPoints.isNotEmpty()) {
-                    var minLat = 90.0
-                    var maxLat = -90.0
-                    var minLon = 180.0
-                    var maxLon = -180.0
-                    for (p in refPoints) {
-                        minLat = kotlin.math.min(minLat, p.lat)
-                        maxLat = kotlin.math.max(maxLat, p.lat)
-                        minLon = kotlin.math.min(minLon, p.lon)
-                        maxLon = kotlin.math.max(maxLon, p.lon)
-                    }
-                    QuadRect(minLon, maxLat, maxLon, minLat)
+                val bounds = if (plyPoints.isNotEmpty()) {
+                    envelopeOf(plyPoints)
+                } else if (refPoints.isNotEmpty()) {
+                    envelopeOf(refPoints)
                 } else null
 
                 KapMetadata(name, scale, projection, datum, bounds, soundingsDatum)
@@ -95,4 +101,18 @@ class KapChartParser {
     }
 
     private data class RefPoint(val lat: Double, val lon: Double)
+
+    private fun envelopeOf(points: List<RefPoint>): QuadRect {
+        var minLat = 90.0
+        var maxLat = -90.0
+        var minLon = 180.0
+        var maxLon = -180.0
+        for (p in points) {
+            minLat = kotlin.math.min(minLat, p.lat)
+            maxLat = kotlin.math.max(maxLat, p.lat)
+            minLon = kotlin.math.min(minLon, p.lon)
+            maxLon = kotlin.math.max(maxLon, p.lon)
+        }
+        return QuadRect(minLon, maxLat, maxLon, minLat)
+    }
 }
