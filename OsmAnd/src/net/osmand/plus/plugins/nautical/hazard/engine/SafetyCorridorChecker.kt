@@ -157,6 +157,10 @@ class SafetyCorridorChecker(
      * Checks if a specific point is safe for the vessel's draft.
      */
     fun isPointSafe(lat: Double, lon: Double): Boolean {
+        // A NaN position cannot be assessed and is not flagged as a danger,
+        // mirroring the NaN skip in checkCorridor instead of feeding NaN
+        // coordinates into the spatial index.
+        if (lat.isNaN() || lon.isNaN()) return true
         val point = geometryFactory.createPoint(Coordinate(lon, lat))
         val candidates = indexManager.queryFeatures(point)
 
