@@ -157,8 +157,11 @@ class MarineLogbookViewModel(
             val ip = plugin.application.settings.NAUTICAL_SERVER_IP.get()
             val port = plugin.application.settings.NAUTICAL_SERVER_PORT.get()
             val protocol = if (plugin.application.settings.NAUTICAL_USE_SECURE_CONNECTION.get()) "https" else "http"
-            val client = plugin.okHttpClient ?: return@launch
-            val service = SignalKRestService.create("$protocol://$ip:$port", client) ?: return@launch
+            // U86: these two early returns used to bypass the try/finally
+            // below, leaving isSyncing stuck true and the swipe-refresh
+            // spinner spinning forever after a single failed sync setup.
+            val client = plugin.okHttpClient ?: run { _isSyncing.value = false; return@launch }
+            val service = SignalKRestService.create("$protocol://$ip:$port", client) ?: run { _isSyncing.value = false; return@launch }
 
             try {
                 val response = withContext(Dispatchers.IO) { service.getLogbook() }

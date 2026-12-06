@@ -10,6 +10,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 object PassagePlanExportHelper {
 
@@ -19,7 +20,12 @@ object PassagePlanExportHelper {
     }
 
     fun generateSolasPassagePlanText(route: OptimalRouteResult, app: OsmandApplication): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US)
+        // U86: the pattern labels the time as UTC; without an explicit
+        // TimeZone the SDF silently formatted in the device's local zone
+        // (MarineLogbookAdapter already sets UTC for the same reason).
+        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
         val dateStr = sdf.format(Date())
         val vesselName = app.settings.getCustomRenderProperty("vesselName", "Vessel").get()
         val vesselType = app.settings.NAUTICAL_VESSEL_TYPE.get().name
