@@ -36,7 +36,19 @@ class HarmonicDataParser {
     }
 
     /**
-     * Parses an XTide-formatted harmonics file.
+     * Parses the plugin's simple harmonics text file. The format is a
+     * project-local dialect: "constituent <NAME> <speed deg/hour>" header
+     * lines, then per station a "station" line, "location <lat> <lon>",
+     * "timezone UTC[+-]H[.H]" (or an Olson name), an optional "orientation"
+     * line (tidal-current stations: flood direction in degrees), a
+     * "datum"/"level" line in meters, and one "<NAME> <amplitude m>
+     * <epoch deg>" line per constituent. Constituent names and speeds follow
+     * the XTide/NOAA constituent set, but this is NOT one of the XTide
+     * interchange formats (TCD, harmonics XML, or the restore_tide_db text
+     * export), which use per-year equilibrium-argument and node-factor
+     * tables plus a station meridian. Epochs here are Greenwich lags g
+     * consumed directly by the live Schureman astronomy in
+     * TideCalculationEngine (h = datum + sum(H * f * cos(V + u - g))).
      */
     fun parse(inputStream: InputStream): List<TideStation> {
         val reader = BufferedReader(InputStreamReader(inputStream))
