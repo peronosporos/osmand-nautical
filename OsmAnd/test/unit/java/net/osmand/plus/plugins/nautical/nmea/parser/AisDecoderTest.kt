@@ -41,15 +41,15 @@ class AisDecoderTest {
 
     // Type 27 long-range: mmsi 247123456, navigational status 1 (at anchor),
     // lat 37.9, lon 23.5, SOG 5 kn, COG 511 = not available (M.1371-5 table 84).
-    private val type27 = "!AIVDM,1,1,,B,Kkcc>08@o52ib2wt,0*00"
+    private val type27 = "!AIVDM,1,1,,B,Kkcc>08@o52ib2wt,0*21"
 
     // Type 9 SAR aircraft: mmsi 111234567, altitude 1000 m, SOG 40 kn, COG 90 deg,
     // lat 37.9, lon 23.5.
-    private val type9 = "!AIVDM,1,1,,B,91b5>1kr0`QcTi0Ect83Q7P00000,0*7D"
+    private val type9 = "!AIVDM,1,1,,B,91b5>1kr0`QcTi0Ect83Q7P00000,0*5C"
 
     // Type 1: mmsi 247123456, SOG 5.0 kn, COG 45.0 deg, heading 90, position
     // accuracy high (1-based bit 61), lat 37.9, lon 23.5.
-    private val type1 = "!AIVDM,1,1,,B,13cc>0000jQcTi0Ect81hRlt0000,0*14"
+    private val type1 = "!AIVDM,1,1,,B,13cc>0000jQcTi0Ect81hRlt0000,0*35"
 
     private fun values(sentence: String) =
         AisDecoder.decode(sentence)?.updates?.firstOrNull()?.values
