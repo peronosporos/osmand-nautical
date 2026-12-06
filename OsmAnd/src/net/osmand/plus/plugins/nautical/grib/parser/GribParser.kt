@@ -141,7 +141,11 @@ class GribParser {
                     if ((sec5 != null) && (sec7 != null)) {
                         val data = extractData(buffer, sec5, sec6, sec7, ni, nj, scanMode)
                         val step = stepFor(timeSteps, timestamp, currentHeader)
-                        mapParameter(discipline, cat, num, data, step)
+                        // Template 4.0: type of first fixed surface is octet 23
+                        // (code table 4.5). The data model holds ONE surface grid
+                        // per parameter, so fields at other levels must not feed it.
+                        val levelType = bytes[sec4 + 22].toInt() and 0xFF
+                        mapParameter(discipline, cat, num, levelType, data, step)
                     }
                 }
                 
@@ -215,12 +219,26 @@ class GribParser {
         }
     }
 
-    private fun mapParameter(discipline: Int, cat: Int, num: Int, data: FloatArray, step: MutableTimeStep) {
+    private fun mapParameter(discipline: Int, cat: Int, num: Int, levelType: Int, data: FloatArray, step: MutableTimeStep) {
+        // Code table 4.5 surface family: 1 (ground or water surface),
+        // 101 (mean sea level), 103 (specified height above ground, e.g. the
+        // 10 m winds). Fields at any other level (isobaric surfaces, model
+        // levels, depth levels) would silently overwrite the one surface grid
+        // the data model holds per parameter, so they are skipped with a log.
+        if (levelType != 1 && levelType != 101 && levelType != 103) {
+            log.warn("GRIB: skipping $discipline-$cat-$num at level type $levelType: only surface-family fields feed the surface grids")
+            return
+        }
         when (discipline) {
             0 -> { // Meteorological
                 if (cat == 2 && num == 2) step.uGrid = data
                 if (cat == 2 && num == 3) step.vGrid = data
-                if (cat == 3 && num == 0) step.pressureGrid = data
+                // Table 4.2-0-3: 0-3-0 (pressure) and 0-3-1 (PRMSL) are in
+                // Pa; the data model and every consumer work in hPa, so the
+                // unit is converted at the parse seam. PRMSL, the true
+                // mean-sea-level field, wins when a file carries both.
+                if (cat == 3 && num == 0 && step.pressureGrid == null) step.pressureGrid = pascalsToHpa(data)
+                if (cat == 3 && num == 1) step.pressureGrid = pascalsToHpa(data)
             }
             10 -> { // Oceanographic
                 if (cat == 1 && num == 2) step.currentUGrid = data
@@ -229,6 +247,14 @@ class GribParser {
                 if (cat == 0 && num == 4) step.waveDirectionGrid = data
             }
         }
+    }
+
+    private fun pascalsToHpa(pascals: FloatArray): FloatArray {
+        val hpa = FloatArray(pascals.size)
+        for (i in pascals.indices) {
+            hpa[i] = pascals[i] / 100.0f
+        }
+        return hpa
     }
 
     private fun extractData(buffer: ByteBuffer, sec5: Int, sec6: Int?, sec7: Int, ni: Int, nj: Int, scanMode: Int): FloatArray {

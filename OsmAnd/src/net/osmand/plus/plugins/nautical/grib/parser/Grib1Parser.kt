@@ -213,7 +213,7 @@ class Grib1Parser {
     private fun extractGrib1Data(buffer: ByteBuffer, bdsOffset: Int, ni: Int, nj: Int, scanMode: Int, bitMap: BooleanArray?, pdsOffset: Int): FloatArray {
         val bytes = buffer.array()
         val binaryScale = buffer.getShort(bdsOffset + 4).toInt()
-        val referenceValue = buffer.getFloat(bdsOffset + 6)
+        val referenceValue = decodeIbmFloat(buffer, bdsOffset + 6)
         val bitsPerValue = bytes[bdsOffset + 10].toInt() and 0xFF
         
         // Decimal scale is in PDS bytes 26-27 (signed short)
@@ -281,16 +281,56 @@ class Grib1Parser {
     }
 
     private fun mapGrib1Parameter(id: Int, data: FloatArray, step: MutableTimeStep) {
+        // ON388 table 2. Pressure (1) and pressure reduced to MSL (2) are in
+        // Pa; the data model and every consumer work in hPa, so the unit is
+        // converted at the parse seam. The MSL value (2) wins when a file
+        // carries both; the surface value (1) only fills an empty grid.
         when (id) {
             33 -> step.uGrid = data
             34 -> step.vGrid = data
-            1 -> step.pressureGrid = data // Prmsl
-            2 -> step.pressureGrid = data // Pressure
+            1 -> if (step.pressureGrid == null) step.pressureGrid = pascalsToHpa(data)
+            2 -> step.pressureGrid = pascalsToHpa(data)
             49 -> step.currentUGrid = data
             50 -> step.currentVGrid = data
-            102 -> step.waveHeightGrid = data
-            103 -> step.waveDirectionGrid = data
+            // Wave parameters: 100 is the significant height of the COMBINED
+            // wind waves and swell (HTSGW), which is what the wave grids must
+            // show; 102/105 (wind-wave/swell height) only fill the height grid
+            // when no combined height is in the file. 101/104/107 are the
+            // wind-wave, swell and primary wave DIRECTIONS in degrees. The
+            // old mapping read 102 as the combined height and 103, the mean
+            // PERIOD of wind waves in seconds, as a direction; periods
+            // (103/106) map nowhere.
+            100 -> step.waveHeightGrid = data
+            102 -> if (step.waveHeightGrid == null) step.waveHeightGrid = data
+            105 -> if (step.waveHeightGrid == null) step.waveHeightGrid = data
+            101 -> step.waveDirectionGrid = data
+            104 -> if (step.waveDirectionGrid == null) step.waveDirectionGrid = data
+            107 -> if (step.waveDirectionGrid == null) step.waveDirectionGrid = data
         }
+    }
+
+    private fun pascalsToHpa(pascals: FloatArray): FloatArray {
+        val hpa = FloatArray(pascals.size)
+        for (i in pascals.indices) {
+            hpa[i] = pascals[i] / 100.0f
+        }
+        return hpa
+    }
+
+    /**
+     * Decodes the BDS reference value (octets 11-14) from IBM mainframe
+     * single-precision: 1 sign bit, 7-bit base-16 exponent with excess 64 and
+     * a 24-bit hex fraction (ON388). The GRIB1 BDS must NOT be read with the
+     * IEEE 754 decoder; only the GRIB2 DRS reference value is IEEE. A zero
+     * reference is all-zero bytes in both encodings, which is why
+     * self-authored zero-reference fixtures could never catch this.
+     */
+    private fun decodeIbmFloat(buffer: ByteBuffer, offset: Int): Double {
+        val bits = buffer.getInt(offset)
+        val sign = if (bits < 0) -1 else 1
+        val exponent = (bits ushr 24) and 0x7F
+        val fraction = bits and 0x00FFFFFF
+        return sign * (fraction / 16777216.0) * Math.pow(16.0, (exponent - 64).toDouble())
     }
 
     private class BitReader(private val buffer: ByteBuffer, startOffset: Int) {
