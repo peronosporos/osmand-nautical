@@ -95,8 +95,8 @@ object NavtexSentenceParser {
         val messageId = parts[6]
         if (messageId.length < 4) return null
         
-        val lat = parseNmeaDegrees(parts[2], parts[3])
-        val lon = parseNmeaDegrees(parts[4], parts[5])
+        val lat = parseNmeaDegrees(parts[2], parts[3], 90.0)
+        val lon = parseNmeaDegrees(parts[4], parts[5], 180.0)
         
         val stationLetter = messageId[0]
         val subjectChar = messageId[1]
@@ -268,7 +268,7 @@ object NavtexSentenceParser {
      * number cannot fabricate a position.
      */
 
-    private fun parseNmeaDegrees(value: String, direction: String): Double? {
+    private fun parseNmeaDegrees(value: String, direction: String, maxAbs: Double): Double? {
         if (value.isEmpty() || direction.isEmpty()) return null
         return try {
             val dotIndex = value.indexOf('.')
@@ -286,6 +286,10 @@ object NavtexSentenceParser {
             }
             
             val decimal = degrees + (minutes / 60.0)
+            // Same plausibility doctrine as extractCoordinates: a value
+            // beyond the pole or the antimeridian indicates a corrupted
+            // field and must not fabricate a position marker.
+            if (decimal > maxAbs) return null
             if (direction.uppercase() in listOf("S", "W")) -decimal else decimal
         } catch (_: Exception) {
             null

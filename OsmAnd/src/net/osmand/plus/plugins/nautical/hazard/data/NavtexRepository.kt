@@ -15,7 +15,10 @@ import kotlin.time.Duration.Companion.milliseconds
 /**
  * Repository for NAVTEX messages with local SQLite persistence.
  * survival: Survive app restarts and screen wakeups.
- * expiry: 48 hours for all messages.
+ * expiry: NAUTICAL_NAVTEX_EXPIRY_HOURS (default 48 hours) applies to all
+ * messages, both when this repository prunes the database and when the
+ * view model filters the list, so storage and display follow one
+ * retention rule instead of a hard-coded span.
  */
 @OptIn(FlowPreview::class)
 class NavtexRepository(private val app: OsmandApplication) {
