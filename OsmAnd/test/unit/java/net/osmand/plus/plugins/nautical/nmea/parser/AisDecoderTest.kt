@@ -1,8 +1,13 @@
 package net.osmand.plus.plugins.nautical.nmea.parser
 
+import net.sf.marineapi.ais.message.AISPositionReport
+import net.sf.marineapi.ais.parser.AISMessageFactory
+import net.sf.marineapi.nmea.parser.SentenceFactory
+import net.sf.marineapi.nmea.sentence.AISSentence
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -33,6 +38,18 @@ class AisDecoderTest {
 
     // Type 18 with handheld Class B MMSI 836612345 (ITU-R M.585 category 8).
     private val handheldClassB = "!AIVDM,1,1,,B,B<Mnhv@0N0Jq<@5Jw20L8FP00000,0*77"
+
+    // Type 27 long-range: mmsi 247123456, navigational status 1 (at anchor),
+    // lat 37.9, lon 23.5, SOG 5 kn, COG 511 = not available (M.1371-5 table 84).
+    private val type27 = "!AIVDM,1,1,,B,Kkcc>08@o52ib2wt,0*00"
+
+    // Type 9 SAR aircraft: mmsi 111234567, altitude 1000 m, SOG 40 kn, COG 90 deg,
+    // lat 37.9, lon 23.5.
+    private val type9 = "!AIVDM,1,1,,B,91b5>1kr0`QcTi0Ect83Q7P00000,0*7D"
+
+    // Type 1: mmsi 247123456, SOG 5.0 kn, COG 45.0 deg, heading 90, position
+    // accuracy high (1-based bit 61), lat 37.9, lon 23.5.
+    private val type1 = "!AIVDM,1,1,,B,13cc>0000jQcTi0Ect81hRlt0000,0*14"
 
     private fun values(sentence: String) =
         AisDecoder.decode(sentence)?.updates?.firstOrNull()?.values
@@ -121,5 +138,43 @@ class AisDecoderTest {
         val delta = AisDecoder.decode(handheldClassB)
         assertNotNull("handheld Class B 8XXXXXX MMSI must pass the target gate", delta)
         assertEquals("vessels.urn:mrn:imo:mmsi:836612345", delta!!.context)
+    }
+
+    @Test
+    fun testLongRangeType27ReportsRealNavigationalStatus() {
+        val values = values(type27)
+        assertNotNull("type 27 must decode", values)
+        assertEquals(27, values!!.first { it.path == AisDecoder.PATH_MSG_TYPE }.value)
+
+        val position = values.first { it.path == "navigation.position" }.value as Map<*, *>
+        assertEquals(37.9, position["latitude"] as Double, 0.0001)
+        assertEquals(23.5, position["longitude"] as Double, 0.0001)
+        assertEquals(5.0 * 0.514444, values.first { it.path == "navigation.speedOverGround" }.value as Double, 0.0001)
+        assertEquals("at anchor", values.first { it.path == "navigation.state" }.value)
+        assertNull(
+            "COG 511 (not available) must not be shipped as a course",
+            values.find { it.path == "navigation.courseOverGroundTrue" }
+        )
+    }
+
+    @Test
+    fun testSarAircraftType9CarriesSpeedAndCourse() {
+        val values = values(type9)
+        assertNotNull("type 9 must decode", values)
+        assertEquals(9, values!!.first { it.path == AisDecoder.PATH_MSG_TYPE }.value)
+
+        assertEquals(40 * 0.514444, values.first { it.path == "navigation.speedOverGround" }.value as Double, 0.0001)
+        assertEquals(Math.toRadians(90.0), values.first { it.path == "navigation.courseOverGroundTrue" }.value as Double, 1e-9)
+        assertEquals(1000.0, values.first { it.path == "navigation.position.altitude" }.value as Double, 0.0001)
+    }
+
+    @Test
+    fun testPositionAccuracyBitDecodes() {
+        // The position accuracy flag is the single bit at 1-based position 61;
+        // the upstream-inherited off-by-one read the longitude sign bit instead.
+        val sentence = SentenceFactory.instance.createParser(type1) as AISSentence
+        val message = AISMessageFactory.instance?.create(sentence) as AISPositionReport
+        assertTrue("position accuracy high must decode from bit 61", message.isAccurate)
+        assertEquals(247123456, message.mMSI)
     }
 }

@@ -83,7 +83,7 @@ internal class AISMessage21Parser(content: Sixbit) : AISMessageParser(content, 2
     init {
         aidType = content.getInt(FROM[AIDTYPE], TO[AIDTYPE])
         name = content.getString(FROM[NAME], TO[NAME])
-        isAccurate = content.getBoolean(TO[POSITIONACCURACY])
+        isAccurate = content.getBoolean(FROM[POSITIONACCURACY])
         fLongitude = content.getAs28BitInt(FROM[LONGITUDE], TO[LONGITUDE])
         if (!Longitude28.isCorrect(fLongitude)) addViolation(
             AISRuleViolation(
@@ -106,11 +106,11 @@ internal class AISMessage21Parser(content: Sixbit) : AISMessageParser(content, 2
         starboard = content.getInt(FROM[STARBOARD], TO[STARBOARD])
         typeOfEPFD = content.getInt(FROM[TYPEOFEPFD], TO[TYPEOFEPFD])
         utcSecond = content.getInt(FROM[UTC_SECOND], TO[UTC_SECOND])
-        offPositionIndicator = content.getBoolean(TO[OFFPOSITIONINDICATOR])
+        offPositionIndicator = content.getBoolean(FROM[OFFPOSITIONINDICATOR])
         regional = content.getInt(FROM[REGIONAL], TO[REGIONAL])
-        rAIMFlag = content.getBoolean(TO[RAIMFLAG])
-        virtualAidFlag = content.getBoolean(TO[VIRTUALAIDFLAG])
-        assignedModeFlag = content.getBoolean(TO[ASSIGNEDMODEFLAG])
+        rAIMFlag = content.getBoolean(FROM[RAIMFLAG])
+        virtualAidFlag = content.getBoolean(FROM[VIRTUALAIDFLAG])
+        assignedModeFlag = content.getBoolean(FROM[ASSIGNEDMODEFLAG])
         nameExtension = content.getString(FROM[NAMEEXTENSION], TO[NAMEEXTENSION]).trim { it <= ' ' }
     }
 

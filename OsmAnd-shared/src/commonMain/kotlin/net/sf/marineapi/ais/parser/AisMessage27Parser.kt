@@ -106,7 +106,9 @@ internal class AisMessage27Parser(content: Sixbit) : AISMessageParser(content, 9
     }
 
     override fun hasCourseOverGround(): Boolean {
-        return Angle12.isAvailable(fCOG)
+        // Type 27 COG default is 511 (Angle9), not 3600 (Angle12): checking with
+        // Angle12 shipped 511 degrees as a real course, wrapping to ~151 deg.
+        return Angle9.isAvailable(fCOG)
     }
 
     override fun hasTrueHeading(): Boolean {
@@ -151,8 +153,11 @@ internal class AisMessage27Parser(content: Sixbit) : AISMessageParser(content, 9
         private const val COURSEOVERGROUND = 6
         private const val POSITIONLATENCY = 7
         private const val SPARE = 8
+        // Navigational status spans [40,44) (1-based 41-44 per ITU-R M.1371-5
+        // table 84); the inherited FROM[2]=49 inverted the range, so getInt
+        // silently returned 0 ("under way using engine") for every target.
         private val FROM = intArrayOf(
-            38, 38, 49, 44, 62, 79, 85, 94, 95
+            38, 38, 40, 44, 62, 79, 85, 94, 95
         )
         private val TO = intArrayOf(
             38, 39, 44, 62, 79, 85, 94, 95, 96

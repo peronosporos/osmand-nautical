@@ -55,7 +55,7 @@ internal open class AISPositionReportParser(content: Sixbit) : AISMessageParser(
     override val navigationalStatus: Int = content.getInt(FROM[NAVIGATIONALSTATUS], TO[NAVIGATIONALSTATUS])
     private val fRateOfTurn: Int = content.getAs8BitInt(FROM[RATEOFTURN], TO[RATEOFTURN])
     private val fSOG: Int = content.getInt(FROM[SPEEDOVERGROUND], TO[SPEEDOVERGROUND])
-    override val isAccurate: Boolean = content.getBoolean(TO[POSITIONACCURACY])
+    override val isAccurate: Boolean = content.getBoolean(FROM[POSITIONACCURACY])
     private val fLongitude: Int = content.getAs28BitInt(FROM[LONGITUDE], TO[LONGITUDE])
     private val fLatitude: Int = content.getAs27BitInt(FROM[LATITUDE], TO[LATITUDE])
     private val fCOG: Int = content.getInt(FROM[COURSEOVERGROUND], TO[COURSEOVERGROUND])
@@ -77,7 +77,10 @@ internal open class AISPositionReportParser(content: Sixbit) : AISMessageParser(
             )
         )
 
-        // FIXME check indices, should be 61-61?
+        // Position accuracy is the single bit at FROM[POSITIONACCURACY]
+        // (0-based 60, 1-based 61 per ITU-R M.1371-5 message 1). The inherited
+        // upstream code read TO[POSITIONACCURACY] (0-based 61, the longitude
+        // sign bit), so negative longitudes always read as high accuracy.
         if (!Longitude28.isCorrect(fLongitude)) addViolation(
             AISRuleViolation(
                 "LongitudeInDegrees",

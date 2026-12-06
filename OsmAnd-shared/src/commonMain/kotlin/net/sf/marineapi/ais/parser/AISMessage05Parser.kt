@@ -96,7 +96,7 @@ internal class AISMessage05Parser(content: Sixbit) : AISMessageParser(content, 4
         eTAMinute = content.getInt(FROM[MINUTE], TO[MINUTE])
         fMaximumDraught = content.getInt(FROM[DRAUGHT], TO[DRAUGHT])
         destination = content.getString(FROM[DESTINATION], TO[DESTINATION]).trim { it <= ' ' }
-        isDteReady = content.getBoolean(TO[DTE])
+        isDteReady = content.getBoolean(FROM[DTE])
     }
 
     override val maximumDraught: Double
@@ -139,7 +139,7 @@ internal class AISMessage05Parser(content: Sixbit) : AISMessageParser(content, 4
         private const val DESTINATION = 15
         private const val DTE = 16
         private val FROM = intArrayOf(
-            38, 40, 70, 112, 232, 240, 249, 258, 264, 270, 274, 278, 283, 288, 294, 302
+            38, 40, 70, 112, 232, 240, 249, 258, 264, 270, 274, 278, 283, 288, 294, 302, 422
         )
         private val TO = intArrayOf(
             40, 70, 112, 232, 240, 249, 258, 264, 270, 274, 278, 283, 288, 294, 302, 422, 423
