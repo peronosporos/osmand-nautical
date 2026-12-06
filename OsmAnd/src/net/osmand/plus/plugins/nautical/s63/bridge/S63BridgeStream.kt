@@ -67,7 +67,17 @@ object S63BridgeStream {
         val expiry = store.getExpiryDate(cellName)
 
         if (expiry != null && net.osmand.plus.plugins.nautical.s63.crypto.S63PermitGenerator.isExpired(expiry)) {
+            // S-63 10.5.5 note and SSE 25: an expired permit does not block
+            // the cell. It stays decryptable and must be shown with a warning
+            // that it may be out of date and MUST NOT be used for primary
+            // navigation; displayed once per session per cell.
             log.warn("S-63: Cell $cellName has EXPIRED on $expiry. Check S-63 Permit Manager.")
+            report(app, name) {
+                app.getString(
+                    R.string.nautical_s63_error_prefix,
+                    "SSE 25: permit for $cellName expired on $expiry; not for primary navigation"
+                )
+            }
         }
 
         // If a permit exists, select the matching cell key by decrypting the

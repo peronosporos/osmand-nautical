@@ -150,7 +150,7 @@ class S63PermitViewModel(
                     Triple(valid, expired, errors)
                 }
 
-                if (validPermits.isNotEmpty()) {
+                if (validPermits.isNotEmpty() || expiredPermits.isNotEmpty()) {
                     val permitsMap = mutableMapOf<String, S63PermitGenerator.PermitInfo>()
                     validPermits.forEach {
                         permitsMap[it.cellName] = S63PermitGenerator.PermitInfo(
@@ -159,10 +159,16 @@ class S63PermitViewModel(
                             expiryDate = it.expiryDate
                         )
                     }
+                    // Expired permits keep their decrypted keys and are
+                    // installed too (S-63 10.5.5 note, SSE 25): their cells
+                    // stay viewable and the bridge shows the expiry warning
+                    // when such a cell is opened. Cells and updates issued
+                    // after the expiry date remain gated by the ISDT check
+                    // (enhancement backlog).
                     expiredPermits.forEach {
                         permitsMap[it.cellName] = S63PermitGenerator.PermitInfo(
-                            cellKey = "",
-                            cellKey2 = "",
+                            cellKey = it.keyHex,
+                            cellKey2 = it.key2Hex,
                             expiryDate = it.expiryDate
                         )
                     }
@@ -178,9 +184,9 @@ class S63PermitViewModel(
                         errorMessage = if (errorCount > 0) app.getString(R.string.nautical_s63_errors_fmt, errorCount) else null
                     )
                 } else {
-                    val detail = if (expiredPermits.isNotEmpty()) {
-                        app.getString(R.string.s63_all_expired_fmt, expiredPermits.size)
-                    } else if (errorCount > 0) {
+                    // No valid and no expired permits: only malformed or
+                    // CRC-failed records were present.
+                    val detail = if (errorCount > 0) {
                         app.getString(R.string.s63_crc_failed_fmt, errorCount)
                     } else {
                         app.getString(R.string.s63_invalid_permit)

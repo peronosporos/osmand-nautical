@@ -318,6 +318,15 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
                             val intPart = pg.soundingIntPart
                             val fracPart = pg.soundingFracDigit
                             if (intPart == null || fracPart == null) continue
+                            // A negative sounding is a drying height (S-57
+                            // value above the vertical datum, possibly
+                            // tide-adjusted). INT 1 and the S-52 presentation
+                            // library draw the magnitude underlined (the
+                            // SOUNDSA drying-height underline convention)
+                            // instead of clamping it to zero, so the sign is
+                            // dropped here and the value is underlined below.
+                            val isDrying = intPart.startsWith("-")
+                            val displayInt = if (isDrying) intPart.substring(1) else intPart
 
                             val baseTextSize = (if (isSunlight) 30f else 22f) * scale
                             val subTextSize = baseTextSize * 0.75f
@@ -367,7 +376,7 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
                             soundingSubscriptHaloPaint.strokeWidth = 2.5f * scale
                             soundingSubscriptHaloPaint.typeface = soundingSubscriptPaint.typeface
 
-                            val intWidth = soundingMainPaint.measureText(intPart)
+                            val intWidth = soundingMainPaint.measureText(displayInt)
                             val fracWidth = soundingSubscriptPaint.measureText(fracPart)
                             val totalWidth = intWidth + fracWidth
                             val startX = x - (totalWidth / 2f)
@@ -375,11 +384,21 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
                             val fracX = startX + intWidth
                             val fracY = startY + (baseTextSize * 0.25f)
 
-                            canvas.drawText(intPart, startX, startY, soundingHaloPaint)
+                            canvas.drawText(displayInt, startX, startY, soundingHaloPaint)
                             canvas.drawText(fracPart, fracX, fracY, soundingSubscriptHaloPaint)
 
-                            canvas.drawText(intPart, startX, startY, soundingMainPaint)
+                            canvas.drawText(displayInt, startX, startY, soundingMainPaint)
                             canvas.drawText(fracPart, fracX, fracY, soundingSubscriptPaint)
+
+                            if (isDrying) {
+                                fillPaint.color = textColor
+                                fillPaint.alpha = alphaVal
+                                val underlineY = startY + (3f * scale)
+                                canvas.drawRect(
+                                    startX - (1f * scale), underlineY,
+                                    startX + totalWidth + (1f * scale), underlineY + (1.5f * scale), fillPaint
+                                )
+                            }
 
                             if (pg.isTideAdjusted) {
                                 val dotX = fracX + fracWidth + (3f * scale)
@@ -486,8 +505,9 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
                             if (pf.acronym == "DEPARE") {
                                 val drval1 = pf.attributes["DRVAL1"]?.toDoubleOrNull() ?: 0.0
                                 val (areaFill, areaStroke) = when {
-                                    drval1 < 2.0 -> {
-                                        // Very Shallow (< 2m): High hazard crimson tint
+                                    drval1 < shallowDepth -> {
+                                        // Very Shallow (below the user's shallow
+                                        // contour setting): High hazard crimson tint
                                         val f = if (isNight) ContextCompat.getColor(context, R.color.nautical_night_vision_red_dim_35) else ContextCompat.getColor(context, R.color.nautical_night_vision_crimson_dim_40)
                                         val s = if (isNight) ContextCompat.getColor(context, R.color.nautical_night_vision_primary) else ContextCompat.getColor(context, R.color.nautical_night_vision_recording)
                                         Pair(f, s)
