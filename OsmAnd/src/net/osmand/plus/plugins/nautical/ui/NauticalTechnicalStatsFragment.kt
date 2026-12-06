@@ -285,7 +285,8 @@ class NauticalTechnicalStatsFragment : BaseOsmAndFragment() {
         val illumFmt = SignalKUnitConverter.formatValue(requireContext(), app.settings, state.outsideIlluminance, "environment.outside.illuminance")
         fillCell(environment, 12, R.drawable.ic_action_sun, getString(R.string.nautical_vessel_illum_label), "${illumFmt.first}${illumFmt.second}")
         
-        fillCell(environment, 13, R.drawable.ic_action_nautical_water_temp, getString(R.string.nautical_vessel_salinity_label), "${state.waterSalinity ?: na}‰")
+        val salinityFmt = SignalKUnitConverter.formatValue(requireContext(), app.settings, state.waterSalinity, "environment.water.salinity")
+        fillCell(environment, 13, R.drawable.ic_action_nautical_water_temp, getString(R.string.nautical_vessel_salinity_label), "${salinityFmt.first}${salinityFmt.second}")
         
         val dewFmt = SignalKUnitConverter.formatValue(requireContext(), app.settings, state.airDewPoint, "environment.outside.dewPoint")
         fillCell(environment, 21, R.drawable.ic_action_nautical_water_temp, getString(R.string.nautical_vessel_dew_point_label), "${dewFmt.first}${dewFmt.second}")

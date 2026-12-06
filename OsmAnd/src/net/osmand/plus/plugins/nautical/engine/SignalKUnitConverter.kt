@@ -84,6 +84,7 @@ object SignalKUnitConverter {
             path.contains("current", ignoreCase = true) -> context.getString(R.string.nautical_unit_ampere)
             path.endsWith("revolutions") -> context.getString(R.string.nautical_unit_rpm)
             path.contains("runTime", ignoreCase = true) || path.contains("engineHours", ignoreCase = true) -> context.getString(R.string.nautical_unit_hours)
+            path == SignalKPaths.ENV_WATER_SALINITY -> "‰"
             else -> ""
         }
     }
@@ -182,6 +183,10 @@ object SignalKUnitConverter {
             }
             path.contains("runTime", ignoreCase = true) || path.contains("engineHours", ignoreCase = true) -> {
                 format(effectiveValue / 3600.0, context.getString(R.string.nautical_unit_hours), "%.1f")
+            }
+            path == SignalKPaths.ENV_WATER_SALINITY -> {
+                // Signal K spec (schemas/groups/environment.json): environment.water.salinity is a 0-1 ratio.
+                format(effectiveValue * 1000.0, "‰", "%.1f")
             }
             path.contains("rawDistance") -> {
                 format(metersToUserDistance(effectiveValue, settings), "")
