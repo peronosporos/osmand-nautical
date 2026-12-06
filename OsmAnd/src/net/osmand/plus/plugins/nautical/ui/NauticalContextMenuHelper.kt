@@ -295,29 +295,6 @@ class NauticalContextMenuHelper(internal val app: OsmandApplication) {
         onRequestRefresh
     )
 
-    private fun calculateWeatherRouteTo(
-        lat: Double,
-        lon: Double,
-        activity: MapActivity,
-        routingViewModel: RoutingViewModel?,
-        safetyManager: NauticalSafetyManager?,
-        s57SpatialIndex: S57SpatialIndex?,
-        layerController: SailingMapLayerController?,
-        pluginScope: CoroutineScope
-    ) {
-        val routingEngine = net.osmand.plus.plugins.nautical.routing.NauticalWeatherRoutingEngine(app)
-        routingEngine.calculateAndRenderWeatherRoute(
-            destLat = lat,
-            destLon = lon,
-            mapActivity = activity,
-            routingViewModel = routingViewModel,
-            safetyManager = safetyManager,
-            s57SpatialIndex = s57SpatialIndex,
-            layerController = layerController,
-            scope = pluginScope
-        )
-    }
-
     fun handleGpxSelection(mapActivity: MapActivity, engine: SignalKEngine?) {
         GpxDialogs.selectGPXFile(
             mapActivity, false, false,
