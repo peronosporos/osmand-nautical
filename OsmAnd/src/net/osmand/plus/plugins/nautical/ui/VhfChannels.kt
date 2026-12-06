@@ -4,10 +4,13 @@ package net.osmand.plus.plugins.nautical.ui
  * Pure VHF channel parsing and validation rules, extracted from
  * VhfChannelPickerDialog so they are JVM-testable.
  *
- * Channel rules mirror the dialog's historic behavior: the marine band
- * 01-28, the 60-88 range and the four-digit 1000-2999 range are accepted
- * (e.g. AIS channels 2087/2088); everything else is rejected before the
- * channel is sent to the radio.
+ * Channel rules mirror ITU Radio Regulations Appendix 18 (REV.WRC-15):
+ * the two-digit channels are 01-28 and 60-88, and four-digit designators
+ * exist in the table (1019-1086, 2006-2086 observed, ASM 1/2 = 2027/2028)
+ * plus the AIS channels 2087/2088 whose numbering follows ITU-R M.1084
+ * (per IALA guidance). The accepted 1000-2999 range is therefore a
+ * lenient superset of the allocated designators; everything else is
+ * rejected before the channel is sent to the radio.
  *
  * parseComcha also fixes an ordering bug from the inline dialog code:
  * empty tokens were padded ("00") BEFORE the emptiness filter, so a

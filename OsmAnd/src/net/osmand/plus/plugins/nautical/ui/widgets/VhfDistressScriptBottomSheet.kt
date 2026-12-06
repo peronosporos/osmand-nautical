@@ -273,7 +273,9 @@ class VhfDistressScriptBottomSheet : BaseNauticalBottomSheet() {
         val text = scriptTextView.text.toString()
             .replace("/", ", ")
             .replace("•", ", ")
-            .replace("OVER", "Over.")
+            // Only the trailing procedure word: a blanket replace also
+            // corrupted "MAN OVERBOARD" into "MAN Over.BOARD".
+            .replace(Regex("OVER$"), "Over.")
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "vhf_distress_tts")
     }
 

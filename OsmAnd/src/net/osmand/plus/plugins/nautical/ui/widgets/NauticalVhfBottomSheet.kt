@@ -208,7 +208,9 @@ class NauticalVhfBottomSheet : BaseNauticalBottomSheet() {
             "84" to "Public Correspondence & Marina",
             "85" to "Public Correspondence & Marina",
             "86" to "Public Correspondence & Marina",
-            "87" to "Public Correspondence & Port Ops",
+            // Ch 87 (157.375 MHz) is a single-frequency inter-ship channel per
+            // ITU RR Appendix 18 (REV.WRC-15); it is not public correspondence.
+            "87" to "Commercial Inter-ship",
             "88" to "Commercial Inter-ship"
         )
 
