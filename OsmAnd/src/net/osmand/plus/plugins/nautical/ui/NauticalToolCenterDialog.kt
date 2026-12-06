@@ -147,6 +147,52 @@ class NauticalToolCenterDialog : BaseMaterialBottomSheetDialogFragment() {
             ToolItem(getString(R.string.nautical_cockpit_label), R.drawable.ic_action_obd_speed) {
                 startActivity(android.content.Intent(requireContext(), net.osmand.plus.plugins.nautical.ui.cockpit.CockpitShellActivity::class.java))
                 dismiss()
+            },
+            ToolItem(getString(R.string.nautical_vhf_title), R.drawable.ic_action_volume_up) {
+                net.osmand.plus.plugins.nautical.ui.widgets.NauticalVhfBottomSheet.show(parentFragmentManager)
+                dismiss()
+            },
+            ToolItem(getString(R.string.nautical_radar_controls_title), R.drawable.ic_action_layers) {
+                net.osmand.plus.plugins.nautical.radar.ui.RadarControlBottomSheet.show(parentFragmentManager)
+                dismiss()
+            },
+            ToolItem(getString(R.string.grib_files_manager), R.drawable.ic_action_import) {
+                net.osmand.plus.plugins.nautical.grib.ui.GribManagerBottomSheet.show(parentFragmentManager)
+                dismiss()
+            },
+            ToolItem(getString(R.string.nautical_tide_manager), R.drawable.ic_action_import) {
+                BaseSettingsFragment.showInstance(requireActivity(), SettingsScreenType.TIDE_DATA_MANAGER)
+                dismiss()
+            },
+            ToolItem(getString(R.string.navtex_dialog_title), R.drawable.ic_action_notification) {
+                val act = activity
+                if (act != null && !act.supportFragmentManager.isStateSaved) {
+                    act.supportFragmentManager.beginTransaction()
+                        .add(android.R.id.content, net.osmand.plus.plugins.nautical.hazard.ui.NavtexListFragment(), net.osmand.plus.plugins.nautical.hazard.ui.NavtexListFragment.TAG)
+                        .addToBackStack(net.osmand.plus.plugins.nautical.hazard.ui.NavtexListFragment.TAG)
+                        .commit()
+                }
+                dismiss()
+            },
+            ToolItem(getString(R.string.nautical_sar_config_title), R.drawable.ic_action_flag) {
+                NauticalSarConfigDialog.newInstance().show(parentFragmentManager, "SarConfig")
+                dismiss()
+            },
+            ToolItem(getString(R.string.nautical_replay_title), R.drawable.ic_action_play_dark) {
+                net.osmand.plus.plugins.nautical.replay.NmeaPlaybackControlBottomSheet.show(parentFragmentManager)
+                dismiss()
+            },
+            ToolItem(getString(R.string.nautical_switch_panel_title), R.drawable.ic_action_settings) {
+                BaseSettingsFragment.showInstance(requireActivity(), SettingsScreenType.NAUTICAL_SWITCH_PANEL)
+                dismiss()
+            },
+            ToolItem(getString(R.string.shared_string_checklist), R.drawable.ic_action_done) {
+                net.osmand.plus.plugins.nautical.ui.checklists.NauticalChecklistDialogFragment.show(parentFragmentManager)
+                dismiss()
+            },
+            ToolItem(getString(R.string.nautical_master_telemetry), R.drawable.ic_action_info) {
+                MasterTelemetryBottomSheet.show(parentFragmentManager)
+                dismiss()
             }
         )
 
