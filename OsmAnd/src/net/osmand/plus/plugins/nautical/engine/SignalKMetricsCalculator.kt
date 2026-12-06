@@ -93,7 +93,9 @@ class SignalKMetricsCalculator(
     fun calculateEfficiencyMetrics(state: MarineState): MarineState {
         var s = state
         val fuelLevel = s.tanks["fuel.0"]?.currentLevel ?: s.tanks.values.find { it.type == "fuel" }?.currentLevel
-        val fuelRate = s.engines["0"]?.fuelRate ?: s.engines.values.find { it.fuelRate != null }?.fuelRate
+        // Signal K spec (schemas/groups/propulsion.json): propulsion.*.fuel.rate is m3/s.
+        // MarineState keeps the spec value; this is its sole consumer, converting m3/s to liters/second.
+        val fuelRate = (s.engines["0"]?.fuelRate ?: s.engines.values.find { it.fuelRate != null }?.fuelRate)?.times(1000.0)
         val sog = s.speedOverGround
         val capacity = app.settings.FUEL_TANK_CAPACITY.get().toDouble()
         if (fuelLevel != null && fuelRate != null && fuelRate > 0.00001 && sog != null) {
