@@ -219,7 +219,12 @@ class SignalKDataBroker(private val settings: OsmandSettings? = null) {
                     }
                 } else if ((now - lastExternalGnssTime) <= 1500L && isFallbackBannerShown) {
                     isFallbackBannerShown = false
-                    _marineState.update { it.copy(isInternalSensorFallback = false) }
+                    // isInternalSensorFallback is intentionally NOT cleared here:
+                    // it is set wherever a device-GPS position is substituted into
+                    // the marine state and cleared only where a genuine Signal K
+                    // position arrives (delta parser). Clearing it on any fresh
+                    // GNSS timestamp would fight the engine's internal-GPS
+                    // injection, which legitimately re-sets it on every device fix.
                 }
             }
         }

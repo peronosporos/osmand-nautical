@@ -669,7 +669,11 @@ class SignalKEngine(
         val processedState = step4.let { s ->
             val xteNm = SignalKUnitConverter.metersToNm(abs(s.crossTrackError ?: 0.0))
             val isOff = xteNm > xteThresholdNm && (s.autopilotState.uppercase(Locale.US) == "TRACK")
-            s.copy(isOffCourse = isOff, connectionStatus = ConnectionStatus.CONNECTED)
+            // Connection status is owned by the session watchdog. Stamping CONNECTED
+            // here on every processed batch forced the status fresh and hid the
+            // watchdog's STALE verdict whenever any data (even a single electrical
+            // value) still flowed.
+            s.copy(isOffCourse = isOff)
         }
 
         val finalState = MultihullShuntManager.transformState(processedState)
@@ -898,6 +902,10 @@ class SignalKEngine(
                     longitude = lon,
                     courseOverGroundTrue = cog,
                     timeOfPositionFix = now,
+                    // Mark this position as device-GPS-derived so downstream
+                    // consumers (SignalKLocationManager) do not mistake it for a
+                    // Signal K fix and suspend the very GPS that produced it.
+                    isInternalSensorFallback = true,
                     timestamps = newTimestamps
                 ),
                 sog,

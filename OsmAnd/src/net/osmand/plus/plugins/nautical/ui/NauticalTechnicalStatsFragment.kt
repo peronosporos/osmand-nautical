@@ -49,7 +49,9 @@ class NauticalTechnicalStatsFragment : BaseOsmAndFragment() {
 
         // Callsign
         identity.findViewById<View>(R.id.cell_1_2)?.setOnClickListener {
-             showEditDesignDialog(getString(R.string.nautical_vessel_callsign), "design.callsignVhf")
+             // Signal K spec (schemas/groups/communication.json): callsignVhf is under
+             // communication.*, not design.*; the PUT path and the delta parser now match.
+             showEditDesignDialog(getString(R.string.nautical_vessel_callsign), "communication.callsignVhf")
         }
 
         // MMSI
@@ -142,15 +144,27 @@ class NauticalTechnicalStatsFragment : BaseOsmAndFragment() {
 
     private fun showEditDesignDialog(label: String, path: String) {
         val context = context ?: return
+        val isMmsi = path == "mmsi"
+        val isCallsign = path == "communication.callsignVhf"
         val input = EditText(context).apply {
-            inputType = if (path == "mmsi") InputType.TYPE_CLASS_NUMBER else InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            // A VHF callsign is alphanumeric text; forcing a numeric input made the
+            // callsign cell impossible to fill (toDoubleOrNull always returned null).
+            inputType = when {
+                isMmsi -> InputType.TYPE_CLASS_NUMBER
+                isCallsign -> InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                else -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            }
         }
         
         MaterialAlertDialogBuilder(context)
             .setTitle(label)
             .setView(input)
             .setPositiveButton(R.string.shared_string_save) { _, _ ->
-                val value: Any? = if (path == "mmsi") input.text.toString().toIntOrNull() else input.text.toString().toDoubleOrNull()
+                val value: Any? = when {
+                    isMmsi -> input.text.toString().toIntOrNull()
+                    isCallsign -> input.text.toString().ifEmpty { null }
+                    else -> input.text.toString().toDoubleOrNull()
+                }
                 value?.let {
                     NauticalPlugin.engine?.controlManager?.updateVesselDesign(path, it)
                 }
@@ -348,12 +362,15 @@ class NauticalTechnicalStatsFragment : BaseOsmAndFragment() {
         val level = tank.currentLevel ?: 0.0
         val percent = (level * 100.0).coerceIn(0.0, 100.0)
 
+        // Signal K spec (schemas/groups/tanks.json): capacity and currentVolume are
+        // always m3 regardless of magnitude. The old "< 1.0 means m3" heuristic
+        // displayed any tank of 1 m3 or larger wrong by a factor of 1000.
         val capLiters = if (tank.capacity != null && tank.capacity > 0.0) {
-            if (tank.capacity < 1.0) tank.capacity * 1000.0 else tank.capacity
+            tank.capacity * 1000.0
         } else null
 
         val curVolLiters = if (tank.currentVolume != null && tank.currentVolume > 0.0) {
-            if (tank.currentVolume < 1.0) tank.currentVolume * 1000.0 else tank.currentVolume
+            tank.currentVolume * 1000.0
         } else if (capLiters != null && tank.currentLevel != null) {
             capLiters * level
         } else null

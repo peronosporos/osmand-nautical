@@ -19,11 +19,11 @@ import java.util.concurrent.atomic.AtomicLong
  * Responsibilities:
  * 1. Monitors active ApplicationMode.
  * 2. In Boat mode:
- *    - If Signal K stream contains valid navigation.position within the last 5000ms:
+ *    - If Signal K stream contains valid navigation.position within the last 7000ms:
  *      * Suspends device GPS via OsmAndLocationProvider to eliminate battery drain.
  *      * Converts Signal K telemetry into an android.location.Location (provider = "signalk").
  *      * Dispatches location directly into OsmandApplication.getLocationProvider().setLocationFromService(location).
- *    - If Signal K position is unavailable, disconnected, or timed out (>5000ms):
+ *    - If Signal K position is unavailable, disconnected, or timed out (>7000ms):
  *      * Re-enable standard device GPS requests automatically.
  * 3. In non-boat profiles:
  *    * Ensures device GPS functions normally and Signal K location injection is completely inactive.
@@ -153,6 +153,28 @@ class SignalKLocationManager(
         val lat = state.latitude
         val lon = state.longitude
         if (lat == null || lon == null) return
+
+        if (state.isInternalSensorFallback) {
+            // The marine position is the device's own GPS substituted by the
+            // engine/broker fallback, not Signal K data: treat it as "no Signal K
+            // fix", keep device GPS running and let OsmAnd consume it directly.
+            // Without this gate, a partial feed loss (position stale while other
+            // paths stay alive) froze the injected position forever with device GPS
+            // suspended: the fallback kept stamping fresh timestamps, so this
+            // manager never fell back to the (suspended, hence frozen) device GPS.
+            lastLocalReceiptElapsedRealtime.set(0L)
+            val hadSignalK = lastSignalKPositionTimeMs.getAndSet(0L) != 0L
+            app.runInUIThread {
+                if (hadSignalK) {
+                    app.locationProvider.setCustomLocation(null, 0)
+                }
+                if (app.locationProvider.isDeviceGpsSuspended) {
+                    log.info("SignalKLocationManager: Internal fallback position in stream; resuming device GPS.")
+                    app.locationProvider.resumeDeviceGps()
+                }
+            }
+            return
+        }
 
         val localReceiptTime = SystemClock.elapsedRealtime()
         lastLocalReceiptElapsedRealtime.set(localReceiptTime)

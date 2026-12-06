@@ -286,7 +286,9 @@ class SignalKSessionManager(
                 onSetSwitch(switchPath, state)
                 return
             }
-            "ANCHOR_STATE" -> "steering.anchor.state" to rawValue
+            // navigation.anchor.state is the key the plugin's own delta parser reads
+            // (steering.anchor.* is parsed by nothing in-tree and is not in the spec).
+            "ANCHOR_STATE" -> "navigation.anchor.state" to rawValue
             "ANCHOR_POS" -> {
                 try {
                     "steering.anchor.position" to JSONObject(rawValue)
