@@ -171,8 +171,12 @@ class MedMooringManeuver(app: OsmandApplication) : ManeuverEngine(app) {
                     val quayBearing = calculateBearingToTarget(state)
                     if (quayBearing != null) {
                         val approachHeading = (quayBearing + 180.0) % 360.0
-                        // Item 3 Fix: Convert Degrees to Radians for Autopilot
-                        NauticalPlugin.autopilot?.setTargetHeading(Math.toRadians(approachHeading))
+                        // setTargetHeading takes DEGREES and converts to radians
+                        // internally (AutopilotController.setTargetHeading).
+                        // The previous Math.toRadians wrapper passed radians
+                        // where degrees were expected, so the autopilot held a
+                        // near-north heading regardless of the quay bearing.
+                        NauticalPlugin.autopilot?.setTargetHeading(approachHeading)
                         NauticalPlugin.autopilot?.setAutopilotMode("auto")
                     }
                 }

@@ -70,7 +70,14 @@ class GybingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
                 if (apState == "auto" || apState == "wind") {
                     val awa = state?.windDirectionApparent
                     if (awa != null) {
-                        val direction = if (awa < 0) "starboard" else "port"
+                        // The broker normalizes AWA to [0, 2*PI), so the old
+                        // `awa < 0` test never fired. Sign it (positive =
+                        // starboard, cf. AutopilotController
+                        // .calculateTwaFallback): wind from port (negative)
+                        // means the boom is over port and the gybe turns to
+                        // starboard, and vice versa.
+                        val awaSignedDeg = Math.toDegrees(awa).let { if (it > 180.0) it - 360.0 else it }
+                        val direction = if (awaSignedDeg < 0) "starboard" else "port"
                         apm?.gybe(direction = direction, manageLock = false)
                     }
                 }
@@ -81,7 +88,10 @@ class GybingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
     override fun onStateUpdate(state: MarineState) {
         if (currentState != ManeuverStateMachine.State.EXECUTING) return
 
-        val awa = state.windDirectionApparent?.let { Math.toDegrees(it) } ?: return
+        val awaDegRaw = state.windDirectionApparent?.let { Math.toDegrees(it) } ?: return
+        // Sign the broker-normalized [0, 2*PI) AWA (positive = starboard) so
+        // the stern-through-wind crossing checks can see both gybe sides.
+        val awa = if (awaDegRaw > 180.0) awaDegRaw - 360.0 else awaDegRaw
         val absAwa = abs(awa)
 
         // ITEM 4: Dynamic thresholds for gybing. TWS-dependent optimum only
@@ -102,7 +112,7 @@ class GybingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
             !sheetInTriggered -> (30 + (absAwa.coerceIn(135.0, sheetInThreshold) - 135.0) / (sheetInThreshold - 135.0) * 20).toInt()
             !sheetOutTriggered -> {
                 // Crossing 180 zone: 50% at 170, 65% at 180, 80% at 170 on new side
-                val initial = initialAwa?.let { Math.toDegrees(it) } ?: 0.0
+                val initial = signedAwaDeg(initialAwa)
                 val crossed180 = if (initial > 0) awa < 0 else awa > 0
                 if (!crossed180) {
                      (50 + (absAwa - 170.0).coerceIn(0.0, 10.0) / 10.0 * 15).toInt()
@@ -122,7 +132,7 @@ class GybingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
         }
 
         // ITEM 1 FIX: Logic separated to avoid stuck state
-        val initial = initialAwa?.let { Math.toDegrees(it) } ?: 0.0
+        val initial = signedAwaDeg(initialAwa)
         val crossed180 = if (initial > 0) awa < 0 else awa > 0
 
         if (sheetInTriggered && !sheetOutTriggered && crossed180 && absAwa < sheetOutThreshold) {
@@ -141,6 +151,18 @@ class GybingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
     override fun transitionToCompleted() {
         countdownJob?.cancel()
         super.transitionToCompleted()
+    }
+
+    /**
+     * Broker-normalized [0, 2*PI) apparent wind angle signed to the app
+     * convention (positive = starboard, cf. AutopilotController
+     * .calculateTwaFallback): angles above 180 degrees fold to negative so
+     * a wind on the port side reads negative, as the crossing checks here
+     * always assumed.
+     */
+    private fun signedAwaDeg(awaRad: Double?): Double {
+        val deg = awaRad?.let { Math.toDegrees(it) } ?: return 0.0
+        return if (deg > 180.0) deg - 360.0 else deg
     }
 
     override fun transitionToAborted(reason: String?) {

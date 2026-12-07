@@ -37,15 +37,18 @@ class SlipExitManeuver(app: OsmandApplication) : ManeuverEngine(app) {
         startLat = state.latitude
         startLon = state.longitude
         
-        // Fallback heading logic: True -> Magnetic
-        val heading = state.headingTrue?.let { Math.toDegrees(it) } 
-            ?: state.headingMagnetic?.let { Math.toDegrees(it) } 
-            ?: 0.0
+        // Fallback heading logic: True -> Magnetic. Without a real heading
+        // there is no honest autopilot target (0.0 would command a turn to
+        // north); the crew steers the exit and the helm lock is still held.
+        val heading = state.headingTrue?.let { Math.toDegrees(it) }
+            ?: state.headingMagnetic?.let { Math.toDegrees(it) }
         startHeading = heading
         
         // Active Helm Assistance: Maintain steady heading until clear
-        NauticalPlugin.autopilot?.setTargetHeading(heading)
-        NauticalPlugin.autopilot?.setAutopilotMode("auto")
+        if (heading != null) {
+            NauticalPlugin.autopilot?.setTargetHeading(heading)
+            NauticalPlugin.autopilot?.setAutopilotMode("auto")
+        }
         
         pushInstruction(app.getString(R.string.nautical_maneuver_slip_exit_executing))
         pushProgress(0)

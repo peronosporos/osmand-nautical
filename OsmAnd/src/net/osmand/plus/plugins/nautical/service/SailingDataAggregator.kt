@@ -138,9 +138,35 @@ class SailingDataAggregator {
         _aggregatedData.update { current ->
             // For now, simple merge. Authorized SignalK data takes precedence over existing if fresh.
             val now = System.currentTimeMillis()
+            // SignalKEngine's pre-processed payload carries values but no
+            // per-path timestamps (its LivePerformanceData copies leave the
+            // map at the empty default). The old merge therefore left every
+            // timestamps entry at 0, and the 1 Hz watchdog marked each field
+            // stale (last = 0) one second after every SignalK batch, nulling
+            // the whole record. Stamp each non-null field's path at arrival
+            // so freshness follows the data, not the payload's omissions.
+            val stamped = buildMap {
+                if (data.speedThroughWater != null) put(LivePerformanceData.PATH_STW, now)
+                if (data.windSpeedTrue != null) put(LivePerformanceData.PATH_TWS, now)
+                if (data.windAngleTrueWater != null) put(LivePerformanceData.PATH_TWA, now)
+                if (data.speedOverGround != null) put(LivePerformanceData.PATH_SOG, now)
+                if (data.courseOverGround != null) put(LivePerformanceData.PATH_COG, now)
+                if (data.headingTrue != null) put(LivePerformanceData.PATH_HEADING_TRUE, now)
+                if (data.headingMagnetic != null) put(LivePerformanceData.PATH_HEADING_MAG, now)
+                if (data.depthBelowTransducer != null) put(LivePerformanceData.PATH_DEPTH, now)
+                if (data.polarSpeed != null) put(LivePerformanceData.PATH_POLAR_SPEED, now)
+                if (data.targetAngle != null) put(LivePerformanceData.PATH_TARGET_ANGLE, now)
+                if (data.polarSpeedRatio != null) put(LivePerformanceData.PATH_POLAR_SPEED_RATIO, now)
+                if (data.roll != null) put(LivePerformanceData.PATH_ROLL, now)
+                if (data.pitch != null) put(LivePerformanceData.PATH_PITCH, now)
+                if (data.leeway != null) put(LivePerformanceData.PATH_LEEWAY, now)
+                if (data.windAngleApparent != null) put(LivePerformanceData.PATH_AWA, now)
+                if (data.windSpeedApparent != null) put(LivePerformanceData.PATH_AWS, now)
+            }
             data.copy(
                 timestamp = now,
-                sources = current.sources + data.timestamps.mapValues { SOURCE_SIGNALK_WS },
+                timestamps = current.timestamps + data.timestamps + stamped,
+                sources = current.sources + data.timestamps.mapValues { SOURCE_SIGNALK_WS } + stamped.mapValues { SOURCE_SIGNALK_WS },
             )
         }
     }

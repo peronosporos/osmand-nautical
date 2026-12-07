@@ -218,19 +218,19 @@ class PolarDiagram {
     /**
      * Get target boat speed in m/s for a given TWS (m/s) and TWA (Radians).
      */
-    fun getTargetSpeedRad(twsMs: Double, twaRad: Double, sailEfficiency: Double? = null): Double {
-        return getTargetSpeedDeg(twsMs, abs(Math.toDegrees(twaRad)), sailEfficiency)
+    fun getTargetSpeedRad(twsMs: Double, twaRad: Double, sailEfficiency: Double? = null, polarId: String = activePolarId): Double {
+        return getTargetSpeedDeg(twsMs, abs(Math.toDegrees(twaRad)), sailEfficiency, polarId)
     }
 
     /**
      * Get target boat speed in m/s for a given TWS (m/s) and TWA (Degrees).
      */
-    fun getTargetSpeedDeg(twsMs: Double, twaDeg: Double, sailEfficiency: Double? = null): Double {
+    fun getTargetSpeedDeg(twsMs: Double, twaDeg: Double, sailEfficiency: Double? = null, polarId: String = activePolarId): Double {
         val absTwa = abs(twaDeg)
         val eff = (sailEfficiency ?: lock.read { activeSailEfficiency }).coerceIn(0.1, 2.0)
         
         lock.read {
-            val data = polars[activePolarId] ?: return defaultTargetSpeed(absTwa) * eff
+            val data = polars[polarId] ?: return defaultTargetSpeed(absTwa) * eff
             
             val twsValues = data.twsValues
             val twaValues = data.twaValues
@@ -284,8 +284,8 @@ class PolarDiagram {
      * Resolves the optimum Upwind Target (TWA in [30°, 65°] maximizing STW * cos(TWA)).
      */
     fun getOptimalUpwindTarget(twsMs: Double, polarId: String = activePolarId): OptimalVmgTarget {
-        val twaDeg = findOptimalTwaDeg(twsMs, 30.0, 65.0)
-        val speedMs = getTargetSpeedDeg(twsMs, twaDeg)
+        val twaDeg = findOptimalTwaDeg(twsMs, 30.0, 65.0, polarId = polarId)
+        val speedMs = getTargetSpeedDeg(twsMs, twaDeg, polarId = polarId)
         val vmgMs = speedMs * cos(Math.toRadians(twaDeg))
         return OptimalVmgTarget(targetTwaDeg = twaDeg, targetSpeedMs = speedMs, vmgMs = vmgMs)
     }
@@ -294,8 +294,8 @@ class PolarDiagram {
      * Resolves the optimum Downwind Gybe Target (TWA in [120°, 175°] maximizing STW * cos(180° - TWA)).
      */
     fun getOptimalDownwindTarget(twsMs: Double, polarId: String = activePolarId): OptimalVmgTarget {
-        val twaDeg = findOptimalTwaDeg(twsMs, 120.0, 175.0)
-        val speedMs = getTargetSpeedDeg(twsMs, twaDeg)
+        val twaDeg = findOptimalTwaDeg(twsMs, 120.0, 175.0, polarId = polarId)
+        val speedMs = getTargetSpeedDeg(twsMs, twaDeg, polarId = polarId)
         val vmgMs = speedMs * cos(Math.toRadians(180.0 - twaDeg))
         return OptimalVmgTarget(targetTwaDeg = twaDeg, targetSpeedMs = speedMs, vmgMs = vmgMs)
     }
@@ -306,7 +306,7 @@ class PolarDiagram {
      */
     fun calculatePolarEfficiency(stwMs: Double, twsMs: Double, twaRad: Double, polarId: String = activePolarId): Double {
         if (stwMs <= 0.0 || twsMs <= 0.0) return 0.0
-        val targetSpeed = getTargetSpeedRad(twsMs, twaRad)
+        val targetSpeed = getTargetSpeedRad(twsMs, twaRad, polarId = polarId)
         if (targetSpeed <= 0.001) return 0.0
         val efficiency = (stwMs / targetSpeed) * 100.0
         return efficiency.coerceIn(0.0, 200.0)
@@ -326,8 +326,8 @@ class PolarDiagram {
         return Math.toRadians(findOptimalTwaDeg(twsMs, 120.0, 175.0, sailEfficiency))
     }
 
-    private fun findOptimalTwaDeg(twsMs: Double, minTwa: Double, maxTwa: Double, sailEfficiency: Double? = null): Double {
-        val loaded = lock.read { isLoaded }
+    private fun findOptimalTwaDeg(twsMs: Double, minTwa: Double, maxTwa: Double, sailEfficiency: Double? = null, polarId: String = activePolarId): Double {
+        val loaded = lock.read { polars.containsKey(polarId) }
         if (!loaded) {
             return if (minTwa < 90.0) 42.0 else 135.0
         }
@@ -339,7 +339,7 @@ class PolarDiagram {
         val steps = 15
         for (i in 0..steps) {
             val sampleTwa = minTwa + (maxTwa - minTwa) * (i.toDouble() / steps)
-            val sampleVmg = getVmg(twsMs, sampleTwa, sailEfficiency)
+            val sampleVmg = getVmg(twsMs, sampleTwa, sailEfficiency, polarId)
             if (sampleVmg > maxSampleVmg) {
                 maxSampleVmg = sampleVmg
                 bestSampleTwa = sampleTwa
@@ -355,8 +355,8 @@ class PolarDiagram {
         var x1 = b - phi * (b - a)
         var x2 = a + phi * (b - a)
         
-        var f1 = getVmg(twsMs, x1, sailEfficiency)
-        var f2 = getVmg(twsMs, x2, sailEfficiency)
+        var f1 = getVmg(twsMs, x1, sailEfficiency, polarId)
+        var f2 = getVmg(twsMs, x2, sailEfficiency, polarId)
 
         repeat(15) { // Fixed iterations for stable precision
             if (f1 < f2) {
@@ -364,20 +364,20 @@ class PolarDiagram {
                 x1 = x2
                 x2 = a + phi * (b - a)
                 f1 = f2
-                f2 = getVmg(twsMs, x2, sailEfficiency)
+                f2 = getVmg(twsMs, x2, sailEfficiency, polarId)
             } else {
                 b = x2
                 x2 = x1
                 x1 = b - phi * (b - a)
                 f2 = f1
-                f1 = getVmg(twsMs, x1, sailEfficiency)
+                f1 = getVmg(twsMs, x1, sailEfficiency, polarId)
             }
         }
         return (a + b) / 2.0
     }
 
-    private fun getVmg(twsMs: Double, twaDeg: Double, sailEfficiency: Double? = null): Double {
-        val speed = getTargetSpeedDeg(twsMs, twaDeg, sailEfficiency)
+    private fun getVmg(twsMs: Double, twaDeg: Double, sailEfficiency: Double? = null, polarId: String = activePolarId): Double {
+        val speed = getTargetSpeedDeg(twsMs, twaDeg, sailEfficiency, polarId)
         // VMG is the component of boat speed along the wind axis.
         // We use abs(cos) to maximize speed either directly upwind or directly downwind.
         return speed * abs(cos(Math.toRadians(twaDeg)))

@@ -29,16 +29,24 @@ class AnchoringManeuver(app: OsmandApplication) : ManeuverEngine(app) {
         windlassFailureAnnounced = false
         
         val depthBelow = state.depthBelowTransducer ?: app.settings.NAUTICAL_ANCHOR_DEPTH.get().toDouble()
-        val currentTideHeight = state.tide?.heightNow ?: 0.0
-        var tideRise = state.tide?.heightNow ?: app.settings.NAUTICAL_ANCHOR_TIDE_RISE.get().toDouble()
+        // AnchorCalculator.calculateRodeLength(depth, tideRise, freeboard,
+        // scope) adds tideRise as an INCREMENT on top of depth (verified
+        // against its formula, and against MedMooring's drop-distance math
+        // which subtracts heightNow). The old code fed it the ABSOLUTE tide
+        // height, overestimating the rode by scope x (current tide height)
+        // on every live-tide anchoring. Live tide without a rising next
+        // high contributes 0 rise; no live tide: the disclosed user
+        // setting stands.
+        var tideRise = if (state.tide?.heightNow != null) 0.0 else app.settings.NAUTICAL_ANCHOR_TIDE_RISE.get().toDouble()
 
         // Automated Tide-Awareness: Check for upcoming high tide
         state.tide?.let { tide ->
             val nextHeight = tide.nextExtremeHeight
-            if (tide.nextExtremeType == "High" && nextHeight != null && nextHeight > currentTideHeight) {
-                val predictedRise = nextHeight - currentTideHeight
+            val nowHeight = tide.heightNow
+            if (tide.nextExtremeType == "High" && nextHeight != null && nowHeight != null && nextHeight > nowHeight) {
+                val predictedRise = nextHeight - nowHeight
                 if (predictedRise > 0.1) {
-                    tideRise = nextHeight
+                    tideRise = predictedRise
                     val (valTide, unitTide) = net.osmand.plus.plugins.nautical.engine.SignalKUnitConverter.formatValue(app, app.settings, nextHeight, "depth")
                     speak(app.getString(R.string.nautical_warn_tide_rising, valTide, unitTide))
                 }

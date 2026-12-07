@@ -325,13 +325,27 @@ class TacticalHudView @JvmOverloads constructor(
         // Wind Rose Tactical Instrument
         val isNight = NauticalPlugin.isNightVision(app)
         isNightVision = isNight
+        // The rose's TWA needle is bow-relative (AnalogWindRoseView KDoc);
+        // windDirectionTrue is the compass TWD, which used to be fed to the
+        // needle. MarineState.trueWindAngle is the bow-relative angle; when
+        // it is unknown the needle is simply not drawn.
+        // VMG targets come from the polar when one is LOADED and TWS is
+        // known; getOptimalUpwindTwaRad invents a generic optimum without
+        // polar data, so in that case pass null and let the view's own
+        // disclosed defaults (42/145) apply.
+        val processor = plugin?.tacticalProcessor
+        val polarDiagram = processor?.polarDiagram
+        val twsMs = state.windSpeedTrue
+        val hasPolar = !isOffline && polarDiagram != null && polarDiagram.isLoaded && twsMs != null
+        val targetUpwind = if (hasPolar) polarDiagram!!.getOptimalUpwindTwaRad(twsMs!!) else null
+        val targetDownwind = if (hasPolar) polarDiagram!!.getOptimalDownwindTwaRad(twsMs!!) else null
         analogWindRoseView.setData(
             awaRad = if (isOffline) null else state.windDirectionApparent,
             awsMs = if (isOffline) null else state.windSpeedApparent,
-            twaRad = if (isOffline) null else state.windDirectionTrue,
+            twaRad = if (isOffline) null else state.trueWindAngle,
             twsMs = if (isOffline) null else state.windSpeedTrue,
-            targetUpwindRad = Math.toRadians(42.0),
-            targetDownwindRad = Math.toRadians(145.0),
+            targetUpwindRad = targetUpwind,
+            targetDownwindRad = targetDownwind,
             isNightMode = isNight
         )
 
