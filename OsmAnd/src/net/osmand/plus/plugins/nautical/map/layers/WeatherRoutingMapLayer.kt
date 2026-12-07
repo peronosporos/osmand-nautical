@@ -175,12 +175,14 @@ class WeatherRoutingMapLayer(context: Context) : OsmandMapLayer(context) {
         // Draw corridor polygon for the first / active leg
         val p1 = pathPoints[0]
         val p2 = pathPoints[1]
-        val bearing = net.osmand.shared.util.KMapUtils.getBearing(p1.latitude, p1.longitude, p2.latitude, p2.longitude)
+        // KMapUtils.getBearing returns RADIANS; every degree idiom below
+        // (corridor offsets, XTE angle) needs the value in degrees.
+        val bearingDeg = Math.toDegrees(net.osmand.shared.util.KMapUtils.getBearing(p1.latitude, p1.longitude, p2.latitude, p2.longitude))
 
-        val p1Left = net.osmand.shared.util.KMapUtils.rhumbDestinationPoint(p1.latitude, p1.longitude, corridorWidthMeters, (bearing - 90.0 + 360.0) % 360.0)
-        val p1Right = net.osmand.shared.util.KMapUtils.rhumbDestinationPoint(p1.latitude, p1.longitude, corridorWidthMeters, (bearing + 90.0) % 360.0)
-        val p2Right = net.osmand.shared.util.KMapUtils.rhumbDestinationPoint(p2.latitude, p2.longitude, corridorWidthMeters, (bearing + 90.0) % 360.0)
-        val p2Left = net.osmand.shared.util.KMapUtils.rhumbDestinationPoint(p2.latitude, p2.longitude, corridorWidthMeters, (bearing - 90.0 + 360.0) % 360.0)
+        val p1Left = net.osmand.shared.util.KMapUtils.rhumbDestinationPoint(p1.latitude, p1.longitude, corridorWidthMeters, (bearingDeg - 90.0 + 360.0) % 360.0)
+        val p1Right = net.osmand.shared.util.KMapUtils.rhumbDestinationPoint(p1.latitude, p1.longitude, corridorWidthMeters, (bearingDeg + 90.0) % 360.0)
+        val p2Right = net.osmand.shared.util.KMapUtils.rhumbDestinationPoint(p2.latitude, p2.longitude, corridorWidthMeters, (bearingDeg + 90.0) % 360.0)
+        val p2Left = net.osmand.shared.util.KMapUtils.rhumbDestinationPoint(p2.latitude, p2.longitude, corridorWidthMeters, (bearingDeg - 90.0 + 360.0) % 360.0)
 
         corridorPath.rewind()
         corridorPath.moveTo(tileBox.getPixXFromLatLon(p1Left.latitude, p1Left.longitude), tileBox.getPixYFromLatLon(p1Left.latitude, p1Left.longitude))
@@ -195,8 +197,11 @@ class WeatherRoutingMapLayer(context: Context) : OsmandMapLayer(context) {
         // Compute XTE if own vessel position is known
         if (ownLoc != null) {
             val distToP1 = net.osmand.util.MapUtils.getDistance(ownLoc.latitude, ownLoc.longitude, p1.latitude, p1.longitude)
-            val bearingToVessel = net.osmand.shared.util.KMapUtils.getBearing(p1.latitude, p1.longitude, ownLoc.latitude, ownLoc.longitude)
-            val angleDiff = Math.toRadians((bearingToVessel - bearing + 360.0) % 360.0)
+            val bearingToVesselDeg = Math.toDegrees(net.osmand.shared.util.KMapUtils.getBearing(p1.latitude, p1.longitude, ownLoc.latitude, ownLoc.longitude))
+            // Signed cross-track angle, normalized to (-180, 180] so the
+            // sign of XTE tells which side of the rhumb line the vessel is.
+            val angleDiffDeg = ((bearingToVesselDeg - bearingDeg + 540.0) % 360.0) - 180.0
+            val angleDiff = Math.toRadians(angleDiffDeg)
             val xteMeters = distToP1 * kotlin.math.sin(angleDiff)
 
             val vx = tileBox.getPixXFromLatLon(ownLoc.latitude, ownLoc.longitude)
@@ -204,7 +209,7 @@ class WeatherRoutingMapLayer(context: Context) : OsmandMapLayer(context) {
 
             // Nearest point on track
             val alongTrackDist = distToP1 * kotlin.math.cos(angleDiff)
-            val targetPt = net.osmand.shared.util.KMapUtils.rhumbDestinationPoint(p1.latitude, p1.longitude, alongTrackDist.coerceAtLeast(0.0), bearing)
+            val targetPt = net.osmand.shared.util.KMapUtils.rhumbDestinationPoint(p1.latitude, p1.longitude, alongTrackDist.coerceAtLeast(0.0), bearingDeg)
             val tx = tileBox.getPixXFromLatLon(targetPt.latitude, targetPt.longitude)
             val ty = tileBox.getPixYFromLatLon(targetPt.latitude, targetPt.longitude)
 

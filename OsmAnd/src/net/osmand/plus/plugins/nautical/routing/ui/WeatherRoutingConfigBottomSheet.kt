@@ -22,6 +22,7 @@ import net.osmand.plus.plugins.nautical.engine.NauticalSafetyManager
 import net.osmand.plus.plugins.nautical.grib.parser.GribGridData
 import net.osmand.plus.plugins.nautical.grib.parser.GribHeader
 import net.osmand.plus.plugins.nautical.grib.parser.TimeStepGrid
+import net.osmand.plus.plugins.nautical.routing.NauticalWeatherRoutingEngine
 import net.osmand.plus.plugins.nautical.routing.model.RoutingRequest
 import net.osmand.plus.plugins.nautical.routing.model.Waypoint
 import net.osmand.plus.plugins.nautical.s57.S57SpatialIndex
@@ -291,7 +292,10 @@ class WeatherRoutingConfigBottomSheet : BaseNauticalBottomSheet() {
                 memoryGrid
             } else {
                 val tws = liveState?.windSpeedTrue ?: liveState?.windSpeedApparent
-                val twd = liveState?.windDirectionTrue ?: liveState?.windDirectionApparent
+                // True direction only: apparent wind direction is
+                // bow-relative and must be rotated by true heading
+                // (NauticalWeatherRoutingEngine.liveTrueWindDirectionRad).
+                val twd = NauticalWeatherRoutingEngine.liveTrueWindDirectionRad(liveState)
                 if (tws == null || twd == null) {
                     // Honesty gate: without a forecast file or a live wind
                     // measurement there is no wind field to route on

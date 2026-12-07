@@ -232,7 +232,14 @@ class LaylineViewModel(
         val now = System.currentTimeMillis()
         val vector = gribRepo?.getCurrentVector(lat, lon, now)
         return if (vector != null) {
-            TidalCurrentVector(vector.u, vector.v)
+            // GRIB vector fields are east/north components (m/s), not
+            // (speed, direction): convert to the speed and flow-toward set
+            // (atan2(east, north), matching setTrue) that
+            // LaylineMathEngine.headingToVector expects. Passing u/v raw
+            // fed the layline geometry a negative or bogus current.
+            val speed = kotlin.math.sqrt(vector.u * vector.u + vector.v * vector.v)
+            val set = kotlin.math.atan2(vector.u, vector.v)
+            TidalCurrentVector(speed, set)
         } else {
             TidalCurrentVector(0.0, 0.0)
         }

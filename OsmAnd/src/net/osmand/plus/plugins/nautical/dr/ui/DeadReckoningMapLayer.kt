@@ -180,7 +180,11 @@ class DeadReckoningMapLayer(context: Context) : OsmandMapLayer(context) {
 
                 // Uncertainty circle
                 if (point.uncertaintyMeters > 0.0) {
-                    val northPoint = MapUtils.rhumbDestinationPoint(point.lat, point.lon, 0.0, point.uncertaintyMeters)
+                    // MapUtils.rhumbDestinationPoint(lat, lon, DISTANCE, BEARING):
+                    // project due north by the uncertainty radius (args were
+                    // previously swapped, collapsing every CEP circle to the
+                    // 4px minimum).
+                    val northPoint = MapUtils.rhumbDestinationPoint(point.lat, point.lon, point.uncertaintyMeters, 0.0)
                     val northY = tileBox.getPixYFromLatLon(northPoint.latitude, northPoint.longitude)
                     val pixRadius = abs(py - northY).coerceAtLeast(4f)
 
@@ -216,7 +220,7 @@ class DeadReckoningMapLayer(context: Context) : OsmandMapLayer(context) {
 
         // 3. Draw estimated boat position marker & growing CEP uncertainty circle
         val drUncertaintyMeters = 15.0 + (state.drDurationSeconds * 0.25)
-        val northDrPoint = MapUtils.rhumbDestinationPoint(lat, lon, 0.0, drUncertaintyMeters)
+        val northDrPoint = MapUtils.rhumbDestinationPoint(lat, lon, drUncertaintyMeters, 0.0)
         val northDrY = tileBox.getPixYFromLatLon(northDrPoint.latitude, northDrPoint.longitude)
         val drPixRadius = abs(drY - northDrY).coerceAtLeast(8f)
 

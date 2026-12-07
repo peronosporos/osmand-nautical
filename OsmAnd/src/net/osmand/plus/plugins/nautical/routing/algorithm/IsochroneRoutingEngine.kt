@@ -27,6 +27,7 @@ class IsochroneRoutingEngine(
     private val collisionCache = java.util.concurrent.ConcurrentHashMap<Pair<Int, Int>, Boolean>()
     private var landMask: java.util.BitSet? = null
     private var maskEnvelope: Envelope? = null
+    private var maskNi: Int = 0
     private val maskResolution = 1000.0 // 0.001 degree resolution
 
     private fun precomputeLandMask(envelope: Envelope) {
@@ -66,6 +67,7 @@ class IsochroneRoutingEngine(
         }
         this.landMask = mask
         this.maskEnvelope = envelope
+        this.maskNi = ni
     }
 
     suspend fun calculateRoute(
@@ -304,6 +306,24 @@ class IsochroneRoutingEngine(
         // Cache quantized coordinates to reduce S57 spatial queries
         val qKey = Pair((lat * 1000).toInt(), (lon * 1000).toInt())
         collisionCache[qKey]?.let { return it }
+
+        // Fast path: the precomputed obstacle mask (land + shoal DEPARE,
+        // sampled at the same 0.001 degree resolution as the cache key)
+        // answers obstacle-positive points without a spatial query. A
+        // clear cell still falls through to the exact point test, because
+        // the sampled mask can miss thin features between cell centers.
+        val mask = landMask
+        val env = maskEnvelope
+        if (mask != null && env != null && maskNi > 0 &&
+            lon >= env.minX && lon <= env.maxX && lat >= env.minY && lat <= env.maxY
+        ) {
+            val i = ((lon - env.minX) * maskResolution).toInt()
+            val j = ((lat - env.minY) * maskResolution).toInt()
+            if (mask.get(j * maskNi + i)) {
+                collisionCache[qKey] = true
+                return true
+            }
+        }
 
         reusableCoordinate.x = lon
         reusableCoordinate.y = lat
