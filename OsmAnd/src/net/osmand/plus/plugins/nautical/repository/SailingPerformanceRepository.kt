@@ -57,7 +57,12 @@ class SailingPerformanceRepository(
         dataBroker.livePerformanceData
             .onEach { data ->
                 val tws = data.windSpeedTrue
-                val twa = data.windAngleTrueWater ?: data.windAngleApparent
+                // windAngleTrueWater is the only honest TWA here;
+                // windAngleApparent is bow-relative AWA and must never be
+                // substituted for it (apparent-as-true family, cf. the five
+                // E12 fixes). Without a real TWA the enrichment below is
+                // skipped via the null checks.
+                val twa = data.windAngleTrueWater
                 val stw = data.speedThroughWater ?: data.speedOverGround
 
                 if (tws != null && tws > 0.1 && polarDiagram.isLoaded) {

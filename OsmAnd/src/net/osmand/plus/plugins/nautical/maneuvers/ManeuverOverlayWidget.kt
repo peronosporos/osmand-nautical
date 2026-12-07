@@ -92,12 +92,14 @@ class ManeuverOverlayWidget(
         val broker = NauticalPlugin.engine?.dataBroker ?: return
         mapActivity.lifecycleScope.launch {
             broker.headingTrue.collectLatest { hdg ->
-                headingText?.text = hdg?.let { mapActivity.getString(R.string.nautical_hdg_label, it.toInt()) } ?: mapActivity.getString(R.string.nautical_hdg_no_data)
+                // broker values are RADIANS; display degrees
+                headingText?.text = hdg?.let { mapActivity.getString(R.string.nautical_hdg_label, Math.toDegrees(it).toInt()) } ?: mapActivity.getString(R.string.nautical_hdg_no_data)
             }
         }
         mapActivity.lifecycleScope.launch {
             broker.windAngleApparent.collectLatest { awa ->
-                windText?.text = awa?.let { mapActivity.getString(R.string.nautical_awa_label, it.toInt()) } ?: mapActivity.getString(R.string.nautical_awa_no_data)
+                // broker values are RADIANS; display degrees
+                windText?.text = awa?.let { mapActivity.getString(R.string.nautical_awa_label, Math.toDegrees(it).toInt()) } ?: mapActivity.getString(R.string.nautical_awa_no_data)
             }
         }
         

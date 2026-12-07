@@ -62,7 +62,13 @@ class TackingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
         if (apState == "auto" || apState == "wind") {
             val awa = state?.windDirectionApparent
             if (awa != null) {
-                val direction = if (awa < 0) "starboard" else "port"
+                // The broker normalizes AWA to [0, 2*PI), so the old
+                // `awa < 0` test never fired. Sign it to the app convention
+                // (positive = starboard, cf. AutopilotController
+                // .calculateTwaFallback): wind from port (negative) means the
+                // boat is on port tack and tacks to starboard, and vice versa.
+                val awaSignedDeg = Math.toDegrees(awa).let { if (it > 180.0) it - 360.0 else it }
+                val direction = if (awaSignedDeg < 0) "starboard" else "port"
                 apm?.tack(direction = direction, manageLock = false)
             }
         }
@@ -73,7 +79,10 @@ class TackingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
     override fun onStateUpdate(state: MarineState) {
         if (currentState != ManeuverStateMachine.State.EXECUTING) return
 
-        val awa = state.windDirectionApparent?.let { Math.toDegrees(it) } ?: return
+        // Broker AWA is normalized to [0, 2*PI); sign it (positive =
+        // starboard) so the tack-crossing checks below can see both sides.
+        val awaDegRaw = state.windDirectionApparent?.let { Math.toDegrees(it) } ?: return
+        val awa = if (awaDegRaw > 180.0) awaDegRaw - 360.0 else awaDegRaw
         val absAwa = abs(awa)
         
         // ITEM 4 FIX: Dynamic thresholds from Polar Diagram if available.
@@ -106,7 +115,10 @@ class TackingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
         }
 
         // Sheet Pull: Bow crossed wind and on new tack
-        val initial = initialAwa?.let { Math.toDegrees(it) } ?: 0.0
+        val initial = initialAwa?.let {
+            val deg = Math.toDegrees(it)
+            if (deg > 180.0) deg - 360.0 else deg
+        } ?: 0.0
         val crossed = if (initial > 0) awa < -pullThreshold else awa > pullThreshold
 
         if (sheetReleaseTriggered && !sheetPullTriggered && crossed) {
@@ -154,7 +166,10 @@ class TackingManeuver(app: OsmandApplication) : ManeuverEngine(app) {
                 if (awaRad == null) {
                     announced = false // wind came back unknown; re-arm for next episode
                 } else {
-                    val awa = abs(Math.toDegrees(awaRad))
+                    // Sign the broker-normalized AWA before the near-zero test
+                    // so the 355-360 sector counts as "in irons" too.
+                    val awaDeg = Math.toDegrees(awaRad)
+                    val awa = abs(if (awaDeg > 180.0) awaDeg - 360.0 else awaDeg)
                     if (awa < 5.0) {
                         if (!announced) {
                             announced = true

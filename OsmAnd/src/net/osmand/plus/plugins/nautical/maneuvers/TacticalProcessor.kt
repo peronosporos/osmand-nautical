@@ -70,16 +70,26 @@ class TacticalProcessor(private val app: OsmandApplication) {
 
         // TASK-001: Unified Layline Logic using LaylineMathEngine
         val fallbackTwa = Math.toRadians(app.settings.NAUTICAL_LAYLINES_TACK_ANGLE.get().toDouble() / 2.0)
-        val polarTwa = if (tws != null) polarDiagram.getOptimalUpwindTwaRad(tws) else 0.0
+        // Gate on a LOADED polar: getOptimalUpwindTwaRad synthesizes a generic
+        // 42-degree optimum even with no polar data (findOptimalTwaDeg's
+        // unloaded branch), which silently overrode the user's disclosed
+        // NAUTICAL_LAYLINES_TACK_ANGLE fallback.
+        val polarTwa = if (tws != null && polarDiagram.isLoaded) polarDiagram.getOptimalUpwindTwaRad(tws) else 0.0
         val optimalTwa = if (polarTwa > 0.0) polarTwa else fallbackTwa
 
         val manualLeeway = Math.toRadians(app.settings.NAUTICAL_MANUAL_LEEWAY_ANGLE.get().toDouble())
         val leeway = state.leeway ?: if (manualLeeway > 0.0) manualLeeway else 0.0
         val isInfinite = app.settings.NAUTICAL_SHOW_INFINITE_LAYLINES.get()
 
+        // TidalCurrentVector(speedMs, directionRadians) takes the drift SPEED and
+        // the SET heading (flow-toward, radians) directly (verified against
+        // LaylineMathEngine.headingToVector, which reads the same fields).
+        // The old form passed the east/north velocity COMPONENTS as
+        // (speed, direction), producing a garbage current vector whenever
+        // drift was non-zero.
         val current = TidalCurrentVector(
-            (state.drift ?: 0.0) * sin(state.setTrue ?: 0.0),
-            (state.drift ?: 0.0) * cos(state.setTrue ?: 0.0)
+            state.drift ?: 0.0,
+            state.setTrue ?: 0.0
         )
 
         // Current composition needs a real boat-speed vector; inventing one
