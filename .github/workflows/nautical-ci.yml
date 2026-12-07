@@ -1,0 +1,61 @@
+name: Nautical Unit Tests
+
+on:
+  push:
+    branches: [ master, main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Source Code with Submodules
+      uses: actions/checkout@v4
+      with:
+        submodules: 'recursive'
+        path: android # Places your code in a folder named 'android'
+
+    - name: Checkout OsmAnd Resources
+      uses: actions/checkout@v4
+      with:
+        repository: osmandapp/OsmAnd-resources
+        path: resources # Places the icons right next to it, where Gradle expects them
+
+    - name: Set up Java Development Kit
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'zulu'
+        java-version: '17'
+
+    - name: Grant Execute Permission for Gradle
+      working-directory: ./android
+      run: chmod +x gradlew
+
+    - name: Run Nautical and OsmAnd-shared unit tests
+      working-directory: ./android
+      env:
+        _JAVA_OPTIONS: "-Xmx4g"
+        GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.workers.max=2"
+      run: |
+        set +e
+        ./gradlew :OsmAnd-shared:jvmTest :OsmAnd:testAndroidFullLegacyArm64DebugUnitTest --no-daemon 2>&1 | tee /tmp/gradle-out.txt
+        rc=${PIPESTATUS[0]}
+        set -e
+        echo "gradle exit code: $rc"
+        grep -E '^e: ' /tmp/gradle-out.txt | head -n 10 | cut -c1-600 | while IFS= read -r l; do echo "::error::${l}"; done
+        grep -E '^e: ' /tmp/gradle-out.txt | head -n 10 | cut -c1-600 | while IFS= read -r l; do echo "KOTLIN-ERROR ${l}"; done
+        if ! grep -qE '^e: ' /tmp/gradle-out.txt; then tail -n 30 /tmp/gradle-out.txt | head -n 10 | cut -c1-600 | while IFS= read -r l; do echo "::error::${l}"; done; fi
+        if ! grep -qE '^e: ' /tmp/gradle-out.txt; then tail -n 20 /tmp/gradle-out.txt | tail -n 10 | cut -c1-600 | while IFS= read -r l; do echo "::error::${l}"; done; fi
+        exit $rc
+
+    - name: Upload unit test results (XML with full stack traces)
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: unit-test-results
+        path: |
+          android/OsmAnd/build/test-results/**/*.xml
+          android/OsmAnd-shared/build/test-results/**/*.xml
+          android/OsmAnd/build/reports/tests/**
+        retention-days: 14
+        if-no-files-found: warn
