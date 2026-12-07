@@ -69,7 +69,9 @@ class PassagePlanBottomSheet : BaseNauticalBottomSheet() {
                     app?.let { depthProfileView.isNightVision = NauticalPlugin.isNightVision(it) }
 
                     val liveState = NauticalPlugin.engine?.getCurrentState()
-                    val twd = liveState?.windDirectionTrue ?: liveState?.windDirectionApparent
+                    // True direction only; apparent is bow-relative and gets
+                    // rotated by heading, or the tally is hidden.
+                    val twd = NauticalWeatherRoutingEngine.liveTrueWindDirectionRad(liveState)
                     if (twd != null) {
                         // Counted against real live wind only; without wind the
                         // row would be a fabricated "wind from north" tally.

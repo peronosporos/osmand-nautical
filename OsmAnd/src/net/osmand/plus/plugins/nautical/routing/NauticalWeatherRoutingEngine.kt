@@ -12,6 +12,7 @@ import net.osmand.plus.R
 import net.osmand.plus.activities.MapActivity
 import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.di.SailingDependencyContainer
+import net.osmand.plus.plugins.nautical.engine.MarineState
 import net.osmand.plus.plugins.nautical.engine.NauticalSafetyManager
 import net.osmand.plus.plugins.nautical.grib.parser.GribGridData
 import net.osmand.plus.plugins.nautical.grib.parser.GribHeader
@@ -59,17 +60,22 @@ class NauticalWeatherRoutingEngine(private val app: OsmandApplication) {
             memoryGrid
         } else {
             val tws = liveState?.windSpeedTrue ?: liveState?.windSpeedApparent
-            val twd = liveState?.windDirectionTrue ?: liveState?.windDirectionApparent ?: liveState?.headingTrue
+            // True wind direction only (see liveTrueWindDirectionRad): a
+            // bare heading is not a wind observation, and apparent
+            // direction is bow-relative and must be rotated by heading.
+            // Without an honest direction the route is refused instead of
+            // being computed against an invented "wind from north".
+            val twd = liveTrueWindDirectionRad(liveState)
 
-            if (tws == null || tws < 0.2) {
+            if (tws == null || tws < 0.2 || twd == null) {
                 app.showToastMessage(R.string.nautical_routing_no_wind_data)
                 return
             }
 
             app.showToastMessage(R.string.nautical_routing_using_live_wind)
 
-            val u = (-tws * sin(twd ?: 0.0)).toFloat()
-            val v = (-tws * cos(twd ?: 0.0)).toFloat()
+            val u = (-tws * sin(twd)).toFloat()
+            val v = (-tws * cos(twd)).toFloat()
             val minLat = minOf(lastLoc.latitude, destLat) - 1.5
             val maxLat = maxOf(lastLoc.latitude, destLat) + 1.5
             val minLon = minOf(lastLoc.longitude, destLon) - 1.5
@@ -173,6 +179,24 @@ class NauticalWeatherRoutingEngine(private val app: OsmandApplication) {
     }
 
     companion object {
+        /**
+         * True wind-from direction in radians from live telemetry, or null
+         * when it cannot be derived honestly. Apparent wind direction is
+         * bow-relative (MarineState) and must be rotated by true heading to
+         * become a compass direction, the same conversion
+         * SignalKMetricsCalculator applies to trueWindAngle. A heading
+         * alone is not a wind observation; callers must refuse rather than
+         * invent a direction.
+         */
+        @JvmStatic
+        fun liveTrueWindDirectionRad(state: MarineState?): Double? {
+            if (state == null) return null
+            state.windDirectionTrue?.let { return it }
+            val awa = state.windDirectionApparent ?: return null
+            val heading = state.headingTrue ?: return null
+            return (heading + awa + 2 * PI) % (2 * PI)
+        }
+
         fun countTacksAndGybes(legs: List<net.osmand.plus.plugins.nautical.routing.model.PassagePlanLeg>, trueWindDirDeg: Double): Pair<Int, Int> {
             var tacks = 0
             var gybes = 0
@@ -185,7 +209,12 @@ class NauticalWeatherRoutingEngine(private val app: OsmandApplication) {
                 val port1 = a1 > 180.0
                 val port2 = a2 > 180.0
                 if (port1 != port2) {
-                    val mid = (a1 + a2) / 2.0
+                    // Short-arc midpoint: the naive (a1 + a2) / 2 mean lands
+                    // on the far side of the circle when the maneuver wraps
+                    // through north, counting a tack through the wind
+                    // (e.g. 45 -> 315) as a gybe.
+                    val delta = ((a2 - a1 + 540.0) % 360.0) - 180.0
+                    val mid = a1 + delta / 2.0
                     if (mid < 90.0 || mid > 270.0) {
                         tacks++
                     } else {

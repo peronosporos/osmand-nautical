@@ -124,7 +124,9 @@ class NauticalRouteSummaryFragment : BaseOsmAndFragment() {
                         totalDistText.text = getString(R.string.nautical_route_total_dist_fmt, String.format(Locale.US, "%.1f", result.totalDistanceNm))
                         totalTimeText.text = getString(R.string.nautical_route_total_ete_fmt, String.format(Locale.US, "%.1f", result.totalTimeHours))
                         val liveState = net.osmand.plus.plugins.nautical.NauticalPlugin.engine?.getCurrentState()
-                        val twd = liveState?.windDirectionTrue ?: liveState?.windDirectionApparent
+                        // True direction only; apparent is bow-relative and
+                        // gets rotated by heading, or the tally is hidden.
+                        val twd = net.osmand.plus.plugins.nautical.routing.NauticalWeatherRoutingEngine.liveTrueWindDirectionRad(liveState)
                         if (twd != null) {
                             // Counted against real live wind only; without wind
                             // the row would be a fabricated tally.
