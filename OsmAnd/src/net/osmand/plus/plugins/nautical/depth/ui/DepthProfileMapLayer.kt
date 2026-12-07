@@ -74,6 +74,7 @@ class DepthProfileMapLayer(
 
     override fun onDraw(canvas: Canvas, tileBox: RotatedTileBox, settings: DrawSettings) {
         val app = context.applicationContext as? OsmandApplication ?: return
+        if (!app.settings.NAUTICAL_SHOW_DEPTH_PROFILE.get()) return
         val isNight = NauticalPlugin.isNightVision(app)
         val safetyEvaluator = NauticalPlugin.getInstance()?.safetyEvaluator ?: return
 

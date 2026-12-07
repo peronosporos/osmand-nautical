@@ -221,6 +221,27 @@ class NauticalLayerManager(
                     aisAisLayer?.let { mapView.removeLayer(it) }
                 }
 
+                if (app.settings.NAUTICAL_RADAR_ENABLED.get()) {
+                    val radar = radarLayer ?: RadarMapLayer(activity).also { radarLayer = it }
+                    if (!mapView.layers.contains(radar)) mapView.addLayer(radar, 4.40f)
+                } else {
+                    radarLayer?.let { mapView.removeLayer(it) }
+                }
+
+                if (app.settings.NAUTICAL_DEPTH_PROFILE_ENABLED.get()) {
+                    val depthProfile = depthProfileLayer ?: DepthProfileMapLayer(activity).also { depthProfileLayer = it }
+                    if (!mapView.layers.contains(depthProfile)) mapView.addLayer(depthProfile, 4.40f)
+                } else {
+                    depthProfileLayer?.let { mapView.removeLayer(it) }
+                }
+
+                if (app.settings.NAUTICAL_POLAR_OVERLAY_ENABLED.get()) {
+                    val polar = polarOverlayLayer ?: NauticalPolarMapOverlay(activity).also { polarOverlayLayer = it }
+                    if (!mapView.layers.contains(polar)) mapView.addLayer(polar, 4.40f)
+                } else {
+                    polarOverlayLayer?.let { mapView.removeLayer(it) }
+                }
+
                 layerController?.updateLayerVisibility()
             }
         } else {

@@ -261,9 +261,14 @@ internal class NauticalPreferenceEvents(private val host: NauticalSettingsFragme
             settings.NAUTICAL_MODULE_LOGBOOK.id,
             settings.NAUTICAL_MODULE_ENC.id,
             settings.NAUTICAL_MODULE_RASTER.id,
-            settings.NAUTICAL_NAVTEX_ENABLED.id -> {
+            settings.NAUTICAL_NAVTEX_ENABLED.id,
+            settings.NAUTICAL_RADAR_ENABLED.id,
+            settings.NAUTICAL_DEPTH_PROFILE_ENABLED.id,
+            settings.NAUTICAL_POLAR_OVERLAY_ENABLED.id -> {
                 screensSettings.updateModuleDetailsVisibility()
                 plugin?.updateFeatureLifecycle()
+                val mapActivity = (activity as? net.osmand.plus.activities.MapActivity) ?: app.osmandMap?.mapView?.mapActivity
+                plugin?.updateLayers(app, mapActivity)
             }
         }
     }
@@ -556,7 +561,7 @@ internal class NauticalPreferenceEvents(private val host: NauticalSettingsFragme
                 }
                 settings.NAUTICAL_ARRIVAL_RADIUS.id -> {
                     val floatValue = newString.toFloatOrNull() ?: 35.0f
-                    val meters = floatValue.toDouble()
+                    val meters = SignalKUnitConverter.getUserDistanceToMeters(floatValue.toDouble(), settings)
                     settings.NAUTICAL_ARRIVAL_RADIUS.set(meters.toFloat())
                     val (v, u) = SignalKUnitConverter.formatValue(requireContext(), settings, meters, "distance")
                     preference.summary = "$v $u"
@@ -586,6 +591,9 @@ internal class NauticalPreferenceEvents(private val host: NauticalSettingsFragme
                 settings.NAUTICAL_MODULE_ENC.id,
                 settings.NAUTICAL_MODULE_RASTER.id,
                 settings.NAUTICAL_NAVTEX_ENABLED.id,
+                settings.NAUTICAL_RADAR_ENABLED.id,
+                settings.NAUTICAL_DEPTH_PROFILE_ENABLED.id,
+                settings.NAUTICAL_POLAR_OVERLAY_ENABLED.id,
                 settings.NAUTICAL_HEAVY_WEATHER_MODE.id,
                 settings.NAUTICAL_MULTIHULL_SHUNTING.id,
                 settings.NAUTICAL_PREDICTIVE_STEERING.id,

@@ -108,7 +108,25 @@ internal class NauticalSafetySettings(private val host: NauticalSettingsFragment
             setThemedIcon(OsmAndR.drawable.ic_action_volume_up)
             summary = "${settings.NAUTICAL_MOB_AUDIO_INTERVAL.get()} s"
         }
-        setupDistancePreference(settings.NAUTICAL_ARRIVAL_RADIUS.id, OsmAndR.string.nautical_arrival_radius, OsmAndR.drawable.ic_action_anchor)
+        findPreference<EditTextPreferenceEx>(settings.NAUTICAL_ARRIVAL_RADIUS.id)?.apply {
+            setThemedIcon(OsmAndR.drawable.ic_action_anchor)
+            val meters = settings.NAUTICAL_ARRIVAL_RADIUS.get().toDouble()
+            val (v, u) = SignalKUnitConverter.formatValue(requireContext(), settings, meters, "distance")
+            val baseTitle = getString(OsmAndR.string.nautical_arrival_radius).replace(" (NM)", "")
+            title = "$baseTitle ($u)"
+            summary = "$v $u"
+            text = v
+            setOnPreferenceChangeListener { _, newValue ->
+                val str = newValue?.toString()?.replace(" ", "")?.replace("\\u00A0", "") ?: ""
+                try {
+                    str.toDouble()
+                    true
+                } catch (_: NumberFormatException) {
+                    false
+                }
+            }
+            setOnBindEditTextListener { it.inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL }
+        }
     }
 
     fun setupAnchorAdvancedCategory() {
@@ -193,7 +211,7 @@ internal class NauticalSafetySettings(private val host: NauticalSettingsFragment
             val baseTitle = getString(titleId).replace(" (NM)", "")
             title = "$baseTitle ($u)"
             summary = "$v $u"
-            text = nm.toString()
+            text = v
             setOnPreferenceChangeListener { _, newValue ->
                 val str = newValue?.toString()?.replace(" ", "")?.replace("\u00A0", "") ?: ""
                 try {

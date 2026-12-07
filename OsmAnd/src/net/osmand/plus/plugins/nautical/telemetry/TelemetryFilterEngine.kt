@@ -80,6 +80,7 @@ class TelemetryFilterEngine(
                 val filteredSecondary = if (rawSecondary != null && !rawSecondary.isNaN() && !rawSecondary.isInfinite()) {
                     val filteredSec = applyFilter("${def.key}_sec", rawSecondary, def.category, false, now, false)
                     lastSecondaryValues[def.key] = filteredSec
+                    lastValues["${def.key}_sec"] = filteredSec
                     lastUpdateTimes["${def.key}_sec"] = now
                     filteredSec
                 } else {

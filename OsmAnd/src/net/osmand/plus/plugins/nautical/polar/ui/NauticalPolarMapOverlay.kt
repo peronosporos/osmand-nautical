@@ -53,6 +53,7 @@ class NauticalPolarMapOverlay(
 
     override fun onDraw(canvas: Canvas, tileBox: RotatedTileBox, settings: DrawSettings) {
         val app = context.applicationContext as? OsmandApplication ?: return
+        if (!app.settings.NAUTICAL_SHOW_POLAR_OVERLAY.get()) return
         val isNight = NauticalPlugin.isNightVision(app)
         val marineState = NauticalPlugin.engine?.marineStateFlow?.value ?: return
 
