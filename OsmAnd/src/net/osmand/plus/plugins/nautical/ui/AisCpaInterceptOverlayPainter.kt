@@ -155,7 +155,11 @@ class AisCpaInterceptOverlayPainter(private val plugin: NauticalPlugin) {
         val ownLat = liveState?.latitude ?: ownLoc?.latitude
         val ownLon = liveState?.longitude ?: ownLoc?.longitude
         val ownSogMps = (liveState?.speedOverGround ?: (ownLoc?.speed?.toDouble() ?: 0.0))
-        val ownCogDeg = liveState?.courseOverGroundTrue ?: (ownLoc?.bearing?.toDouble() ?: 0.0)
+        // courseOverGroundTrue is RADIANS (MarineState convention); the
+        // fallback below passes degrees into MapUtils.rhumbDestinationPoint,
+        // so convert like AisPredictiveOverlayPainter does, or the own-vessel
+        // CPA position lands at a ~rad*57 wrong bearing.
+        val ownCogDeg = liveState?.courseOverGroundTrue?.let { Math.toDegrees(it) } ?: (ownLoc?.bearing?.toDouble() ?: 0.0)
 
         for (ais in aisObjects) {
             if (isOwnObjectHidden(ais)) continue

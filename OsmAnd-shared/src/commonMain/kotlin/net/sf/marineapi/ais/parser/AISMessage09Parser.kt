@@ -103,8 +103,16 @@ internal class AISMessage09Parser(content: Sixbit) : AISMessageParser(content, 1
         timeStamp = content.getInt(FROM[TIMESTAMP], TO[TIMESTAMP])
         regional = content.getInt(FROM[REGIONAL], TO[REGIONAL])
         dTEFlag = content.getBoolean(FROM[DTE])
-        assignedModeFlag = content.getBoolean(TO[ASSIGNEDMODEFLAG])
-        rAIMFlag = content.getBoolean(TO[RAIMFLAG])
+        // ITU-R M.1371-5 message 9: spare 3 bits (144-146), assigned 1 bit
+        // (147), RAIM 1 bit (148), radio/comm-state 20 bits (149-168). The
+        // reads used TO[...] (exclusive 0-based ends) instead of FROM[...]
+        // (0-based starts): assignedModeFlag read the RAIM bit, rAIMFlag read
+        // the first comm-state bit, and radioStatus dropped the comm-state
+        // selector (149) and the final bit (168). Field order corroborated
+        // by DMA AisLib AisMessage9 (dte 1, spare 3, assigned 1, raim 1,
+        // comm-state selector 1, comm state 19; 168 bits total).
+        assignedModeFlag = content.getBoolean(FROM[ASSIGNEDMODEFLAG])
+        rAIMFlag = content.getBoolean(FROM[RAIMFLAG])
         radioStatus = content.getInt(FROM[RADIOSTATUS], TO[RADIOSTATUS])
     }
 
@@ -163,7 +171,11 @@ internal class AISMessage09Parser(content: Sixbit) : AISMessageParser(content, 1
         private const val ASSIGNEDMODEFLAG = 10
         private const val RAIMFLAG = 11
         private const val RADIOSTATUS = 12
-        private val FROM = intArrayOf(38, 50, 60, 61, 89, 116, 128, 134, 142, 43, 146, 147, 149)
-        private val TO = intArrayOf(50, 60, 61, 89, 116, 128, 134, 142, 43, 146, 147, 149, 167)
+        // FROM = 0-based start (1-based from minus 1), TO = exclusive 0-based
+        // end (1-based to). The two 43s below were digit-dropped typos of
+        // 143 (DTE end, spare start); they were never read, but are corrected
+        // so a future read cannot silently decode the wrong bits.
+        private val FROM = intArrayOf(38, 50, 60, 61, 89, 116, 128, 134, 142, 143, 146, 147, 148)
+        private val TO = intArrayOf(50, 60, 61, 89, 116, 128, 134, 143, 143, 146, 147, 148, 168)
     }
 }

@@ -142,7 +142,13 @@ object AisDecoder {
                     if (message.courseOverGround < 360.0) {
                         values.add(Value("navigation.courseOverGroundTrue", Math.toRadians(message.courseOverGround)))
                     }
-                    values.add(Value("navigation.position.altitude", message.altitude.toDouble()))
+                    // 4095 is the M.1371-5 altitude-not-available sentinel
+                    // (4094 = 4094 m or higher stays a real value); shipping
+                    // it raw would publish a literal 4095 m on the Signal K
+                    // bus. Mirrors the SOG/COG not-available gates above.
+                    if (message.altitude != 4095) {
+                        values.add(Value("navigation.position.altitude", message.altitude.toDouble()))
+                    }
                 }
                 is AISPositionInfo -> {
                     addPositionValues(values, message)
