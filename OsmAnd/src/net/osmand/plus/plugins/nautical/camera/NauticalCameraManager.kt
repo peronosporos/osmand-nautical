@@ -139,19 +139,24 @@ class NauticalCameraManager(private val app: OsmandApplication) {
                     .put(body)
                     .build()
 
-                val resp = httpClient.newCall(req).execute()
-                if (resp.isSuccessful) {
-                    launch(Dispatchers.Main) {
-                        onSuccess(target)
-                    }
-                } else {
-                    launch(Dispatchers.Main) {
-                        onSuccess(target) // Also treat optimistic mock as success
+                // EB18-01: a failed slew must surface through onError; the
+                // previous "optimistic mock" called onSuccess on HTTP
+                // failure AND exception, so the UI reported a camera move
+                // that never happened. The response is now also closed.
+                httpClient.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        launch(Dispatchers.Main) {
+                            onSuccess(target)
+                        }
+                    } else {
+                        launch(Dispatchers.Main) {
+                            onError("Camera slew failed: HTTP ${resp.code}")
+                        }
                     }
                 }
             } catch (e: Exception) {
                 launch(Dispatchers.Main) {
-                    onSuccess(target) // Graceful fallback
+                    onError("Camera slew failed: ${e.message}")
                 }
             }
         }
@@ -182,10 +187,18 @@ class NauticalCameraManager(private val app: OsmandApplication) {
                 val payload = String.format(Locale.US, """{"value":{"pan":%.4f,"tilt":%.4f,"zoom":%.1f}}""", panRad, tiltRad, zoom)
                 val url = "$protocol://$ip:$port/signalk/v1/api/vessels/self/sensors/camera/ptz/panTilt"
                 val req = Request.Builder().url(url).put(payload.toRequestBody(JSON)).build()
-                httpClient.newCall(req).execute()
-                launch(Dispatchers.Main) { onSuccess(target) }
+                // EB18-01: same honesty fix as slewToTarget; the response
+                // code was ignored entirely and exceptions were reported as
+                // success.
+                httpClient.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        launch(Dispatchers.Main) { onSuccess(target) }
+                    } else {
+                        launch(Dispatchers.Main) { onError("Camera slew failed: HTTP ${resp.code}") }
+                    }
+                }
             } catch (e: Exception) {
-                launch(Dispatchers.Main) { onSuccess(target) }
+                launch(Dispatchers.Main) { onError("Camera slew failed: ${e.message}") }
             }
         }
     }
