@@ -149,6 +149,9 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         if (tileBox.zoom < 3) return // Lowered zoom limit for overview
 
         val app = context.applicationContext as OsmandApplication
+        // The display toggle gates rendering; module enablement gates layer
+        // registration (NauticalLayerManager) and data acquisition.
+        if (!app.settings.NAUTICAL_SHOW_GRIB_OVERLAY.get()) return
         val isNight = NauticalPlugin.isNightVision(app)
         applyThemePaints(isNight)
 

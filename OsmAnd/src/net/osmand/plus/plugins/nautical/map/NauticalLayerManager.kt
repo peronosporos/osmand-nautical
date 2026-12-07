@@ -233,6 +233,9 @@ class NauticalLayerManager(
             skLogbookLayer?.let { mapView.removeLayer(it) }
             vhfPoiLayer?.let { mapView.removeLayer(it) }
             aisAisLayer?.let { mapView.removeLayer(it) }
+            radarLayer?.let { mapView.removeLayer(it) }
+            depthProfileLayer?.let { mapView.removeLayer(it) }
+            polarOverlayLayer?.let { mapView.removeLayer(it) }
             layerController?.unregisterLayers()
         }
     }
@@ -260,5 +263,8 @@ class NauticalLayerManager(
         skRasterLayer = null
         skLogbookLayer = null
         skWaypointLayer = null
+        radarLayer = null
+        depthProfileLayer = null
+        polarOverlayLayer = null
     }
 }
