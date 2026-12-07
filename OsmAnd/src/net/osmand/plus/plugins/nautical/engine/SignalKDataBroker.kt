@@ -588,7 +588,7 @@ class SignalKDataBroker(private val settings: OsmandSettings? = null) {
                         // loop (background, doze, load); see DrElapsedClock.
                         val elapsedMs = drClock.elapsedMs(System.currentTimeMillis(), 500L)
                         val distanceMeters = sog * elapsedMs / 1000.0
-                        val next = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, Math.toDegrees(cog), distanceMeters)
+                        val next = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, distanceMeters, Math.toDegrees(cog))
 
                         _marineState.update { s ->
                             s.copy(latitude = next.latitude, longitude = next.longitude, isDeadReckoning = true)
