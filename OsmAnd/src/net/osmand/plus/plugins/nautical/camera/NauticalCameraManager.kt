@@ -62,7 +62,9 @@ class NauticalCameraManager(private val app: OsmandApplication) {
         // 2. Critical AIS Target at CPA
         val aisThreat = marineState.threatName
         val cpaDist = marineState.cpa
-        if (aisThreat != null && cpaDist != null && cpaDist < 2.0) {
+        // MarineState.cpa is METERS; the intent is the 2 NM critical-threat band
+        // (same tier as the zoom levels below), not a literal 2-meter CPA.
+        if (aisThreat != null && cpaDist != null && cpaDist < 2.0 * 1852.0) {
             val targetLat = marineState.threatLatitude
             val targetLon = marineState.threatLongitude
             if (targetLat != null && targetLon != null) {

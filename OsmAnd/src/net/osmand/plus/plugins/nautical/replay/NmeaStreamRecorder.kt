@@ -1,11 +1,11 @@
 package net.osmand.plus.plugins.nautical.replay
 
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import net.osmand.PlatformUtil
-import okio.BufferedSink
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.buffer
@@ -23,58 +23,14 @@ class NmeaStreamRecorder(
     private val scope: CoroutineScope
 ) : java.lang.AutoCloseable {
     private val log = PlatformUtil.getLog(NmeaStreamRecorder::class.java)
-    private var sink: BufferedSink? = null
     private var consumerJob: Job? = null
-    private val sentenceChannel = Channel<String>(
-        capacity = 5000,
-        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
-    )
+    private var sentenceChannel: Channel<String>? = null
 
     private val _isRecording = MutableStateFlow(false)
     val isRecording = _isRecording.asStateFlow()
 
     private val _currentFile = MutableStateFlow<String?>(null)
     val currentFile = _currentFile.asStateFlow()
-
-    init {
-        startConsumer()
-    }
-
-    private fun startConsumer() {
-        consumerJob = scope.launch(Dispatchers.IO) {
-            var count = 0
-            var lastFlush = System.currentTimeMillis()
-            try {
-                for (sentence in sentenceChannel) {
-                    sink?.let { s ->
-                        val timestamp = System.currentTimeMillis()
-                        s.writeUtf8("[$timestamp] $sentence\n")
-                        count++
-                        
-                        val now = System.currentTimeMillis()
-                        if (count >= 50 || (now - lastFlush) > 2000) {
-                            s.flush()
-                            count = 0
-                            lastFlush = now
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                if (e !is CancellationException) {
-                    log.error("Error writing NMEA sentence", e)
-                }
-            } finally {
-                try {
-                    sink?.flush()
-                    sink?.close()
-                } catch (e: Exception) {
-                    log.error("Error closing NMEA sink", e)
-                }
-                sink = null
-                log.info("NMEA sink closed and flushed.")
-            }
-        }
-    }
 
     fun startRecording(name: String) {
         if (_isRecording.value) return
@@ -87,7 +43,46 @@ class NmeaStreamRecorder(
         val file = File(storageDir, filename)
 
         try {
-            sink = FileSystem.SYSTEM.sink(file.absolutePath.toPath()).buffer()
+            val sink = FileSystem.SYSTEM.sink(file.absolutePath.toPath()).buffer()
+            // Per-session channel: closing it in stopRecording drains the queue,
+            // then the consumer flushes and closes the sink. A single shared
+            // channel could never signal that a session ended, so the final
+            // flush (up to 50 buffered sentences) never reached disk and the
+            // file handle stayed open until the next session replaced the sink.
+            val channel = Channel<String>(
+                capacity = 5000,
+                onBufferOverflow = BufferOverflow.DROP_OLDEST
+            )
+            sentenceChannel = channel
+            consumerJob = scope.launch(Dispatchers.IO) {
+                var count = 0
+                var lastFlush = System.currentTimeMillis()
+                try {
+                    for (sentence in channel) {
+                        val now = System.currentTimeMillis()
+                        sink.writeUtf8("[$now] $sentence\n")
+                        count++
+
+                        if (count >= 50 || (now - lastFlush) > 2000) {
+                            sink.flush()
+                            count = 0
+                            lastFlush = now
+                        }
+                    }
+                } catch (e: Exception) {
+                    if (e !is CancellationException) {
+                        log.error("Error writing NMEA sentence", e)
+                    }
+                } finally {
+                    try {
+                        sink.flush()
+                        sink.close()
+                    } catch (e: Exception) {
+                        log.error("Error closing NMEA sink", e)
+                    }
+                    log.info("NMEA sink closed and flushed.")
+                }
+            }
             _isRecording.value = true
             _currentFile.value = file.name
             log.info("Started recording NMEA to ${file.absolutePath}")
@@ -100,7 +95,7 @@ class NmeaStreamRecorder(
 
     fun recordSentence(sentence: String) {
         if (!_isRecording.value) return
-        val sent = sentenceChannel.trySend(sentence)
+        val sent = sentenceChannel?.trySend(sentence) ?: return
         if (sent.isFailure) {
             log.warn("NMEA recording channel full. Dropping sentence.")
         }
@@ -108,16 +103,16 @@ class NmeaStreamRecorder(
 
     fun stopRecording() {
         if (!_isRecording.value) return
-        
+
         _isRecording.value = false
         _currentFile.value = null
-        // We don't close sink here, we let the consumer finish processing the channel
+        // Close the session channel: the consumer drains any queued sentences,
+        // then flushes and closes the sink in its finally block.
+        sentenceChannel?.close()
+        sentenceChannel = null
     }
 
     override fun close() {
         stopRecording()
-        sentenceChannel.close()
-        // We wait for consumer to finish in the job itself, but here we just cancel if needed
-        // but it's better to let it finish flushing if possible.
     }
 }
