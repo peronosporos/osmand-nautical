@@ -301,7 +301,10 @@ class NauticalAisLayer(
         symbolsPainter.draw(canvas, tileBox)
         val mapRenderer = mapRenderer
 
-        val currentTextScale = textScale
+        // The old code self-assigned (currentTextScale = textScale), so
+        // textScaleChanged was always false and the image cache never
+        // refreshed when the user changed the map text scale.
+        val currentTextScale = net.osmand.plus.views.layers.base.OsmandMapLayer.getTextScale(application)
         val textScaleChanged = this.textScale != currentTextScale
         this.textScale = currentTextScale
         if (textScaleChanged) {
