@@ -438,11 +438,9 @@ class AnchorDriftWatchdog(private val app: OsmandApplication) {
             requestThrottledMapRefresh()
         }
 
-        // Concurrent Safety: We always run local calculation as a validator,
-        // even if Signal K is connected, to guard against server-side misconfiguration.
-        
-        // Smart Offloading (TASK-CPU-001): If Signal K server is actively monitoring,
-        // skip local math to save cycles.
+        // Smart Offloading (TASK-CPU-001): If the Signal K server is actively
+        // monitoring, skip local math to save cycles. Local calculation runs
+        // only when the server anchor alarm is not armed and connected.
         val caps = engine?.capabilityManager?.capabilities?.value
         
         val canOffload = (state?.connectionStatus == ConnectionStatus.CONNECTED) && 
@@ -631,7 +629,7 @@ class AnchorDriftWatchdog(private val app: OsmandApplication) {
                     val anchor = net.osmand.plus.plugins.nautical.network.SignalKAnchor(
                         latitude = latitude,
                         longitude = longitude,
-                        radius = radius.toDouble(),
+                        radius = finalRadius.toDouble(),
                     )
                     val response = rest.updateCourse(net.osmand.plus.plugins.nautical.network.SignalKCourse(anchor = anchor))
                     if (response.isSuccessful) {
@@ -643,7 +641,7 @@ class AnchorDriftWatchdog(private val app: OsmandApplication) {
                             mapOf(
                                 "latitude" to latitude,
                                 "longitude" to longitude,
-                                "radius" to radius,
+                                "radius" to finalRadius,
                             ),
                         )
                     }

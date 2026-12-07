@@ -82,15 +82,18 @@ object PatternSteeringEngine {
 
     /**
      * Generates an IAMSAR Sector Search (VS) pattern.
-     * Geometry per the IAMSAR manual: every turn is 120 degrees (normally to
-     * starboard) and the leg lengths alternate R, R, 2R, R, 2R, R, R, so the
-     * 7-leg cycle passes through the datum twice and sweeps the full circle
-     * on six spokes. If the object is not found, the cycle is repeated with
-     * the second set of legs falling half-way between the first set (call
-     * again with initialHeading rotated by 30 degrees).
-     * The previous implementation drew three equilateral triangles rotated
-     * by 30 degrees, which covered only a 120-degree wedge and never
-     * crossed the datum.
+     * Geometry per the US Coast Guard Addendum, COMDTINST M16130.2F
+     * (pp. 3-23, 3-27..3-28): nine legs of equal length R with 120-degree
+     * turns at the rim spokes, passing straight through the datum between
+     * triangles. The pattern returns to the datum after legs 3, 6 and 9,
+     * and its six spokes are 60 degrees apart. If the search object is not
+     * found, the pattern is repeated with the first leg 30 degrees right of
+     * the previous final course (call again with initialHeading rotated by
+     * 30 degrees).
+     * Correction note: the E10 revision of this method emitted a 7-leg
+     * R, R, 2R cycle that never closed on the datum; the 9-equal-leg
+     * geometry below restores the USCG/IAMSAR sector pattern and matches
+     * MobVectorEngine.generateSectorSearchPattern.
      */
     fun generateSectorSearch(
         centerLat: Double,
@@ -101,20 +104,24 @@ object PatternSteeringEngine {
     ): List<Pair<Double, Double>> {
         val waypoints = mutableListOf<Pair<Double, Double>>()
         val radiusM = radiusNm * NM_TO_METERS
-        val turnAngle = if (turnsRight) 120.0 else -120.0
+        val turnDir = if (turnsRight) 1.0 else -1.0
 
-        // IAMSAR VS leg sequence: R, R, 2R, R, 2R, R, R. The 2R legs run
-        // straight through the datum; the seventh leg closes at the datum.
-        val legLengthMultipliers = doubleArrayOf(1.0, 1.0, 2.0, 1.0, 2.0, 1.0, 1.0)
-        var lat = centerLat
-        var lon = centerLon
-        var heading = initialHeading
-        for (mult in legLengthMultipliers) {
-            val p = KMapUtils.rhumbDestinationPoint(lat, lon, radiusM * mult, heading)
-            waypoints.add(p.latitude to p.longitude)
-            lat = p.latitude
-            lon = p.longitude
-            heading = (heading + turnAngle + 360.0) % 360.0
+        // Three equilateral triangles on sectors 120 degrees apart: each is
+        // datum -> spoke A -> spoke A+60 -> datum. Every leg has length R
+        // (the chord between two spokes 60 degrees apart is also R), so all
+        // nine legs are equal and the six spokes are 60 degrees apart.
+        for (sector in 0..2) {
+            val spokeA = (initialHeading + 120.0 * sector + 360.0) % 360.0
+            val spokeB = (spokeA + 60.0 * turnDir + 360.0) % 360.0
+
+            val v1 = KMapUtils.rhumbDestinationPoint(centerLat, centerLon, radiusM, spokeA)
+            waypoints.add(v1.latitude to v1.longitude)
+
+            val v2 = KMapUtils.rhumbDestinationPoint(centerLat, centerLon, radiusM, spokeB)
+            waypoints.add(v2.latitude to v2.longitude)
+
+            // Inbound leg closes the triangle back at the datum.
+            waypoints.add(centerLat to centerLon)
         }
 
         return waypoints

@@ -288,7 +288,17 @@ class AnchorWatchMapLayer(context: Context) : OsmandMapLayer(context) {
         val lat = state?.latitude ?: app.locationProvider.lastKnownLocation?.latitude ?: return
         val lon = state?.longitude ?: app.locationProvider.lastKnownLocation?.longitude ?: return
 
-        val cogDeg = state?.courseOverGroundTrue ?: state?.headingMagnetic ?: app.locationProvider.lastKnownLocation?.bearing?.toDouble() ?: 0.0
+        // MarineState course/heading values are radians; the Android
+        // Location bearing fallback is already degrees. Using the raw
+        // radian value as degrees drew the drift cone toward a bogus
+        // near-north bearing (for example a 90-degree course became 1.57).
+        val cogRad = state?.courseOverGroundTrue ?: state?.headingMagnetic
+        val fallbackBearing = app.locationProvider.lastKnownLocation?.bearing?.toDouble()
+        val cogDeg = when {
+            cogRad != null -> Math.toDegrees(cogRad)
+            fallbackBearing != null -> fallbackBearing
+            else -> 0.0
+        }
         val sogMps = (state?.speedOverGround ?: app.locationProvider.lastKnownLocation?.speed?.toDouble() ?: 0.0).coerceAtLeast(0.25)
 
         val startX = tileBox.getPixXFromLatLon(lat, lon)
@@ -302,8 +312,8 @@ class AnchorWatchMapLayer(context: Context) : OsmandMapLayer(context) {
         val leftBearing = (cogDeg - spreadAngleDeg + 360.0) % 360.0
         val rightBearing = (cogDeg + spreadAngleDeg) % 360.0
 
-        val leftDest = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, leftBearing, dist15m)
-        val rightDest = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, rightBearing, dist15m)
+        val leftDest = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, dist15m, leftBearing)
+        val rightDest = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, dist15m, rightBearing)
 
         val leftX = tileBox.getPixXFromLatLon(leftDest.latitude, leftDest.longitude)
         val leftY = tileBox.getPixYFromLatLon(leftDest.latitude, leftDest.longitude)
@@ -325,9 +335,9 @@ class AnchorWatchMapLayer(context: Context) : OsmandMapLayer(context) {
 
         for (i in milestoneSeconds.indices) {
             val dist = sogMps * milestoneSeconds[i]
-            val centerDest = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, cogDeg, dist)
-            val leftM = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, leftBearing, dist)
-            val rightM = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, rightBearing, dist)
+            val centerDest = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, dist, cogDeg)
+            val leftM = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, dist, leftBearing)
+            val rightM = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, dist, rightBearing)
 
             val lx = tileBox.getPixXFromLatLon(leftM.latitude, leftM.longitude)
             val ly = tileBox.getPixYFromLatLon(leftM.latitude, leftM.longitude)
@@ -356,8 +366,11 @@ class AnchorWatchMapLayer(context: Context) : OsmandMapLayer(context) {
         val centerY = tileBox.getPixYFromLatLon(lat, lon)
         val density = tileBox.density
 
-        // Estimate pixel radius by projecting a point 'radius' meters North
-        val northLatLon = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, 0.0, radius.toDouble())
+        // Estimate pixel radius by projecting a point 'radius' meters North.
+        // MapUtils.rhumbDestinationPoint takes (distance, bearing): the old
+        // call passed (0.0, radius), projecting a point 0 meters away and
+        // collapsing every anchor-watch circle to a zero pixel radius.
+        val northLatLon = net.osmand.util.MapUtils.rhumbDestinationPoint(lat, lon, radius.toDouble(), 0.0)
         val northY = tileBox.getPixYFromLatLon(northLatLon.latitude, northLatLon.longitude)
         val pixRadius = abs(centerY - northY)
 
