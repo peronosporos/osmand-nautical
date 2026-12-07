@@ -16,6 +16,18 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
 
+/**
+ * Minimal HTTP server that mirrors live telemetry to a berth-side display.
+ *
+ * Threat model (EB18-02): the socket binds all interfaces by design (the
+ * whole point is reading the dashboard from another device on the same
+ * boat/LAN) and the traffic is plain HTTP, so confidentiality against a
+ * hostile MITM network is explicitly out of scope. What IS in scope:
+ * casual reading by other devices on the LAN. Every request must therefore
+ * carry this server's access token as a ?token= query parameter; the token
+ * is generated once, persisted, and travels inside the URL that
+ * getServerUrl() hands to the HUD for display.
+ */
 class NauticalRemoteServer(
     private val app: OsmandApplication,
     val port: Int = 8080
@@ -25,6 +37,18 @@ class NauticalRemoteServer(
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     var isRunning = false
         private set
+
+    private val accessToken: String by lazy {
+        val prop = app.settings.getCustomRenderProperty("nauticalRemoteAccessToken", "")
+        val existing = prop.get()
+        if (existing.length >= 16) {
+            existing
+        } else {
+            val token = java.util.UUID.randomUUID().toString().replace("-", "")
+            prop.set(token)
+            token
+        }
+    }
 
     fun start() {
         if (isRunning) return
@@ -67,7 +91,9 @@ class NauticalRemoteServer(
 
     fun getServerUrl(context: Context): String {
         val ip = getLocalIpAddress(context)
-        return "http://$ip:$port"
+        // The token rides in the URL query so the dashboard page and its
+        // telemetry fetches pass the gate in handleClient.
+        return "http://$ip:$port/?token=$accessToken"
     }
 
     private fun getLocalIpAddress(context: Context): String {
@@ -90,9 +116,25 @@ class NauticalRemoteServer(
                 val reader = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
                 val line = reader.readLine() ?: return
                 val parts = line.split(" ")
-                val path = if (parts.size > 1) parts[1] else "/"
+                val rawPath = if (parts.size > 1) parts[1] else "/"
+                val path = rawPath.substringBefore('?')
+                val query = rawPath.substringAfter('?', "")
+                val token = query.split('&')
+                    .map { it.split('=', limit = 2) }
+                    .firstOrNull { it.first() == "token" }
+                    ?.getOrNull(1)
 
                 val output = s.getOutputStream()
+                // EB18-02: token gate for every response (dashboard and
+                // telemetry alike); wrong or missing tokens get 401.
+                if (token == null || !java.security.MessageDigest.isEqual(
+                        accessToken.toByteArray(Charsets.UTF_8),
+                        token.toByteArray(Charsets.UTF_8)
+                    )
+                ) {
+                    serveUnauthorized(output)
+                    return
+                }
                 when {
                     path == "/api/telemetry" -> serveTelemetry(output)
                     else -> serveDashboard(output)
@@ -101,6 +143,17 @@ class NauticalRemoteServer(
                 // Connection closed or interrupted
             }
         }
+    }
+
+    private fun serveUnauthorized(output: OutputStream) {
+        val body = "401 Unauthorized: open the URL shown by the HUD (it carries the access token)".toByteArray(Charsets.UTF_8)
+        val header = "HTTP/1.1 401 Unauthorized\r\n" +
+                "Content-Type: text/plain; charset=UTF-8\r\n" +
+                "Content-Length: ${body.size}\r\n" +
+                "Connection: close\r\n\r\n"
+        output.write(header.toByteArray(Charsets.UTF_8))
+        output.write(body)
+        output.flush()
     }
 
     private fun serveDashboard(output: OutputStream) {
@@ -246,7 +299,7 @@ class NauticalRemoteServer(
                 <script>
                     async function updateTelemetry() {
                         try {
-                            const res = await fetch('/api/telemetry');
+                            const res = await fetch('/api/telemetry' + location.search);
                             const data = await res.json();
                             const num1 = (v) => v == null ? '--' : v.toFixed(1);
                             const deg = (v) => v == null ? '--' : Math.round(v) + '°';

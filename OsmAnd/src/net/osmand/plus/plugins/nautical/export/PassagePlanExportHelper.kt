@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import androidx.core.content.FileProvider
 import net.osmand.plus.OsmandApplication
+import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.routing.model.OptimalRouteResult
 import java.io.File
@@ -75,12 +76,16 @@ object PassagePlanExportHelper {
         val currentSet = state?.setTrue?.let { Math.toDegrees(it) } ?: 0.0
         sb.appendLine(String.format(Locale.US, "• Current Chart Datum Tide Height: %.2f m", tideHeight))
         sb.appendLine(String.format(Locale.US, "• Ambient Tidal Stream: %.2f kn @ %03.0f°T", currentDrift * 1.94384, currentSet))
-        sb.appendLine("• Required Under-Keel Clearance (UKC) Margin: 1.0 m")
+        // EB9-01: these margins are planning defaults, not vessel-specific
+        // computed values; the manifest labels them as estimates instead of
+        // presenting boilerplate as fact. The clearance line at least derives
+        // from the vessel's own configured air draft.
+        sb.appendLine("• Required Under-Keel Clearance (UKC) Margin: 1.0 m (default planning value)")
         sb.appendLine()
 
         sb.appendLine("3. CHARTED HAZARDS & MINIMUM CLEARANCES")
         sb.appendLine("--------------------------------------------------------------------------------")
-        sb.appendLine("• Overhead Bridge / Power Cable Safety Margin: +1.5m above mast air draft")
+        sb.appendLine("• Overhead Bridge / Power Cable Clearance: mast air draft ${mastHeight}m + 1.5m safety margin (default)")
         sb.appendLine("• S-57 Depth Safety Contours: Active safety depth contour monitored along corridor")
         sb.appendLine("• Traffic Separation Schemes: Comply with COLREGS Rule 10 across all lanes")
         sb.appendLine()
@@ -97,9 +102,9 @@ object PassagePlanExportHelper {
         sb.appendLine("--------------------------------------------------------------------------------")
         val estimatedFuelLiters = route.totalTimeHours * 3.5 // Approx 3.5 L/h baseline
         val contingencyFuelLiters = estimatedFuelLiters * 1.25 // 25% safety reserve
-        sb.appendLine(String.format(Locale.US, "• Estimated Engine Fuel Required: %.1f Liters", estimatedFuelLiters))
-        sb.appendLine(String.format(Locale.US, "• Required Fuel with 25%% Reserve: %.1f Liters", contingencyFuelLiters))
-        sb.appendLine("• Minimum Battery Autonomy Buffer: 6.0 Hours")
+        sb.appendLine(String.format(Locale.US, "• Estimated Engine Fuel Required: %.1f Liters (planning estimate at a default 3.5 L/h consumption)", estimatedFuelLiters))
+        sb.appendLine(String.format(Locale.US, "• Required Fuel with 25%% Reserve: %.1f Liters (default planning reserve)", contingencyFuelLiters))
+        sb.appendLine("• Minimum Battery Autonomy Buffer: 6.0 Hours (default planning value)")
         sb.appendLine("================================================================================")
         sb.appendLine("                       END OF PASSAGE PLAN MANIFEST")
         sb.appendLine("================================================================================")
@@ -107,7 +112,7 @@ object PassagePlanExportHelper {
         return sb.toString()
     }
 
-    fun generatePassagePlanGpx(route: OptimalRouteResult): String {
+    fun generatePassagePlanGpx(route: OptimalRouteResult, app: OsmandApplication): String {
         val sb = StringBuilder()
         sb.appendLine("""<?xml version="1.0" encoding="UTF-8"?>""")
         sb.appendLine("""<gpx version="1.1" creator="OsmAnd Nautical Passage Planner" xmlns="http://www.topografix.com/GPX/1/1">""")
@@ -117,6 +122,14 @@ object PassagePlanExportHelper {
         sb.appendLine("  </metadata>")
         sb.appendLine("  <rte>")
         sb.appendLine("    <name>Passage Route</name>")
+        // EB9-02: the departure point is the first leg's FROM, matching
+        // GpxStreamer.exportRouteGpx (which always emits the start point);
+        // the previous export began one waypoint late.
+        route.legs.firstOrNull()?.let { first ->
+            sb.appendLine(String.format(Locale.US, """    <rtept lat="%.6f" lon="%.6f">""", first.from.latitude, first.from.longitude))
+            sb.appendLine("      <name>${xmlEscape(app.getString(R.string.nautical_gpx_start))}</name>")
+            sb.appendLine("    </rtept>")
+        }
         for (leg in route.legs) {
             sb.appendLine(String.format(Locale.US, """    <rtept lat="%.6f" lon="%.6f">""", leg.to.latitude, leg.to.longitude))
             sb.appendLine(String.format(Locale.US, "      <name>WPT %d</name>", leg.legNumber))
@@ -128,12 +141,26 @@ object PassagePlanExportHelper {
         return sb.toString()
     }
 
+    /**
+     * Minimal XML escaping for text content. Every interpolated value is
+     * currently numeric or a fixed literal, but the start point name is a
+     * localized resource string and future edits may add user-entered text,
+     * so the hand-rolled GPX escapes instead of relying on that accident
+     * (EB9-02).
+     */
+    private fun xmlEscape(s: String): String = s
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&apos;")
+
     fun sharePassagePlan(activity: Activity, route: OptimalRouteResult, format: ExportFormat) {
         val app = activity.application as? OsmandApplication ?: return
         val content = if (format == ExportFormat.TEXT) {
             generateSolasPassagePlanText(route, app)
         } else {
-            generatePassagePlanGpx(route)
+            generatePassagePlanGpx(route, app)
         }
 
         val filename = if (format == ExportFormat.TEXT) "PassagePlan_${System.currentTimeMillis()}.txt" else "PassagePlan_${System.currentTimeMillis()}.gpx"

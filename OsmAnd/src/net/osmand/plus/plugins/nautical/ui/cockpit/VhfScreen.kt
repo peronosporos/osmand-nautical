@@ -22,6 +22,8 @@ import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.engine.AisSortMode
 import net.osmand.plus.plugins.nautical.engine.AisTargetSummary
+import net.osmand.plus.plugins.nautical.ui.AisThreatClassifier
+import net.osmand.plus.plugins.nautical.ui.AisThreatLevel
 import java.util.Locale
 
 /**
@@ -74,14 +76,22 @@ class VhfScreen(private val app: OsmandApplication) : CockpitScreen {
         scope = null
     }
 
-    private fun isThreat(t: AisTargetSummary): Boolean =
-        (t.cpaNm ?: Double.MAX_VALUE) < 1.0 && (t.tcpaSec ?: -1.0) > 0
-
-    private fun isCaution(t: AisTargetSummary): Boolean =
-        !isThreat(t) && (
-            ((t.cpaNm ?: Double.MAX_VALUE) < 2.0 && (t.tcpaSec ?: -1.0) > 0) ||
-                ((t.sogKnots ?: 0.0) > 0.5 && t.rangeMeters < 3704.0)
-            )
+    // EB17-01: level comes from the shared classifier driven by the user's
+    // configured CPA warning distance, and the danger verdict from the
+    // manager's isDangerous flag (computed via AisCpaThreatRules). The
+    // previous hardcoded 1.0/2.0 NM bands could disagree with the target
+    // list, the danger banner and the alarms on the same target.
+    private fun threatLevel(t: AisTargetSummary): AisThreatLevel {
+        val warningDistNm = NauticalPlugin.getInstance()?.aisCpaWarningDistance?.get()?.toDouble() ?: 1.0
+        return AisThreatClassifier.classify(
+            isCpaDanger = t.isDangerous,
+            cpaNm = t.cpaNm,
+            tcpaSeconds = t.tcpaSec,
+            sogKnots = t.sogKnots,
+            rangeMeters = t.rangeMeters,
+            cpaWarningDistanceNm = warningDistNm
+        )
+    }
 
     private fun renderTargets() {
         val container = listContainer ?: return
@@ -105,10 +115,10 @@ class VhfScreen(private val app: OsmandApplication) : CockpitScreen {
         }
 
         targets.take(MAX_ROWS).forEach { t ->
-            val color = when {
-                isThreat(t) -> ContextCompat.getColor(app, R.color.nautical_cockpit_stage_danger)
-                isCaution(t) -> ContextCompat.getColor(app, R.color.nautical_cockpit_stage_caution)
-                else -> if (night) ContextCompat.getColor(app, R.color.nautical_cockpit_night_ok) else ContextCompat.getColor(app, R.color.nautical_cockpit_day_ok)
+            val color = when (threatLevel(t)) {
+                AisThreatLevel.DANGER -> ContextCompat.getColor(app, R.color.nautical_cockpit_stage_danger)
+                AisThreatLevel.CAUTION -> ContextCompat.getColor(app, R.color.nautical_cockpit_stage_caution)
+                AisThreatLevel.SAFE -> if (night) ContextCompat.getColor(app, R.color.nautical_cockpit_night_ok) else ContextCompat.getColor(app, R.color.nautical_cockpit_day_ok)
             }
             val row = LinearLayout(app).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -159,13 +169,13 @@ class VhfScreen(private val app: OsmandApplication) : CockpitScreen {
         return "$rangeBearing · $sog"
     }
 
-    private fun verdictLabel(t: AisTargetSummary): String = when {
-        isThreat(t) -> app.getString(
+    private fun verdictLabel(t: AisTargetSummary): String = when (threatLevel(t)) {
+        AisThreatLevel.DANGER -> app.getString(
             R.string.nautical_cockpit_vhf_threat,
             String.format(Locale.US, "%.1f", t.cpaNm ?: 0.0)
         )
-        isCaution(t) -> app.getString(R.string.nautical_cockpit_vhf_caution)
-        else -> app.getString(R.string.nautical_cockpit_vhf_clear)
+        AisThreatLevel.CAUTION -> app.getString(R.string.nautical_cockpit_vhf_caution)
+        AisThreatLevel.SAFE -> app.getString(R.string.nautical_cockpit_vhf_clear)
     }
 
     private fun dp(v: Int): Int = (v * app.resources.displayMetrics.density).toInt()
