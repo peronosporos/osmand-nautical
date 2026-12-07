@@ -96,20 +96,20 @@ class CapabilityManager(@Suppress("unused") private val app: OsmandApplication) 
                 val hasDerivedData = enabledPluginIds.contains("signalk-derived-data") || hasPath(vesselData, "navigation.trueWindDirection")
                 val hasPolarPerformance = enabledPluginIds.contains("signalk-polar-performance") || hasPath(vesselData, "performance.polarSpeedRatio")
                 
-                val hasDeadMansSwitch = enabledPluginIds.contains("signalk-dead-mans-switch") || hasPath(vesselData, "notifications.safety.watchdog")
+                val hasDeadMansSwitch = enabledPluginIds.contains("signalk-dead-mans-switch") || hasSubtree(vesselData, "notifications.safety.watchdog")
                 val hasAisPrioritizer = enabledPluginIds.contains("signalk-ais-target-prioritizer")
                 val hasWaterwayAlerts = enabledPluginIds.contains("vaarweginformatie-blocked") || enabledPluginIds.contains("signalk-avurnav")
                 val hasForwardWatch = enabledPluginIds.contains("signalk-forward-watch")
                 val hasWindshift = enabledPluginIds.contains("@jwallinder/windshift")
-                val hasRiggingLoad = enabledPluginIds.contains("signalk-cyclops-gateway") || hasPath(vesselData, "rigging.loads")
+                val hasRiggingLoad = enabledPluginIds.contains("signalk-cyclops-gateway") || hasSubtree(vesselData, "rigging.loads")
 
                 val hasAnchorAlarm = enabledPluginIds.contains("signalk-anchor-alarm") || hasPath(vesselData, "steering.anchor")
-                val hasAutopilot = enabledPluginIds.contains("signalk-autopilot") || enabledPluginIds.contains("pypilot") || hasPath(vesselData, "steering.autopilot")
+                val hasAutopilot = enabledPluginIds.contains("signalk-autopilot") || enabledPluginIds.contains("pypilot") || hasSubtree(vesselData, "steering.autopilot")
                 val hasLogging = hasHistory || enabledPluginIds.contains("signalk-data-logger")
                 val hasCloud = enabledPluginIds.contains("signalk-cloud")
                 val hasGeofencing = enabledPluginIds.contains("signalk-boundaries")
-                val hasAlarms = enabledPluginIds.contains("signalk-alarm-handler") || hasPath(vesselData, "notifications")
-                val hasElectrical = enabledPluginIds.contains("signalk-victron") || enabledPluginIds.contains("signalk-venus-plugin") || hasPath(vesselData, "electrical")
+                val hasAlarms = enabledPluginIds.contains("signalk-alarm-handler") || hasSubtree(vesselData, "notifications")
+                val hasElectrical = enabledPluginIds.contains("signalk-victron") || enabledPluginIds.contains("signalk-venus-plugin") || hasSubtree(vesselData, "electrical")
                 val hasSignalKTides = enabledPluginIds.contains("signalk-tides") || hasPath(vesselData, "environment.tide")
                 
                 val hasCharts = enabledPluginIds.contains("signalk-charts-plugin") || enabledPluginIds.contains("signalk-charts-provider-simple")
@@ -180,7 +180,7 @@ class CapabilityManager(@Suppress("unused") private val app: OsmandApplication) 
                     hasDigitalSwitching = enabledPluginIds.any { switchingPlugins.contains(it) },
                     hasTacticalRacing = enabledPluginIds.any { racingPlugins.contains(it) },
                     hasEnvironmentSensors = enabledPluginIds.any { sensorPlugins.contains(it) },
-                    hasTankManagement = enabledPluginIds.any { tankPlugins.contains(it) } || hasPath(vesselData, "tanks"),
+                    hasTankManagement = enabledPluginIds.any { tankPlugins.contains(it) } || hasSubtree(vesselData, "tanks"),
                     hasMediaControl = enabledPluginIds.any { mediaPlugins.contains(it) },
                     hasChecklists = hasChecklists,
                     hasAiBridge = hasAiBridge
@@ -223,5 +223,23 @@ class CapabilityManager(@Suppress("unused") private val app: OsmandApplication) 
         }
         // Check if value exists at the leaf
         return (current as? Map<*, *>)?.containsKey("value") == true
+    }
+
+    /**
+     * Interior-node probe: the path only has to EXIST. Used for container
+     * paths ("notifications", "electrical", "tanks", "rigging.loads",
+     * "steering.autopilot", "notifications.safety.watchdog") whose subtree
+     * holds per-instance children and never carries a "value" key at the
+     * probed node, so hasPath() could never return true for them and those
+     * probes were dead.
+     */
+    private fun hasSubtree(tree: Map<String, Any>, path: String): Boolean {
+        val parts = path.split(".")
+        var current: Any? = tree
+        for (part in parts) {
+            current = (current as? Map<*, *>)?.get(part)
+            if (current == null) return false
+        }
+        return true
     }
 }

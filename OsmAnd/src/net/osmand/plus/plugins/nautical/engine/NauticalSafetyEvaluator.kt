@@ -13,6 +13,14 @@ class NauticalSafetyEvaluator(
     private val app: OsmandApplication,
     private val safetyAlertService: NauticalSafetyAlertService?
 ) {
+    /**
+     * One S57 helper for the component's lifetime. S57SqliteHelper extends
+     * SQLiteOpenHelper, so every construction opens a fresh database handle
+     * that this class never closed; evaluateVesselSafety() runs on every
+     * marine-state emission (about 1 Hz), leaking open handles at sea.
+     */
+    private val s57Helper by lazy { net.osmand.plus.plugins.nautical.s57.S57SqliteHelper(app) }
+
     var isConnectionLostAlertActive = false
         internal set
 
@@ -62,7 +70,7 @@ class NauticalSafetyEvaluator(
     ) {
         val lat = state.latitude ?: return
         val lon = state.longitude ?: return
-        val dbHelper = net.osmand.plus.plugins.nautical.s57.S57SqliteHelper(app)
+        val dbHelper = s57Helper
         val delta = 0.01 // ~0.5 NM
         val features = try {
             dbHelper.queryFeatures(lat - delta, lat + delta, lon - delta, lon + delta, listOf("MARCUL", "FSHRES", "INSRCT"), limit = 10)
@@ -113,7 +121,7 @@ class NauticalSafetyEvaluator(
     ) {
         val lat = state.latitude ?: return
         val lon = state.longitude ?: return
-        val dbHelper = net.osmand.plus.plugins.nautical.s57.S57SqliteHelper(app)
+        val dbHelper = s57Helper
         val delta = 0.02 // ~1.0 NM
         val features = try {
             dbHelper.queryFeatures(lat - delta, lat + delta, lon - delta, lon + delta, listOf("MIPARE", "RESARE", "EXEZNE"), limit = 10)
@@ -150,7 +158,7 @@ class NauticalSafetyEvaluator(
     ) {
         val anchorLat = app.settings.NAUTICAL_ANCHOR_LAT.get().takeIf { it != 0.0 } ?: state.latitude ?: return
         val anchorLon = app.settings.NAUTICAL_ANCHOR_LON.get().takeIf { it != 0.0 } ?: state.longitude ?: return
-        val dbHelper = net.osmand.plus.plugins.nautical.s57.S57SqliteHelper(app)
+        val dbHelper = s57Helper
         val delta = 0.005 // ~0.25 NM
         val hazards = try {
             dbHelper.queryFeatures(anchorLat - delta, anchorLat + delta, anchorLon - delta, anchorLon + delta, listOf("CBLSUB", "PIPSUB"), limit = 10)
@@ -192,7 +200,7 @@ class NauticalSafetyEvaluator(
         // due north through the lane.
         val cogRad = state.courseOverGroundTrue ?: state.headingTrue ?: return
         val cogDeg = Math.toDegrees(cogRad)
-        val dbHelper = net.osmand.plus.plugins.nautical.s57.S57SqliteHelper(app)
+        val dbHelper = s57Helper
         val delta = 0.015
         val tssFeatures = try {
             dbHelper.queryFeatures(lat - delta, lat + delta, lon - delta, lon + delta, listOf("TSELNE", "TSSRON", "TWSVIN", "TSS"), limit = 20)
@@ -237,7 +245,7 @@ class NauticalSafetyEvaluator(
     ) {
         val lat = state.latitude ?: return
         val lon = state.longitude ?: return
-        val dbHelper = net.osmand.plus.plugins.nautical.s57.S57SqliteHelper(app)
+        val dbHelper = s57Helper
         val nearbyFeatures = try {
             dbHelper.queryFeatures(lat - 0.02, lat + 0.02, lon - 0.02, lon + 0.02, listOf("BRIDGE", "CBLOHD"), limit = 50)
         } catch (e: Exception) {
@@ -496,7 +504,7 @@ class NauticalSafetyEvaluator(
         val totalDistanceNm = 1.0
         val numSamples = 20
 
-        val dbHelper = net.osmand.plus.plugins.nautical.s57.S57SqliteHelper(app)
+        val dbHelper = s57Helper
         var minClearance: Double? = null
 
         for (i in 0..numSamples) {

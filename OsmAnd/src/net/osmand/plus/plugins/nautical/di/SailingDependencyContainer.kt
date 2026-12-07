@@ -109,7 +109,11 @@ object SailingDependencyContainer {
 
         val serverIp = app.settings.NAUTICAL_SERVER_IP.get()
         if (serverIp.isNotEmpty()) {
-            val baseUrl = "http://$serverIp:${app.settings.NAUTICAL_SERVER_PORT.get()}"
+            // Mirror AutopilotController.buildVesselUrl(): honor the secure-connection
+            // setting, otherwise polar REST fetches go to http:// against an
+            // https-only server and fail (or silently downgrade).
+            val protocol = if (app.settings.NAUTICAL_USE_SECURE_CONNECTION.get()) "https" else "http"
+            val baseUrl = "$protocol://$serverIp:${app.settings.NAUTICAL_SERVER_PORT.get()}"
             performanceRepository = SailingPerformanceRepository(broker, okHttpClient, baseUrl)
         } else {
             log.warn("Nautical server IP is not configured, skipping SailingPerformanceRepository initialization")

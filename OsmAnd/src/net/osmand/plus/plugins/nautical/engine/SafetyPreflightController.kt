@@ -7,13 +7,13 @@ import net.osmand.plus.OsmandApplication
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * SafetyPreflightController enforces a 3-second pre-flight verification pass before any maneuver
- * transitions from ARMED to EXECUTING:
- * - Battery voltage check
- * - AIS target track check (no CPA threat within 5 minutes)
- * - Autopilot connection and hydraulic/motor feedback
- * - Wind/depth data freshness (< 1.5 seconds)
- * - Engine State verification for power maneuvers (Docking, Mooring, Med-Mooring require engine RPM > 0)
+ * SafetyPreflightController runs a pre-flight verification pass (1.5 seconds
+ * stationary, 3 seconds underway, skipped for MOB emergencies) before any
+ * maneuver transitions from ARMED to EXECUTING:
+ * - Engine state verification for power maneuvers (docking, mooring, med-mooring require engine RPM > 0)
+ * - Autopilot connection check
+ * - AIS CPA threat check (no target with CPA < 0.8 NM and TCPA within 5 minutes)
+ * - Data freshness check (latest sensor timestamp within 3.0 seconds)
  */
 class SafetyPreflightController(
     private val app: OsmandApplication,
