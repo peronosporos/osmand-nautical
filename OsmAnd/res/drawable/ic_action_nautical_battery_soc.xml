@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Battery Body -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:pathData="M4,8H18V16H4V8ZM18,10H20V14H18" />
+    <!-- SoC Bars -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M6,10H8V14H6V10ZM10,10H12V14H10V10ZM14,10H16V14H14V10Z" />
+</vector>
