@@ -131,6 +131,11 @@ class NauticalAudioArbiter private constructor(private val app: OsmandApplicatio
                     } catch (_: Exception) {}
                 }
                 AudioManager.AUDIOFOCUS_LOSS -> {
+                    // Permanent focus loss ends all alarms: without clearing the
+                    // queue they stay "active" with no playback, isEmergencyActive()
+                    // stays true, the raised alarm volume is never restored and new
+                    // dispatches are suppressed by zombie queue entries.
+                    activeAlarmQueue.clear()
                     stopAlarmInternal(null)
                 }
             }
