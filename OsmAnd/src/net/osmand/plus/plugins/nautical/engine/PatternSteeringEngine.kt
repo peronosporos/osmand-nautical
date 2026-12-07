@@ -81,8 +81,16 @@ object PatternSteeringEngine {
     }
 
     /**
-     * Generates a Sector Search (Williamson-style) pattern.
-     * Standard IAMSAR: 3 sectors, 9 legs total, 120° turns.
+     * Generates an IAMSAR Sector Search (VS) pattern.
+     * Geometry per the IAMSAR manual: every turn is 120 degrees (normally to
+     * starboard) and the leg lengths alternate R, R, 2R, R, 2R, R, R, so the
+     * 7-leg cycle passes through the datum twice and sweeps the full circle
+     * on six spokes. If the object is not found, the cycle is repeated with
+     * the second set of legs falling half-way between the first set (call
+     * again with initialHeading rotated by 30 degrees).
+     * The previous implementation drew three equilateral triangles rotated
+     * by 30 degrees, which covered only a 120-degree wedge and never
+     * crossed the datum.
      */
     fun generateSectorSearch(
         centerLat: Double,
@@ -93,29 +101,22 @@ object PatternSteeringEngine {
     ): List<Pair<Double, Double>> {
         val waypoints = mutableListOf<Pair<Double, Double>>()
         val radiusM = radiusNm * NM_TO_METERS
-        
         val turnAngle = if (turnsRight) 120.0 else -120.0
-        val sectorOffset = if (turnsRight) 30.0 else -30.0
 
-        // 3 sectors, each with 3 legs
-        for (i in 0 until 3) {
-            val sectorInitialHeading = (initialHeading + i * sectorOffset + 360) % 360
-            
-            // Leg 1: Outward from center
-            val p1 = KMapUtils.rhumbDestinationPoint(centerLat, centerLon, radiusM, sectorInitialHeading)
-            waypoints.add(p1.latitude to p1.longitude)
-            
-            // Turn 120 degrees
-            val heading2 = (sectorInitialHeading + turnAngle + 360) % 360
-            
-            // Leg 2: Cross leg
-            val p2 = KMapUtils.rhumbDestinationPoint(p1.latitude, p1.longitude, radiusM, heading2)
-            waypoints.add(p2.latitude to p2.longitude)
-            
-            // Leg 3: Return to center
-            waypoints.add(centerLat to centerLon)
+        // IAMSAR VS leg sequence: R, R, 2R, R, 2R, R, R. The 2R legs run
+        // straight through the datum; the seventh leg closes at the datum.
+        val legLengthMultipliers = doubleArrayOf(1.0, 1.0, 2.0, 1.0, 2.0, 1.0, 1.0)
+        var lat = centerLat
+        var lon = centerLon
+        var heading = initialHeading
+        for (mult in legLengthMultipliers) {
+            val p = KMapUtils.rhumbDestinationPoint(lat, lon, radiusM * mult, heading)
+            waypoints.add(p.latitude to p.longitude)
+            lat = p.latitude
+            lon = p.longitude
+            heading = (heading + turnAngle + 360.0) % 360.0
         }
-        
+
         return waypoints
     }
 

@@ -13,6 +13,14 @@ class NauticalModeAutoSwitchManager(
     private val dataBroker: SignalKDataBroker
 ) {
     private val log = PlatformUtil.getLog(NauticalModeAutoSwitchManager::class.java)
+    /**
+     * One S57 helper for the manager's lifetime. S57SqliteHelper extends
+     * SQLiteOpenHelper, so every construction opens a fresh database handle
+     * that was never closed; this manager re-queries S57 on every
+     * marine-state emission (about 1 Hz), leaking open handles at sea.
+     */
+    private val s57Helper by lazy { net.osmand.plus.plugins.nautical.s57.S57SqliteHelper(app) }
+
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     private var lowSpeedStartTime: Long = 0L
@@ -47,7 +55,7 @@ class NauticalModeAutoSwitchManager(
         val lon = state.longitude ?: return
         val now = System.currentTimeMillis()
 
-        val dbHelper = net.osmand.plus.plugins.nautical.s57.S57SqliteHelper(app)
+        val dbHelper = s57Helper
         val delta = 0.02 // ~1.0 NM
 
         // 1. Check Harbor / Port boundary proximity (< 1.0 NM)

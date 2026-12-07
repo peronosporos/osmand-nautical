@@ -11,8 +11,10 @@ import java.util.Locale
 
 /**
  * AlarmPriorityManager enforces strict safety hierarchy:
- * If TCPA < 3 minutes and CPA < 0.5 NM, it pauses non-critical maneuver TTS announcements
- * and triggers high-priority AIS collision warnings, providing visual/audio override.
+ * When TCPA and CPA cross the configurable AIS warning thresholds
+ * (NAUTICAL_AIS_CPA_WARNING_TIME and NAUTICAL_AIS_CPA_WARNING_DISTANCE),
+ * it pauses non-critical maneuver TTS announcements and triggers
+ * high-priority AIS collision warnings, providing visual/audio override.
  */
 class AlarmPriorityManager(
     private val app: OsmandApplication,
