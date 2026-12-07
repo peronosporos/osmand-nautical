@@ -5,7 +5,6 @@ import net.osmand.plus.plugins.nautical.dr.ui.DeadReckoningMapLayer
 import net.osmand.plus.plugins.nautical.hazard.ui.DynamicHazardLayer
 import net.osmand.plus.plugins.nautical.hazard.ui.NavtexMapLayer
 import net.osmand.plus.plugins.nautical.laylines.ui.SailingLaylinesMapLayer
-import net.osmand.plus.plugins.nautical.map.layers.OceanographicGribMapLayer
 import net.osmand.plus.plugins.nautical.map.layers.WeatherRoutingMapLayer
 import net.osmand.plus.plugins.nautical.mob.ui.MobMapLayer
 import net.osmand.plus.plugins.nautical.raster.MarineRasterMapLayer
@@ -16,7 +15,6 @@ import net.osmand.plus.plugins.nautical.ui.anchor.AnchorWatchMapLayer
 class SailingMapLayerController(private val mapActivity: MapActivity, s57SpatialIndex: S57SpatialIndex? = null) {
 
     val laylinesLayer = SailingLaylinesMapLayer(mapActivity)
-    val gribLayer = OceanographicGribMapLayer(mapActivity)
     private val weatherRoutingLayer = WeatherRoutingMapLayer(mapActivity)
     val mobLayer = MobMapLayer(mapActivity)
     val drLayer = DeadReckoningMapLayer(mapActivity)
@@ -58,21 +56,19 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
             }
         }
 
-        // 4. GRIB Oceanographic Overlay (Z = 2.10f)
-        if (settings.NAUTICAL_SHOW_GRIB_OVERLAY.get()) {
-            if (!mapView.layers.contains(gribLayer)) mapView.addLayer(gribLayer, 2.10f)
-        } else {
-            mapView.removeLayer(gribLayer)
-        }
+        // GRIB (formerly block 4): single instance owned by NauticalLayerManager
+        // (module-gated, driven by GribTimeScrubberView / GribManagerBottomSheet).
+        // This controller's duplicate instance was removed; the display toggle
+        // now gates rendering inside OceanographicGribMapLayer.onDraw.
 
-        // 5. Weather Routing & Isochrones (Z = 3.10f)
+        // 4. Weather Routing & Isochrones (Z = 3.10f)
         if (weatherRoutingLayer.optimalRouteResult != null) {
             if (!mapView.layers.contains(weatherRoutingLayer)) mapView.addLayer(weatherRoutingLayer, 3.10f)
         } else {
             mapView.removeLayer(weatherRoutingLayer)
         }
 
-        // 6. Sailing Laylines & Dead Reckoning (Z = 3.20f)
+        // 5. Sailing Laylines & Dead Reckoning (Z = 3.20f)
         if (settings.NAUTICAL_SHOW_LAYLINES.get()) {
             if (!mapView.layers.contains(laylinesLayer)) mapView.addLayer(laylinesLayer, 3.20f)
         } else {
@@ -85,7 +81,7 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
             mapView.removeLayer(drLayer)
         }
 
-        // 7. Navtex & Hazards (Z = 4.10f)
+        // 6. Navtex & Hazards (Z = 4.10f)
         if (settings.NAVTEX_MAX_DISTANCE.get() > 0f) {
             if (!mapView.layers.contains(navtexLayer)) mapView.addLayer(navtexLayer, 4.10f)
         } else {
@@ -96,14 +92,14 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
             mapView.addLayer(hazardLayer, 4.10f)
         }
 
-        // 8. Anchor Watch (Z = 4.80f)
+        // 7. Anchor Watch (Z = 4.80f)
         if (settings.NAUTICAL_ANCHOR_LAT.get() != 0.0) {
             if (!mapView.layers.contains(anchorLayer)) mapView.addLayer(anchorLayer, 4.80f)
         } else {
             mapView.removeLayer(anchorLayer)
         }
 
-        // 9. MOB Emergency (Z = 5.50f)
+        // 8. MOB Emergency (Z = 5.50f)
         if (settings.NAUTICAL_MOB_ACTIVE.get()) {
             if (!mapView.layers.contains(mobLayer)) mapView.addLayer(mobLayer, 5.50f)
         } else {
@@ -116,7 +112,6 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
         mapView.removeLayer(rasterLayer)
         mapView.removeLayer(skPmtilesLayer)
         s57Layer?.let { mapView.removeLayer(it) }
-        mapView.removeLayer(gribLayer)
         mapView.removeLayer(laylinesLayer)
         mapView.removeLayer(weatherRoutingLayer)
         mapView.removeLayer(mobLayer)

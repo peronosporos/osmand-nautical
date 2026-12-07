@@ -76,13 +76,18 @@ class RadarMapLayer(
         ringPaint.alpha = (ringPaint.alpha * opacity).toInt()
         spokePaint.alpha = (spokePaint.alpha * opacity).toInt()
 
+        // Screen density is not a map scale: convert ring radii from meters to
+        // pixels via the tile box so rings track zoom (same idiom as
+        // NauticalMapLayer.getPixelsPerMeter).
+        val pixelsPerMeter = getPixelsPerMeter(tileBox, loc.latitude, loc.longitude)
+
         for (nm in ringsNm) {
-            val radiusPx = (tileBox.getPixDensity() * (nm * nmToMeters)).toFloat().coerceAtLeast(10f)
+            val radiusPx = (nm * nmToMeters * pixelsPerMeter).toFloat().coerceAtLeast(10f)
             canvas.drawCircle(cx, cy, radiusPx, ringPaint)
         }
 
         // Draw crosshair spokes
-        val maxRadius = (tileBox.getPixDensity() * (2.0 * nmToMeters)).toFloat().coerceAtLeast(20f)
+        val maxRadius = (2.0 * nmToMeters * pixelsPerMeter).toFloat().coerceAtLeast(20f)
         canvas.drawLine(cx - maxRadius, cy, cx + maxRadius, cy, spokePaint)
         canvas.drawLine(cx, cy - maxRadius, cx, cy + maxRadius, spokePaint)
 
@@ -117,5 +122,16 @@ class RadarMapLayer(
             }
         }
         return false
+    }
+
+    private fun getPixelsPerMeter(tileBox: RotatedTileBox, lat: Double, lon: Double): Float {
+        val px = tileBox.getPixXFromLatLon(lat, lon)
+        val py = tileBox.getPixYFromLatLon(lat, lon)
+        val latStep = 0.0001
+        val p2x = tileBox.getPixXFromLatLon(lat + latStep, lon)
+        val p2y = tileBox.getPixYFromLatLon(lat + latStep, lon)
+        val pxDist = kotlin.math.hypot((p2x - px).toDouble(), (p2y - py).toDouble())
+        val meterDist = net.osmand.util.MapUtils.getDistance(lat, lon, lat + latStep, lon)
+        return if (meterDist > 0) (pxDist / meterDist).toFloat() else 0f
     }
 }

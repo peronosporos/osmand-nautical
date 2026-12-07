@@ -95,7 +95,6 @@ internal class NauticalRouteOverlays(
         val lon = state.longitude ?: return
         val targetSpeed = state.polarTargetSpeed ?: return
         val currentSpeed = state.speedThroughWater ?: state.speedOverGround ?: 0.0
-        val twa = state.trueWindAngle ?: 0.0 // Bow-relative radians
 
         val centerX = tileBox.getPixXFromLatLon(lat, lon)
         val centerY = tileBox.getPixYFromLatLon(lat, lon)
@@ -119,8 +118,10 @@ internal class NauticalRouteOverlays(
                 val s2 = speeds[twsIdx][i]
                 val interpolatedSpeed = s1 + (s2 - s1) * twsFactor
                 
-                // Draw relative to boat heading
-                val drawAngle = state.headingTrue ?: (0.0 + angleRad)
+                // Draw relative to boat heading: the polar curve background must
+                // rotate by the heading; when no heading is known, keep the old
+                // heading-free fallback (bow angle from north).
+                val drawAngle = (state.headingTrue ?: 0.0) + angleRad
                 val px = centerX + (interpolatedSpeed * pixelsPerMs * sin(drawAngle)).toFloat()
                 val py = centerY - (interpolatedSpeed * pixelsPerMs * cos(drawAngle)).toFloat()
                 
