@@ -7,7 +7,6 @@ import net.osmand.plus.plugins.nautical.hazard.ui.NavtexMapLayer
 import net.osmand.plus.plugins.nautical.laylines.ui.SailingLaylinesMapLayer
 import net.osmand.plus.plugins.nautical.map.layers.WeatherRoutingMapLayer
 import net.osmand.plus.plugins.nautical.mob.ui.MobMapLayer
-import net.osmand.plus.plugins.nautical.raster.MarineRasterMapLayer
 import net.osmand.plus.plugins.nautical.s57.S57SpatialIndex
 import net.osmand.plus.plugins.nautical.s57.ui.S57MapLayer
 import net.osmand.plus.plugins.nautical.ui.anchor.AnchorWatchMapLayer
@@ -21,7 +20,7 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
     val anchorLayer = AnchorWatchMapLayer(mapActivity)
     val navtexLayer = NavtexMapLayer(mapActivity)
     val hazardLayer = DynamicHazardLayer(mapActivity)
-    val rasterLayer = MarineRasterMapLayer(mapActivity)
+    val localMbtilesLayer = net.osmand.plus.plugins.nautical.raster.LocalMbtilesLayer(mapActivity)
     val skPmtilesLayer = net.osmand.plus.plugins.nautical.raster.SignalKPmtilesLayer(mapActivity)
     val localPmtilesLayer = net.osmand.plus.plugins.nautical.raster.LocalPmtilesLayer(mapActivity)
     val s57Layer = s57SpatialIndex?.let { S57MapLayer(mapActivity, it) }
@@ -34,11 +33,13 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
         val mapView = mapActivity.mapView
         val settings = mapActivity.app.settings
 
-        // 1. Raster Charts (Z = 1.10f)
+        // 1. Raster Charts (Z = 1.10f): local MBTiles imports drawn by
+        // LocalMbtilesLayer (EB8-09); MarineRasterMapLayer never rendered
+        // a tile and is retired with RasterChartManager.
         if (settings.NAUTICAL_SHOW_RASTER_CHARTS.get()) {
-            if (!mapView.layers.contains(rasterLayer)) mapView.addLayer(rasterLayer, 1.10f)
+            if (!mapView.layers.contains(localMbtilesLayer)) mapView.addLayer(localMbtilesLayer, 1.10f)
         } else {
-            mapView.removeLayer(rasterLayer)
+            mapView.removeLayer(localMbtilesLayer)
         }
 
         // 2. PMTiles (Z = 1.20f server overlay, 1.15f local imports): one
@@ -113,7 +114,7 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
 
     fun unregisterLayers() {
         val mapView = mapActivity.mapView
-        mapView.removeLayer(rasterLayer)
+        mapView.removeLayer(localMbtilesLayer)
         mapView.removeLayer(skPmtilesLayer)
         mapView.removeLayer(localPmtilesLayer)
         s57Layer?.let { mapView.removeLayer(it) }
