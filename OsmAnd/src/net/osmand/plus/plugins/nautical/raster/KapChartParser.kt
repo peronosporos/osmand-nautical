@@ -9,13 +9,17 @@ import java.nio.charset.Charset
 class KapChartParser {
     private val log = PlatformUtil.getLog(KapChartParser::class.java)
 
+    // REF/n,pixel,line,lat,lon (pixel = x, line = y, per GDAL's BSB GCP scan).
+    data class KapRefPoint(val x: Double, val y: Double, val lat: Double, val lon: Double)
+
     data class KapMetadata(
         val name: String,
         val scale: Int,
         val projection: String,
         val datum: String,
         val bounds: QuadRect?,
-        val soundingsDatum: String
+        val soundingsDatum: String,
+        val refPoints: List<KapRefPoint> = emptyList()
     )
 
     fun parseHeader(file: File): KapMetadata? {
@@ -28,7 +32,7 @@ class KapChartParser {
                 var projection = "Unknown"
                 var datum = "Unknown"
                 var soundingsDatum = "Unknown"
-                val refPoints = mutableListOf<RefPoint>()
+                val refPoints = mutableListOf<KapRefPoint>()
                 val plyPoints = mutableListOf<RefPoint>()
 
                 while (reader.readLine().also { line = it } != null) {
@@ -60,13 +64,15 @@ class KapChartParser {
                             fields["GD"]?.takeIf { it.isNotBlank() }?.let { datum = it }
                         }
                         "REF" -> {
-                            // format: REF/id,x,y,lat,lon
+                            // format: REF/id,pixel,line,lat,lon
                             val refParts = parts[1].split(",")
                             if (refParts.size >= 5) {
+                                val x = refParts[1].toDoubleOrNull()
+                                val y = refParts[2].toDoubleOrNull()
                                 val lat = refParts[3].toDoubleOrNull()
                                 val lon = refParts[4].toDoubleOrNull()
-                                if (lat != null && lon != null) {
-                                    refPoints.add(RefPoint(lat, lon))
+                                if (x != null && y != null && lat != null && lon != null) {
+                                    refPoints.add(KapRefPoint(x, y, lat, lon))
                                 }
                             }
                         }
@@ -92,7 +98,7 @@ class KapChartParser {
                     envelopeOf(refPoints)
                 } else null
 
-                KapMetadata(name, scale, projection, datum, bounds, soundingsDatum)
+                KapMetadata(name, scale, projection, datum, bounds, soundingsDatum, refPoints)
             }
         } catch (e: Exception) {
             log.error("Failed to parse KAP header: ${e.message}")
