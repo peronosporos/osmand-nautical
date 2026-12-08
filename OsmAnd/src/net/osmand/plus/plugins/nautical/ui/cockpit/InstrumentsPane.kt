@@ -22,6 +22,8 @@ import net.osmand.plus.plugins.nautical.engine.isDepthStale
 import net.osmand.plus.plugins.nautical.engine.isSogStale
 import net.osmand.plus.plugins.nautical.engine.isWindStale
 import net.osmand.plus.plugins.nautical.engine.SignalKUnitConverter
+import net.osmand.plus.plugins.nautical.di.SailingDependencyContainer
+import net.osmand.plus.plugins.nautical.network.LivePerformanceData
 import java.util.Locale
 
 /**
@@ -41,6 +43,9 @@ class InstrumentsPane(private val app: OsmandApplication) : CockpitScreen {
     private lateinit var cogValue: TextView
     private lateinit var depthValue: TextView
     private lateinit var windValue: TextView
+    private lateinit var stwValue: TextView
+    private lateinit var twaValue: TextView
+    private lateinit var twsValue: TextView
     private lateinit var connectionValue: TextView
 
     override fun onCreateView(context: Context, parent: ViewGroup): View {
@@ -81,6 +86,16 @@ class InstrumentsPane(private val app: OsmandApplication) : CockpitScreen {
         cogValue = bigValue()
         depthValue = bigValue()
         windValue = bigValue()
+        // EB13-01 wiring: the sailing-performance rows read the aggregator's
+        // arbitration record (STW/TWA/TWS are the fields MarineState does
+        // not reliably carry for the direct-NMEA + Signal K WS mix). Slightly
+        // smaller than the primary four so the pane stays glanceable.
+        fun sailingValue(): TextView = bigValue().apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 32f)
+        }
+        stwValue = sailingValue()
+        twaValue = sailingValue()
+        twsValue = sailingValue()
         connectionValue = TextView(context).apply {
             setTextColor(fg)
             alpha = 0.8f
@@ -91,6 +106,9 @@ class InstrumentsPane(private val app: OsmandApplication) : CockpitScreen {
         row(R.string.nautical_cockpit_cog_label, cogValue)
         row(R.string.nautical_cockpit_depth_label, depthValue)
         row(R.string.nautical_cockpit_wind_label, windValue)
+        row(R.string.nautical_stw, stwValue)
+        row(R.string.nautical_twa, twaValue)
+        row(R.string.nautical_tws, twsValue)
         column.addView(connectionValue)
 
         return column
@@ -101,6 +119,14 @@ class InstrumentsPane(private val app: OsmandApplication) : CockpitScreen {
         scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
         scope?.launch {
             engine.marineStateFlow.collect { state -> render(state) }
+        }
+        // EB13-01 wiring: the aggregator's record finally has a consumer.
+        // Null container (plugin not initialized) leaves the rows at
+        // "pending", which is the honest rendering of "no sailing source".
+        SailingDependencyContainer.sailingDataAggregator?.let { aggregator ->
+            scope?.launch {
+                aggregator.aggregatedData.collect { data -> renderSailing(data) }
+            }
         }
     }
 
@@ -157,6 +183,47 @@ class InstrumentsPane(private val app: OsmandApplication) : CockpitScreen {
         )
 
         connectionValue.text = app.getString(R.string.nautical_cockpit_connection, statusLabel(state))
+    }
+
+    /**
+     * EB13-01 wiring: renders the SailingDataAggregator's arbitration
+     * record. Units follow the record's documented contract (STW/TWS m/s,
+     * TWA radians). Staleness needs no separate marker here: the
+     * aggregator's watchdog nulls fields older than its 5 s threshold, so
+     * an expired value honestly renders as "pending".
+     */
+    private fun renderSailing(data: LivePerformanceData) {
+        val accent = if (CockpitScreenTheme.isDark(app)) {
+            ContextCompat.getColor(app, R.color.nautical_cockpit_night_accent)
+        } else {
+            ContextCompat.getColor(app, R.color.nautical_cockpit_day_accent)
+        }
+
+        fun setText(view: TextView, text: String) {
+            view.text = text
+            view.setTextColor(accent)
+        }
+
+        val stwKn = data.speedThroughWater?.let { SignalKUnitConverter.msToKnots(it) }
+        setText(
+            stwValue,
+            stwKn?.let { app.getString(R.string.nautical_fmt_kn, it) }
+                ?: app.getString(R.string.nautical_cockpit_value_pending)
+        )
+
+        val twaDeg = data.windAngleTrueWater?.let { SignalKUnitConverter.radToDeg(it) }
+        setText(
+            twaValue,
+            twaDeg?.let { String.format(Locale.US, "%.0f°", (it + 360.0) % 360.0) }
+                ?: app.getString(R.string.nautical_cockpit_value_pending)
+        )
+
+        val twsKn = data.windSpeedTrue?.let { SignalKUnitConverter.msToKnots(it) }
+        setText(
+            twsValue,
+            twsKn?.let { app.getString(R.string.nautical_fmt_kn, it) }
+                ?: app.getString(R.string.nautical_cockpit_value_pending)
+        )
     }
 
     private fun statusLabel(state: MarineState): String =
