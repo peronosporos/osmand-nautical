@@ -23,6 +23,7 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
     val hazardLayer = DynamicHazardLayer(mapActivity)
     val rasterLayer = MarineRasterMapLayer(mapActivity)
     val skPmtilesLayer = net.osmand.plus.plugins.nautical.raster.SignalKPmtilesLayer(mapActivity)
+    val localPmtilesLayer = net.osmand.plus.plugins.nautical.raster.LocalPmtilesLayer(mapActivity)
     val s57Layer = s57SpatialIndex?.let { S57MapLayer(mapActivity, it) }
 
     fun registerLayers() {
@@ -40,11 +41,14 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
             mapView.removeLayer(rasterLayer)
         }
 
-        // 2. PMTiles (Z = 1.20f)
+        // 2. PMTiles (Z = 1.20f server overlay, 1.15f local imports): one
+        // display toggle governs both PMTiles sources (EB8-05).
         if (settings.NAUTICAL_SHOW_PMTILES.get()) {
             if (!mapView.layers.contains(skPmtilesLayer)) mapView.addLayer(skPmtilesLayer, 1.20f)
+            if (!mapView.layers.contains(localPmtilesLayer)) mapView.addLayer(localPmtilesLayer, 1.15f)
         } else {
             mapView.removeLayer(skPmtilesLayer)
+            mapView.removeLayer(localPmtilesLayer)
         }
 
         // 3. S-57 Vector Objects (Z = 1.30f)
@@ -111,6 +115,7 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
         val mapView = mapActivity.mapView
         mapView.removeLayer(rasterLayer)
         mapView.removeLayer(skPmtilesLayer)
+        mapView.removeLayer(localPmtilesLayer)
         s57Layer?.let { mapView.removeLayer(it) }
         mapView.removeLayer(laylinesLayer)
         mapView.removeLayer(weatherRoutingLayer)
