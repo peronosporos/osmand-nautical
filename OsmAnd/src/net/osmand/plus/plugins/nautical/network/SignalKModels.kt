@@ -137,7 +137,12 @@ data class SignalKChart(
     @SerializedName("tilejson") val tilejson: String?,
     @SerializedName("minzoom") val minzoom: Int?,
     @SerializedName("maxzoom") val maxzoom: Int?,
-    @SerializedName("bounds") val bounds: List<Double>? // [minLon, minLat, maxLon, maxLat]
+    @SerializedName("bounds") val bounds: List<Double>?, // [minLon, minLat, maxLon, maxLat]
+    // EB8-02: the metadata-driven URL is the documented client mechanism;
+    // the signalk-pmtiles-plugin publishes the archive address here and the
+    // PMTiles layer reads it (previously the model lacked the field and the
+    // layer guessed a nonexistent z/x/y route).
+    @SerializedName("tilemapUrl") val tilemapUrl: String? = null
 )
 
 /**

@@ -12,14 +12,16 @@ import kotlin.math.*
 /**
  * Renders Signal K PMTiles chart overlays.
  *
- * HONEST LIMITATION (E8 audit): the tile endpoint below is an assumption.
- * Per the signalk-pmtiles-plugin README, the plugin publishes chart
- * metadata under /signalk/v1|v2/api/resources/charts and serves each
- * PMTiles archive at /signalk/pmtiles/&lt;file&gt;, which clients read with
- * the PMTiles range-request protocol (protomaps.com). It exposes no plain
- * z/x/y tile route, so this layer cannot fetch tiles from a real server
- * as written; a working implementation needs a PMTiles reader fed by the
- * tilemapUrl from the chart metadata (tracked in the enhancement backlog).
+ * EB8-01 RESOLVED: tiles are now fetched through PmtilesArchiveReader, a
+ * PMTiles v3 range-request client, from the archive URL read out of the
+ * chart metadata (tilemapUrl of the first chart that publishes one; the
+ * metadata-driven URL is the documented client mechanism, EB8-02). The
+ * previous implementation assumed a plain z/x/y route that no real
+ * signalk-pmtiles-plugin exposes.
+ *
+ * Honest limitations that remain: only the first PMTiles chart is
+ * rendered (no chart picker yet), and brotli/zstd-compressed archives
+ * fail closed (no render) per the reader's documented scope.
  */
 class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(mapActivity) {
 
@@ -28,6 +30,12 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
     private val tileCache = LruCache<String, Bitmap>(256)
     
     private val inFlightRequests = mutableSetOf<String>()
+
+    // EB8-01: lazily resolved from the chart metadata (first chart with a
+    // tilemapUrl); null until the server answers. A failed resolution backs
+    // off instead of re-querying the chart list for every missing tile.
+    private var archiveReader: PmtilesArchiveReader? = null
+    private var archiveResolutionBackoffUntil = 0L
     
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         alpha = 255
@@ -40,6 +48,7 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
     override fun destroyLayer() {
         scope.cancel()
         tileCache.evictAll()
+        archiveReader = null
         super.destroyLayer()
     }
 
@@ -119,30 +128,15 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
         
         scope.launch(Dispatchers.IO) {
             try {
-                val ip = app.settings.NAUTICAL_SERVER_IP.get()
-                val port = app.settings.NAUTICAL_SERVER_PORT.get()
-                val protocol = if (app.settings.NAUTICAL_USE_SECURE_CONNECTION.get()) "https" else "http"
-                
-                // Assuming the signalk-pmtiles-plugin provides a tile endpoint similar to other chart plugins
-                val url = "$protocol://$ip:$port/plugins/signalk-pmtiles-plugin/tiles/$zoom/$x/$y"
-                
-                val plugin = NauticalPlugin.getInstance()
-                val client = plugin?.okHttpClient ?: return@launch
-                val request = okhttp3.Request.Builder().url(url).build()
-                // The response must be closed or the connection leaks
-                // (especially non-2xx answers whose body is never read).
-                client.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) {
-                        val stream = response.body?.byteStream()
-                        if (stream != null) {
-                            val bitmap = BitmapFactory.decodeStream(stream)
-                            if (bitmap != null) {
-                                tileCache.put(key, bitmap)
-                                withContext(Dispatchers.Main) {
-                                    mapActivity.mapView.refreshMap()
-                                }
-                            }
-                        }
+                val reader = resolveArchiveReader() ?: return@launch
+                // Null means the tile is absent from the archive (a hole)
+                // or uses an unsupported compression: nothing to render.
+                val bytes = reader.getTileBytes(zoom, x, y) ?: return@launch
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (bitmap != null) {
+                    tileCache.put(key, bitmap)
+                    withContext(Dispatchers.Main) {
+                        mapActivity.mapView.refreshMap()
                     }
                 }
             } catch (_: Exception) {
@@ -152,5 +146,33 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
                 }
             }
         }
+    }
+
+    /**
+     * Resolves the PMTiles reader once from the Signal K chart metadata:
+     * the tilemapUrl field is the documented client mechanism (EB8-02).
+     * Honest failures (no engine, no server, no chart with a tilemapUrl)
+     * return null and back off for [ARCHIVE_RESOLUTION_RETRY_MS] so the
+     * map does not re-query the chart list for every absent tile.
+     */
+    private suspend fun resolveArchiveReader(): PmtilesArchiveReader? {
+        archiveReader?.let { return it }
+        if (System.currentTimeMillis() < archiveResolutionBackoffUntil) return null
+        val engine = NauticalPlugin.engine ?: return null
+        val rest = engine.getRestService()
+        val charts = rest.getCharts().body()?.values
+        val chart = charts?.firstOrNull { !it.tilemapUrl.isNullOrBlank() }
+        if (chart == null) {
+            archiveResolutionBackoffUntil = System.currentTimeMillis() + ARCHIVE_RESOLUTION_RETRY_MS
+            return null
+        }
+        val client = NauticalPlugin.getInstance()?.okHttpClient ?: return null
+        val reader = PmtilesArchiveReader(client, chart.tilemapUrl!!)
+        archiveReader = reader
+        return reader
+    }
+
+    companion object {
+        private const val ARCHIVE_RESOLUTION_RETRY_MS = 30_000L
     }
 }
