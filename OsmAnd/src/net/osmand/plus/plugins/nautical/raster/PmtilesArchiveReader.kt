@@ -6,7 +6,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayInputStream
 import java.io.EOFException
+import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.GZIPInputStream
 
@@ -22,7 +24,11 @@ import java.util.zip.GZIPInputStream
  *   entry" and otherwise the value is offset + 1);
  * - one level of leaf directories (the spec allows at most one, so the
  *   reader is complete, not partial);
- * - HTTP range requests for header, directories and tile bytes.
+ * - HTTP range requests for header, directories and tile bytes, or a
+ *   file-backed mode for locally imported archives (EB8-05): the same
+ *   range windows are served from a RandomAccessFile instead of the
+ *   network, and headerOrNull() gives importers a fail-closed
+ *   validation entry point.
  *
  * Honest limitations, deliberate: internal compression supports only
  * None and gzip; brotli/zstd archives (spec enum values 3/4) fail closed
@@ -37,10 +43,20 @@ import java.util.zip.GZIPInputStream
  * (1,1)=3, (1,0)=4, z2 (0,0)=5 and z12/3423/1763=19078479, all verified
  * against this Hilbert implementation.
  */
-class PmtilesArchiveReader(
-    private val client: OkHttpClient,
-    private val archiveUrl: String
+class PmtilesArchiveReader private constructor(
+    private val client: OkHttpClient?,
+    private val archiveUrl: String?,
+    private val localFile: File?
 ) {
+
+    /** Server-backed archive (EB8-01, the Signal K chart overlay path). */
+    constructor(client: OkHttpClient, archiveUrl: String) : this(client, archiveUrl, null)
+
+    /** File-backed archive (EB8-05, locally imported PMTiles charts). */
+    constructor(localFile: File) : this(null, null, localFile)
+
+    private val description: String
+        get() = localFile?.absolutePath ?: archiveUrl ?: "unknown archive"
 
     data class Header(
         val rootDirectoryOffset: Long,
@@ -99,29 +115,62 @@ class PmtilesArchiveReader(
     }
 
     private fun readHeader(): Header {
-        val bytes = fetchRange(0, HEADER_SIZE.toLong()) ?: throw IOException("PMTiles header fetch failed for $archiveUrl")
-        return parseHeader(bytes) ?: throw IOException("PMTiles header malformed for $archiveUrl")
+        val bytes = fetchRange(0, HEADER_SIZE.toLong()) ?: throw IOException("PMTiles header fetch failed for $description")
+        return parseHeader(bytes) ?: throw IOException("PMTiles header malformed for $description")
     }
 
     private fun readRootDirectory(h: Header): List<Entry> {
         val bytes = fetchRange(h.rootDirectoryOffset, h.rootDirectoryLength)
-            ?: throw IOException("PMTiles root directory fetch failed for $archiveUrl")
+            ?: throw IOException("PMTiles root directory fetch failed for $description")
         return parseDirectory(bytes, h.internalCompression)
-            ?: throw IOException("PMTiles root directory malformed for $archiveUrl")
+            ?: throw IOException("PMTiles root directory malformed for $description")
     }
 
     /**
-     * Fetches [offset, offset + length - 1] as an HTTP byte range.
-     * A 206 answer is used as-is; a 200 answer (server ignoring Range)
-     * is sliced if the window fits inside the returned body.
+     * Fail-closed validation entry point for importers: returns the
+     * parsed header, or null when the file is unreadable, not a PMTiles
+     * v3 archive, or uses an unsupported internal compression (brotli or
+     * zstd, per the documented scope above).
+     */
+    fun headerOrNull(): Header? = try {
+        header ?: readHeader().also { header = it }
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Fetches [offset, offset + length - 1] from the archive: a
+     * RandomAccessFile window for locally imported files, an HTTP byte
+     * range otherwise. A 206 answer is used as-is; a 200 answer (server
+     * ignoring Range) is sliced if the window fits inside the body.
      */
     private fun fetchRange(offset: Long, length: Long): ByteArray? {
         if (offset < 0 || length <= 0 || length > MAX_RANGE_BYTES) return null
+        localFile?.let { file ->
+            return try {
+                RandomAccessFile(file, "r").use { raf ->
+                    if (raf.length() < offset + length) return null
+                    raf.seek(offset)
+                    val buffer = ByteArray(length.toInt())
+                    var read = 0
+                    while (read < buffer.size) {
+                        val n = raf.read(buffer, read, buffer.size - read)
+                        if (n < 0) return null
+                        read += n
+                    }
+                    buffer
+                }
+            } catch (_: IOException) {
+                null
+            }
+        }
+        val httpClient = client ?: return null
+        val url = archiveUrl ?: return null
         val request = Request.Builder()
-            .url(archiveUrl)
+            .url(url)
             .header("Range", "bytes=$offset-${offset + length - 1}")
             .build()
-        client.newCall(request).execute().use { response ->
+        httpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
             val body = response.body ?: return null
             val bytes = body.bytes()

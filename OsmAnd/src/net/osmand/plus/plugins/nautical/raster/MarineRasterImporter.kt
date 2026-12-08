@@ -46,6 +46,8 @@ class MarineRasterImporter(private val app: OsmandApplication) {
                 validateMbTiles(destFile)
             } else if (destFile.name.endsWith(".kap", ignoreCase = true)) {
                 validateKap(destFile)
+            } else if (destFile.name.endsWith(".pmtiles", ignoreCase = true)) {
+                validatePmtiles(destFile)
             } else true
 
             if (!success) {
@@ -93,11 +95,26 @@ class MarineRasterImporter(private val app: OsmandApplication) {
         }
     }
 
+    /**
+     * PMTiles validation (EB8-05): the file-backed archive reader parses
+     * the 127-byte header and fails closed on a bad magic, a non-v3
+     * version or an unsupported internal compression (brotli/zstd).
+     */
+    private fun validatePmtiles(file: File): Boolean {
+        return try {
+            PmtilesArchiveReader(file).headerOrNull() != null
+        } catch (e: Exception) {
+            log.error("PMTiles validation failed for ${file.name}: ${e.message}")
+            false
+        }
+    }
+
     fun getImportedCharts(): List<File> {
         val dir = File(app.getAppPath(""), NAUTICAL_RASTER_DIR)
         return dir.listFiles { file -> 
             file.extension.equals("mbtiles", ignoreCase = true) || 
-            file.extension.equals("kap", ignoreCase = true) 
+            file.extension.equals("kap", ignoreCase = true) ||
+            file.extension.equals("pmtiles", ignoreCase = true)
         }?.toList() ?: emptyList()
     }
     
