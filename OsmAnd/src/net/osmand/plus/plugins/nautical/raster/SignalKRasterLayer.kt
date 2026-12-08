@@ -1,7 +1,6 @@
 package net.osmand.plus.plugins.nautical.raster
 
 import android.graphics.*
-import androidx.collection.LruCache
 import net.osmand.data.RotatedTileBox
 import net.osmand.plus.activities.MapActivity
 import net.osmand.plus.views.layers.base.OsmandMapLayer
@@ -16,7 +15,7 @@ class SignalKRasterLayer(private val mapActivity: MapActivity) : OsmandMapLayer(
 
     private val app = mapActivity.app
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private val tileCache = LruCache<String, Bitmap>(256)
+    private val tileCache = TileBitmapCache(TileBitmapCache.defaultBudgetBytes())
     
     private val inFlightRequests = mutableSetOf<String>()
     

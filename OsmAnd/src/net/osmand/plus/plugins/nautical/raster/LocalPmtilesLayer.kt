@@ -1,7 +1,6 @@
 package net.osmand.plus.plugins.nautical.raster
 
 import android.graphics.*
-import androidx.collection.LruCache
 import net.osmand.data.RotatedTileBox
 import net.osmand.plus.activities.MapActivity
 import net.osmand.plus.views.layers.base.OsmandMapLayer
@@ -35,7 +34,7 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
 
     private val app = mapActivity.app
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private val tileCache = LruCache<String, Bitmap>(256)
+    private val tileCache = TileBitmapCache(TileBitmapCache.defaultBudgetBytes())
     private val inFlightRequests = mutableSetOf<String>()
 
     // Chart file name -> reader; rebuilt by updateSources() after every
