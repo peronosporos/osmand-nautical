@@ -140,11 +140,12 @@ class NauticalContextMenuHelper(internal val app: OsmandApplication) {
             adapter.addItem(createToggle(R.string.nautical_show_wind_shifts, app.settings.NAUTICAL_SHOW_WIND_SHIFTS, mapActivity, onRequestRefresh))
             adapter.addItem(createToggle(R.string.nautical_show_trajectory, app.settings.NAUTICAL_SHOW_TRAJECTORY, mapActivity, onRequestRefresh))
 
-            // Polar Rose, Depth Profile, Radar & S-57 Clearances
+            // Polar Rose, Depth Profile, Radar
             adapter.addItem(createToggle(R.string.nautical_polar_target_vmg, app.settings.NAUTICAL_SHOW_POLAR_OVERLAY, mapActivity, onRequestRefresh))
             adapter.addItem(createToggle(R.string.nautical_forward_depth_clearance_title, app.settings.NAUTICAL_SHOW_DEPTH_PROFILE, mapActivity, onRequestRefresh))
             adapter.addItem(createToggle(R.string.nautical_radar_overlay, app.settings.NAUTICAL_SHOW_RADAR_OVERLAY, mapActivity, onRequestRefresh))
-            adapter.addItem(createToggle(R.string.nautical_bridge_clearance_title, app.settings.NAUTICAL_SHOW_CLEARANCE_BADGES, mapActivity, onRequestRefresh))
+            // Bridge-clearance badges toggle removed: NAUTICAL_SHOW_CLEARANCE_BADGES had no
+            // reader anywhere in the plugin (the feature does not exist), so the toggle was dead UI.
 
             if (isModuleEnabled(NauticalModule.TIDES)) {
                 adapter.addItem(createToggleWithGear(R.string.layer_tides_title, app.settings.NAUTICAL_SHOW_TIDES, mapActivity, onRequestRefresh) {

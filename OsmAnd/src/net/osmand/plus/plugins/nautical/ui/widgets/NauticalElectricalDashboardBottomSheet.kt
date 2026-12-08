@@ -222,7 +222,9 @@ class NauticalElectricalDashboardBottomSheet : BaseNauticalBottomSheet() {
             val rpm = engine.revolutions?.let { it * 60.0 }
             txtVolt.text = if (rpm != null) ctxt.getString(R.string.nautical_engine_rpm_fmt, rpm.toInt()) else "--"
 
-            val tempC = engine.coolantTemperature?.let { if (it > 150) it - 273.15 else it }
+            // Signal K coolantTemperature is always Kelvin and state stores it raw,
+            // so convert unconditionally (same authority as SignalKUnitConverter.formatValue).
+            val tempC = engine.coolantTemperature?.let { SignalKUnitConverter.kelvinToCelsius(it) }
             if (tempC != null) {
                 txtSoc.text = String.format(Locale.US, "%.0f°C", tempC)
                 pbSoc?.progress = ((tempC / 120.0) * 100).toInt().coerceIn(0, 100)
