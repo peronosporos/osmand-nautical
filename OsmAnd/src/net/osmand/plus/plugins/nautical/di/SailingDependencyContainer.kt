@@ -53,6 +53,17 @@ object SailingDependencyContainer {
     val nmeaMultiplexer: DirectNmeaMultiplexer?
         get() = _nmeaMultiplexer
 
+    // EB13-01 wiring: the aggregator was previously a local variable in
+    // initialize(), reachable only through the multiplexer, so its
+    // arbitration record could never be collected by any display. The
+    // multiplexer writes into this instance; UI readers collect
+    // sailingDataAggregator?.aggregatedData. Null until initialize() runs
+    // (and after teardown()), which callers must treat as "no sailing
+    // data source" rather than fabricating values.
+    private var _sailingDataAggregator: SailingDataAggregator? = null
+    val sailingDataAggregator: SailingDataAggregator?
+        get() = _sailingDataAggregator
+
     // Single shared NAVTEX repository. It was previously constructed in
     // four places (container initialize(), NauticalPlugin.updateNmeaSource,
     // NauticalUiOverlayManager.initNavtexSystem and the NavtexViewModel
@@ -139,6 +150,7 @@ object SailingDependencyContainer {
 
         val navtexRepo = getNavtexRepository(app)
         val aggregator = SailingDataAggregator()
+        _sailingDataAggregator = aggregator
         val multiplexer = DirectNmeaMultiplexer(app, aggregator, scope, navtexRepo = navtexRepo)
         _nmeaMultiplexer = multiplexer
         replayManager = NmeaReplayManager(app, scope, multiplexer)
@@ -156,6 +168,12 @@ object SailingDependencyContainer {
         
         _nmeaMultiplexer?.stopAll()
         _nmeaMultiplexer = null
+        // EB13-01 lifecycle honesty: nothing ever stopped the aggregator's
+        // 1 Hz staleness watchdog, so every teardown/reinit cycle leaked a
+        // live watchdog scope that kept nulling its own record. The writer
+        // (multiplexer) is already stopped above.
+        _sailingDataAggregator?.stop()
+        _sailingDataAggregator = null
         // NOTE: _navtexRepository is deliberately NOT cleared here. A new
         // multiplexer is not created by teardown, so a stale writer can only
         // exist if the caller never re-runs initialize(); clearing the cache
