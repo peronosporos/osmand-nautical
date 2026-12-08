@@ -160,7 +160,7 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
         if (System.currentTimeMillis() < archiveResolutionBackoffUntil) return null
         val engine = NauticalPlugin.engine ?: return null
         val rest = engine.getRestService()
-        val charts = rest.getCharts().body()?.values
+        val charts = rest?.getCharts()?.body()?.values
         val chart = charts?.firstOrNull { !it.tilemapUrl.isNullOrBlank() }
         if (chart == null) {
             archiveResolutionBackoffUntil = System.currentTimeMillis() + ARCHIVE_RESOLUTION_RETRY_MS
