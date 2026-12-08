@@ -87,7 +87,7 @@ class MarineRasterManagerFragment : BaseOsmAndFragment() {
             progressBar.isVisible = false
             if (result.isSuccess) {
                 app.showToastMessage(R.string.raster_import_success)
-                app.osmandMap.mapView.getLayerByClass(MarineRasterMapLayer::class.java)?.updateSources()
+                app.osmandMap.mapView.getLayerByClass(LocalMbtilesLayer::class.java)?.updateSources()
                 app.osmandMap.mapView.getLayerByClass(LocalPmtilesLayer::class.java)?.updateSources()
                 refreshList()
                 app.osmandMap.refreshMap()
@@ -123,7 +123,7 @@ class MarineRasterManagerFragment : BaseOsmAndFragment() {
                     progressBar.isVisible = false
                     if (deleted) {
                         refreshList()
-                        app.osmandMap.mapView.getLayerByClass(MarineRasterMapLayer::class.java)?.updateSources()
+                        app.osmandMap.mapView.getLayerByClass(LocalMbtilesLayer::class.java)?.updateSources()
                         app.osmandMap.mapView.getLayerByClass(LocalPmtilesLayer::class.java)?.updateSources()
                         app.osmandMap.refreshMap()
                     }
