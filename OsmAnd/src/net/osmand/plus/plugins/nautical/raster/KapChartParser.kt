@@ -95,7 +95,8 @@ class KapChartParser {
                 val bounds = if (plyPoints.isNotEmpty()) {
                     envelopeOf(plyPoints)
                 } else if (refPoints.isNotEmpty()) {
-                    envelopeOf(refPoints)
+                    // REF points are KapRefPoint now; the envelope only needs lat/lon.
+                    envelopeOf(refPoints.map { RefPoint(it.lat, it.lon) })
                 } else null
 
                 KapMetadata(name, scale, projection, datum, bounds, soundingsDatum, refPoints)
