@@ -21,6 +21,7 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
     val navtexLayer = NavtexMapLayer(mapActivity)
     val hazardLayer = DynamicHazardLayer(mapActivity)
     val localMbtilesLayer = net.osmand.plus.plugins.nautical.raster.LocalMbtilesLayer(mapActivity)
+    val localKapLayer = net.osmand.plus.plugins.nautical.raster.LocalKapLayer(mapActivity)
     val skPmtilesLayer = net.osmand.plus.plugins.nautical.raster.SignalKPmtilesLayer(mapActivity)
     val localPmtilesLayer = net.osmand.plus.plugins.nautical.raster.LocalPmtilesLayer(mapActivity)
     val s57Layer = s57SpatialIndex?.let { S57MapLayer(mapActivity, it) }
@@ -34,12 +35,15 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
         val settings = mapActivity.app.settings
 
         // 1. Raster Charts (Z = 1.10f): local MBTiles imports drawn by
-        // LocalMbtilesLayer (EB8-09); MarineRasterMapLayer never rendered
-        // a tile and is retired with RasterChartManager.
+        // LocalMbtilesLayer (EB8-09) and KAP imports drawn by LocalKapLayer
+        // (EB8-04); MarineRasterMapLayer never rendered a tile and is
+        // retired with RasterChartManager.
         if (settings.NAUTICAL_SHOW_RASTER_CHARTS.get()) {
             if (!mapView.layers.contains(localMbtilesLayer)) mapView.addLayer(localMbtilesLayer, 1.10f)
+            if (!mapView.layers.contains(localKapLayer)) mapView.addLayer(localKapLayer, 1.10f)
         } else {
             mapView.removeLayer(localMbtilesLayer)
+            mapView.removeLayer(localKapLayer)
         }
 
         // 2. PMTiles (Z = 1.20f server overlay, 1.15f local imports): one
@@ -115,6 +119,7 @@ class SailingMapLayerController(private val mapActivity: MapActivity, s57Spatial
     fun unregisterLayers() {
         val mapView = mapActivity.mapView
         mapView.removeLayer(localMbtilesLayer)
+        mapView.removeLayer(localKapLayer)
         mapView.removeLayer(skPmtilesLayer)
         mapView.removeLayer(localPmtilesLayer)
         s57Layer?.let { mapView.removeLayer(it) }
