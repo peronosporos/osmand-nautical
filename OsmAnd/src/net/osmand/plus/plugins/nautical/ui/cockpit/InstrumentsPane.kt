@@ -169,9 +169,16 @@ class InstrumentsPane(private val app: OsmandApplication) : CockpitScreen {
         )
 
         val depthM = state.depthBelowKeel ?: state.depthBelowTransducer
+        // EB17-03: depth follows the ALTITUDE unit setting (m/ft) via the
+        // converter's depth branch, the same authority the Signal K dashboard
+        // uses; the pane previously hardcoded meters. Either depth path hits
+        // the same branch (it keys on "depth").
         setValue(
             depthValue,
-            depthM?.let { app.getString(R.string.nautical_fmt_m, it) },
+            depthM?.let {
+                val (v, u) = SignalKUnitConverter.formatValue(app, app.settings, it, "environment.depth.belowKeel")
+                "$v $u"
+            },
             state.isDepthStale()
         )
 
