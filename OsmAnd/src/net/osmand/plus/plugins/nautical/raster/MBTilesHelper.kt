@@ -35,19 +35,26 @@ class MBTilesHelper(private val app: OsmandApplication) {
             var type = "overlay"
 
             if (cursor != null) {
-                while (cursor.moveToNext()) {
-                    val key = cursor.getString(0)
-                    val value = cursor.getString(1)
-                    when (key) {
-                        "name" -> name = value
-                        "minzoom" -> minZoom = value.toIntOrNull() ?: minZoom
-                        "maxzoom" -> maxZoom = value.toIntOrNull() ?: maxZoom
-                        "bounds" -> bounds = parseBounds(value)
-                        "format" -> format = value
-                        "type" -> type = value
+                try {
+                    while (cursor.moveToNext()) {
+                        val key = cursor.getString(0)
+                        val value = cursor.getString(1)
+                        when (key) {
+                            "name" -> name = value
+                            "minzoom" -> minZoom = value.toIntOrNull() ?: minZoom
+                            "maxzoom" -> maxZoom = value.toIntOrNull() ?: maxZoom
+                            "bounds" -> bounds = parseBounds(value)
+                            "format" -> format = value
+                            "type" -> type = value
+                        }
                     }
+                } finally {
+                    // EB8-07: close on every path. Previously the cursor was
+                    // only closed after a full iteration, so an exception
+                    // mid-loop leaked it until the connection close (the same
+                    // finally pattern getBytes below already used).
+                    cursor.close()
                 }
-                cursor.close()
             }
             MBTilesMetadata(name, minZoom, maxZoom, bounds, format, type)
         } catch (e: Exception) {

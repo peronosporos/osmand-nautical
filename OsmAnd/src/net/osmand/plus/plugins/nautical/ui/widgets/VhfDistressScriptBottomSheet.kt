@@ -16,11 +16,13 @@ import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.chip.ChipGroup
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import net.osmand.Location
 import net.osmand.data.LatLon
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
 import net.osmand.plus.base.bottomsheetmenu.BaseBottomSheetItem
 import net.osmand.plus.plugins.nautical.NauticalPlugin
+import net.osmand.plus.plugins.nautical.engine.MarineState
 import net.osmand.shared.extensions.toDegrees
 import java.text.SimpleDateFormat
 import java.util.*
@@ -99,6 +101,21 @@ class VhfDistressScriptBottomSheet : BaseNauticalBottomSheet() {
     enum class CallType {
         MAYDAY, PAN_PAN, SECURITE
     }
+
+    /**
+     * EB4-04: the position a distress call is allowed to claim, with the
+     * fix's own timestamp and whether it passed the freshness gate. A fix
+     * that failed the gate still carries its coordinates (they are the best
+     * information available to the rescuer) but [fresh] is false, so the
+     * script labels it LAST KNOWN and stamps it with the fix time instead
+     * of presenting it as the current position.
+     */
+    private data class DistressFix(
+        val lat: Double,
+        val lon: Double,
+        val fixTimeMs: Long?,
+        val fresh: Boolean
+    )
 
     private var callType = CallType.MAYDAY
     private var natureOfDistress = "SINKING / FLOODING"
@@ -341,6 +358,36 @@ class VhfDistressScriptBottomSheet : BaseNauticalBottomSheet() {
         }
     }
 
+    /**
+     * EB4-04: position resolution with a staleness gate. The freshness
+     * boundary is MarineState.hasValidFix's 30 s honest-fix gate (the
+     * in-repo authority): a fresh Signal K fix wins; a frozen feed no longer
+     * outranks a fresher GPS fix; and a fix that is stale on every available
+     * source is still handed to the rescuer, labeled as last known.
+     */
+    private fun resolveDistressFix(state: MarineState?, loc: Location?): DistressFix {
+        val nowMs = System.currentTimeMillis()
+        val skLat = state?.latitude
+        val skLon = state?.longitude
+        val skTime = state?.timestamps?.get("navigation.position")
+        val gpsTime = loc?.time?.takeIf { it > 0 }
+
+        return when {
+            skLat != null && skLon != null && state?.hasValidFix == true ->
+                DistressFix(skLat, skLon, skTime, true)
+            loc != null && gpsTime != null && nowMs - gpsTime < FRESH_FIX_MAX_AGE_MS ->
+                DistressFix(loc.latitude, loc.longitude, gpsTime, true)
+            // Neither source is fresh: hand over the newer of the two fixes,
+            // labeled as last known.
+            skLat != null && skLon != null && (gpsTime == null || (skTime ?: 0L) >= gpsTime) ->
+                DistressFix(skLat, skLon, skTime, false)
+            loc != null ->
+                DistressFix(loc.latitude, loc.longitude, gpsTime, false)
+            else ->
+                DistressFix(0.0, 0.0, null, false)
+        }
+    }
+
     private fun updateScript() {
         val app = activity?.application as? OsmandApplication
         val settings = app?.settings
@@ -352,11 +399,25 @@ class VhfDistressScriptBottomSheet : BaseNauticalBottomSheet() {
         val ownMmsi = state?.vesselMmsi ?: settings?.NAUTICAL_AIS_OWN_MMSI?.get() ?: 0
         val mmsiStr = if (ownMmsi > 0) ownMmsi.toString() else "MMSI"
 
-        val lat = state?.latitude ?: loc?.latitude ?: 0.0
-        val lon = state?.longitude ?: loc?.longitude ?: 0.0
+        val fix = resolveDistressFix(state, loc)
+        val lat = fix.lat
+        val lon = fix.lon
         val formattedPos = formatPositionDdm(lat, lon)
         val timeUtc = utcTimeFormat.format(Date())
         val landmarkRef = if (lat != 0.0 && lon != 0.0) getNearestLandmarkReference(lat, lon) else null
+
+        // EB4-04 stale-fix labeling: the no-fix wording is unchanged; a fix
+        // that passed the freshness gate reads as the current position; a
+        // stale fix says LAST KNOWN and carries its own fix time.
+        val noFix = lat == 0.0 && lon == 0.0
+        val posLeadDistress = if (noFix || fix.fresh) "MY POSITION IS:\n" else "MY LAST KNOWN POSITION IS:\n"
+        val posLeadSafety = if (noFix || fix.fresh) "POSITION: " else "LAST KNOWN POSITION: "
+        val fixStamp = if (noFix || fix.fresh) {
+            "AT $timeUtc"
+        } else {
+            val fixUtc = fix.fixTimeMs?.let { utcTimeFormat.format(Date(it)) } ?: "TIME UNKNOWN"
+            "FIXED AT $fixUtc"
+        }
 
         val sb = StringBuilder()
 
@@ -381,7 +442,7 @@ class VhfDistressScriptBottomSheet : BaseNauticalBottomSheet() {
                 sb.append("\nMMSI: ").append(mmsiStr).append("\n\n")
 
                 sb.append("MAYDAY ").append(upperVesselName).append("\n")
-                sb.append("MY POSITION IS:\n").append(formattedPos).append("\nAT ").append(timeUtc)
+                sb.append(posLeadDistress).append(formattedPos).append("\n").append(fixStamp)
                 if (landmarkRef != null) {
                     sb.append("\n(").append(landmarkRef).append(")")
                 }
@@ -405,7 +466,7 @@ class VhfDistressScriptBottomSheet : BaseNauticalBottomSheet() {
                 }
                 sb.append("\nMMSI: ").append(mmsiStr).append("\n\n")
 
-                sb.append("MY POSITION IS:\n").append(formattedPos).append("\nAT ").append(timeUtc)
+                sb.append(posLeadDistress).append(formattedPos).append("\n").append(fixStamp)
                 if (landmarkRef != null) {
                     sb.append("\n(").append(landmarkRef).append(")")
                 }
@@ -426,7 +487,7 @@ class VhfDistressScriptBottomSheet : BaseNauticalBottomSheet() {
                 sb.append("CALLSIGN: ").append(upperCallsign).append(" • MMSI: ").append(mmsiStr).append("\n\n")
 
                 sb.append("NAVIGATIONAL / SAFETY HAZARD REPORT:\n")
-                sb.append("POSITION: ").append(formattedPos).append(" AT ").append(timeUtc)
+                sb.append(posLeadSafety).append(formattedPos).append(" ").append(fixStamp)
                 if (landmarkRef != null) {
                     sb.append("\n(").append(landmarkRef).append(")")
                 }
@@ -468,6 +529,11 @@ class VhfDistressScriptBottomSheet : BaseNauticalBottomSheet() {
         private const val KEY_CALL_TYPE = "vhf_call_type"
         private const val KEY_NATURE_OF_DISTRESS = "vhf_nature_of_distress"
         private const val KEY_PERSONS_ON_BOARD = "vhf_persons_on_board"
+
+        // EB4-04: freshness boundary for the distress position, the same 30 s
+        // honest-fix boundary as MarineState.hasValidFix (the in-repo
+        // authority). GPS fixes use the same boundary for source preference.
+        private const val FRESH_FIX_MAX_AGE_MS = 30_000L
 
         fun show(fragmentManager: FragmentManager) {
             if (fragmentManager.isStateSaved) return
