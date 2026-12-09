@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import net.osmand.plus.OsmAndFormatter
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.AnchorDriftWatchdog
@@ -165,6 +166,10 @@ class WatchkeeperScreen(private val app: OsmandApplication) : CockpitScreen {
         }
         scope?.launch {
             watchdog.rodeTensionKg.collect { kg ->
+                // EB17-04: computeRodeTension's domain is kilogram-force. No
+                // force/mass unit setting or unit label exists without new
+                // res entries, so the kg label stays (recorded honestly as
+                // res-blocked in the audit ledger).
                 rodeValue.text = String.format(Locale.US, "%.0f kg", kg)
             }
         }
@@ -184,7 +189,11 @@ class WatchkeeperScreen(private val app: OsmandApplication) : CockpitScreen {
     private fun render(state: MarineState) {
         val anchorLat = app.settings.NAUTICAL_ANCHOR_LAT.get()
         val anchorLon = app.settings.NAUTICAL_ANCHOR_LON.get()
-        val armed = anchorLat != 0.0
+        // EB17-04: AnchorDriftWatchdog.disarm() persists BOTH coordinates as
+        // 0.0, so the armed sentinel is "both zero" (Null Island only). The
+        // previous single-latitude check read any equator anchor (lat 0.0) as
+        // disarmed; a lone 0.0 coordinate is legal (equator / prime meridian).
+        val armed = !(anchorLat == 0.0 && anchorLon == 0.0)
         val lat = state.latitude
         val lon = state.longitude
         if (!armed || lat == null || lon == null) {
@@ -196,7 +205,10 @@ class WatchkeeperScreen(private val app: OsmandApplication) : CockpitScreen {
         } else {
             val distM = MapUtils.getDistance(anchorLat, anchorLon, lat, lon)
             val bearing = initialBearingDeg(lat, lon, anchorLat, anchorLon)
-            var text = String.format(Locale.US, "%.0f m / %.0f°", distM, bearing)
+            // EB17-04 ride-along: user distance units (the same formatter as
+            // the converter's distance branch) instead of hardcoded meters.
+            val distFv = OsmAndFormatter.getFormattedDistanceValue(distM.toFloat(), app)
+            var text = distFv.value + " " + distFv.unit + " / " + String.format(Locale.US, "%.0f°", bearing)
             if (state.isGpsStale()) {
                 text = "$text (${app.getString(R.string.nautical_cockpit_stale)})"
                 distanceValue.setTextColor(if (CockpitScreenTheme.isDark(app)) ContextCompat.getColor(app, R.color.nautical_cockpit_night_stale) else ContextCompat.getColor(app, R.color.nautical_cockpit_day_stale))

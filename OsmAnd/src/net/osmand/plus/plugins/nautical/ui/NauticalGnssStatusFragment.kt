@@ -1,6 +1,7 @@
 package net.osmand.plus.plugins.nautical.ui
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -15,13 +16,50 @@ import androidx.core.content.ContextCompat
 import net.osmand.plus.plugins.nautical.NauticalPlugin
 import java.util.Locale
 
+/**
+ * GNSS feed quality card: update rate, dropout count and fix age.
+ *
+ * EB2-04 honesty notes:
+ * - All elapsed-time math runs on SystemClock.elapsedRealtime() (monotonic):
+ *   wall-clock jumps (NTP corrections, manual time changes) previously moved
+ *   the rate window, the dropout gap test and the age reading.
+ * - state.timestamps values stay in the wall-clock domain (parsed Signal K
+ *   timestamps); posTs is used only as an update-identity change detector.
+ *   The first sighting of a session calibrates the elapsed-domain baseline
+ *   from the fix's wall-clock age, clamped at 0 when the fix predates this
+ *   boot (the elapsed domain cannot express it; the age then reads as the
+ *   since-boot lower bound).
+ * - A dropout is more than [DROPOUT_GAP_MS] of elapsed time between two
+ *   observed position-timestamp changes (threshold matches
+ *   SignalKDiagnosticsTracker.DROPOUT_GAP_MS).
+ * - Counters cover the current screen session: posDropouts and the last
+ *   posHzRate survive instance re-creation via onSaveInstanceState (parity
+ *   with SignalKDiagnosticsFragment); timing baselines are NOT restored, so
+ *   a restored session recalibrates and never counts the restore gap as a
+ *   dropout (same semantics as SignalKDiagnosticsTracker.restore()).
+ */
 class NauticalGnssStatusFragment : BaseOsmAndFragment() {
 
     private var posUpdateCount = 0
     private var lastPosTs = 0L
     private var posDropouts = 0
-    private var lastSampleTime = System.currentTimeMillis()
+    private var lastSampleElapsedMs = 0L
     private var posHzRate = 0.0
+    private var lastPosChangeElapsedMs = 0L
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) {
+            posDropouts = savedInstanceState.getInt(KEY_POS_DROPOUTS, 0)
+            posHzRate = savedInstanceState.getDouble(KEY_POS_HZ_RATE, 0.0)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_POS_DROPOUTS, posDropouts)
+        outState.putDouble(KEY_POS_HZ_RATE, posHzRate)
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         val view = themedInflater.inflate(R.layout.fragment_nautical_technical_stats, container, false)
@@ -37,21 +75,35 @@ class NauticalGnssStatusFragment : BaseOsmAndFragment() {
     }
 
     private fun updateMetrics(state: net.osmand.plus.plugins.nautical.engine.MarineState) {
-        val now = System.currentTimeMillis()
+        val elapsedNow = SystemClock.elapsedRealtime()
         val posTs = state.timestamps["navigation.position"] ?: 0L
         if (posTs != 0L && posTs != lastPosTs) {
-            if (lastPosTs != 0L && (posTs - lastPosTs) > 3000L) {
+            if (lastPosTs != 0L && lastPosChangeElapsedMs > 0L &&
+                (elapsedNow - lastPosChangeElapsedMs) > DROPOUT_GAP_MS) {
                 posDropouts++
+            }
+            if (lastPosTs == 0L) {
+                // First sighting this session: calibrate the elapsed baseline
+                // from the fix's wall-clock age so the first age reading is
+                // honest (see class KDoc for the pre-boot clamp).
+                val wallAgeMs = (System.currentTimeMillis() - posTs).coerceAtLeast(0L)
+                lastPosChangeElapsedMs = (elapsedNow - wallAgeMs).coerceAtLeast(0L)
+            } else {
+                lastPosChangeElapsedMs = elapsedNow
             }
             posUpdateCount++
             lastPosTs = posTs
         }
 
-        val dt = (now - lastSampleTime) / 1000.0
-        if (dt >= 1.0) {
+        if (lastSampleElapsedMs == 0L) {
+            lastSampleElapsedMs = elapsedNow
+            return
+        }
+        val dt = (elapsedNow - lastSampleElapsedMs) / 1000.0
+        if (dt >= MIN_SAMPLE_SEC) {
             posHzRate = posUpdateCount / dt
             posUpdateCount = 0
-            lastSampleTime = now
+            lastSampleElapsedMs = elapsedNow
         }
     }
 
@@ -69,10 +121,10 @@ class NauticalGnssStatusFragment : BaseOsmAndFragment() {
         }
         
         val gnss = state.gnss ?: net.osmand.plus.plugins.nautical.engine.GnssState()
-        val now = System.currentTimeMillis()
-        val posTs = state.timestamps["navigation.position"] ?: 0L
-        val ageSec = if (posTs > 0L) ((now - posTs) / 1000.0).coerceAtLeast(0.0) else -1.0
-        val isStale = ageSec < 0 || ageSec > 5.0
+        val ageSec = if (lastPosTs != 0L) {
+            ((SystemClock.elapsedRealtime() - lastPosChangeElapsedMs) / 1000.0).coerceAtLeast(0.0)
+        } else -1.0
+        val isStale = ageSec < 0 || ageSec > STALE_AGE_SEC
 
         val naStr = getString(R.string.nautical_not_available)
         val ageStr = if (ageSec >= 0) String.format(Locale.US, "%.1fs", ageSec) else naStr
@@ -145,5 +197,15 @@ class NauticalGnssStatusFragment : BaseOsmAndFragment() {
             lbl?.setTextColor(ContextCompat.getColor(root.context, R.color.nautical_night_vision_data))
             valTxt?.setTextColor(if (isStale) muted else primary)
         }
+    }
+
+    companion object {
+        /** Same threshold as SignalKDiagnosticsTracker.DROPOUT_GAP_MS. */
+        private const val DROPOUT_GAP_MS = 3000L
+        private const val MIN_SAMPLE_SEC = 1.0
+        /** Same threshold as SignalKDiagnosticsTracker.STALE_AGE_SEC. */
+        private const val STALE_AGE_SEC = 5.0
+        private const val KEY_POS_DROPOUTS = "nautical_gnss_pos_dropouts"
+        private const val KEY_POS_HZ_RATE = "nautical_gnss_pos_hz_rate"
     }
 }

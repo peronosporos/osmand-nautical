@@ -190,7 +190,7 @@ class AnchorDriftWatchdog(private val app: OsmandApplication) {
     }
 
     fun probeAnchorSwingDepthHazard(anchorLat: Double, anchorLon: Double, radiusM: Float) {
-        if (anchorLat == 0.0 || anchorLon == 0.0 || radiusM <= 0f) {
+        if (!isAnchorPositionArmed(anchorLat, anchorLon) || radiusM <= 0f) {
             _shallowHazardSector.value = null
             _shallowHazardQuadrant.value = null
             return
@@ -458,7 +458,7 @@ class AnchorDriftWatchdog(private val app: OsmandApplication) {
             radius = computeFallbackSwingRadius()
         }
 
-        if ((anchorLat == 0.0) || (anchorLon == 0.0) || (radius <= 0f)) {
+        if (!isAnchorPositionArmed(anchorLat, anchorLon) || (radius <= 0f)) {
             reset()
             return false
         }
@@ -585,6 +585,16 @@ class AnchorDriftWatchdog(private val app: OsmandApplication) {
         }
     }
 
+    /**
+     * EB17-04: disarm() persists BOTH coordinates (and the radius) as 0.0, so
+     * "armed" reads as "not both zero" (Null Island only). The previous
+     * single-coordinate 0.0 checks treated a legal equator or prime-meridian
+     * anchor as disarmed and silently skipped monitoring, the swing-depth
+     * probe and the drag check for it.
+     */
+    private fun isAnchorPositionArmed(anchorLat: Double, anchorLon: Double): Boolean =
+        !(anchorLat == 0.0 && anchorLon == 0.0)
+
     fun disarm() {
         log.info("AnchorWatch: DISARMING definitively.")
         stopAlarm()
@@ -692,7 +702,7 @@ class AnchorDriftWatchdog(private val app: OsmandApplication) {
         // Task 11: Anchor Type Consistency Check (Dragging Suspected)
         val anchorLat = app.settings.NAUTICAL_ANCHOR_LAT.get()
         val anchorLon = app.settings.NAUTICAL_ANCHOR_LON.get()
-        if ((anchorLat != 0.0) && (state.latitude != null) && (state.longitude != null)) {
+        if (isAnchorPositionArmed(anchorLat, anchorLon) && (state.latitude != null) && (state.longitude != null)) {
             val distance = KMapUtils.getDistance(anchorLat, anchorLon, state.latitude, state.longitude)
             
             // Advanced Drag Logic: Account for Scope Ratio and Water Depth (TASK-110)

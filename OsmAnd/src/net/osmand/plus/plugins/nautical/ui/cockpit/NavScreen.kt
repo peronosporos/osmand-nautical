@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import net.osmand.plus.OsmAndFormatter
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.NauticalPlugin
@@ -20,6 +21,7 @@ import net.osmand.plus.plugins.nautical.engine.MarineState
 import net.osmand.plus.plugins.nautical.engine.isGpsStale
 import net.osmand.plus.plugins.nautical.engine.SignalKUnitConverter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -108,8 +110,17 @@ class NavScreen(private val app: OsmandApplication) : CockpitScreen {
             ?: app.getString(R.string.nautical_cockpit_nav_no_route)
 
         val xte = state.crossTrackError
+        // EB17-03: XTE is a lateral distance in meters (MarineState). It is
+        // formatted with the converter's distance authority
+        // (OsmAndFormatter.getFormattedDistanceValue, the same formatter as
+        // SignalKUnitConverter.formatValue's distance branch) so it follows
+        // the user's distance units; formatValue itself cannot be used here
+        // because its angle heuristic keys on "course" inside
+        // "navigation.courseRhumbline.crossTrackError" and would render
+        // degrees. The sign keeps the port/starboard convention.
         xteValue.text = xte?.let {
-            String.format(Locale.US, "%+.0f m", it)
+            val fv = OsmAndFormatter.getFormattedDistanceValue(abs(it).toFloat(), app)
+            (if (it < 0) "-" else "+") + fv.value + " " + fv.unit
         } ?: app.getString(R.string.nautical_cockpit_value_pending)
 
         val position = state.activeWaypointPosition
