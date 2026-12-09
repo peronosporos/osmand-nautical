@@ -13,13 +13,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import net.osmand.plus.OsmAndFormatter
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.engine.MarineState
 import net.osmand.plus.plugins.nautical.engine.isGpsStale
 import net.osmand.plus.plugins.nautical.engine.SignalKUnitConverter
+import net.osmand.plus.utils.OsmAndFormatter
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
