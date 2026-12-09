@@ -20,6 +20,7 @@ import net.osmand.plus.plugins.nautical.di.SailingDependencyContainer
 import net.osmand.plus.plugins.nautical.tide.ui.TideStationBottomSheet
 import net.osmand.plus.views.layers.base.OsmandMapLayer
 import kotlin.math.abs
+import kotlin.math.hypot
 import androidx.core.graphics.withTranslation
 
 class TidalCurrentsMapLayer(context: Context) : OsmandMapLayer(context) {
@@ -339,23 +340,33 @@ class TidalCurrentsMapLayer(context: Context) : OsmandMapLayer(context) {
             return true
         }
 
-        // 2. Check station tap
+        // 2. Check station tap: a screen-space hit test in pixels, the same
+        // family as SignalKTideLayer's 40 px station hit test. The previous
+        // ~5 km proximity opened the sheet for ANY tap near the nearest
+        // station and returned true, swallowing taps aimed at POIs, waypoints
+        // and other map objects near a station.
         val latLon = tileBox.getLatLonFromPixel(point.x, point.y)
         val lat = latLon.latitude
         val lon = latLon.longitude
 
         val skNearest = plugin?.tideManager?.findNearestStation(lat, lon)
         val localNearest = parser?.findNearestStation(lat, lon)
-        
-        val skDist = skNearest?.let { net.osmand.util.MapUtils.getDistance(lat, lon, it.position.coordinates[1], it.position.coordinates[0]) } ?: Double.MAX_VALUE
-        val localDist = localNearest?.let { net.osmand.util.MapUtils.getDistance(lat, lon, it.latitude, it.longitude) } ?: Double.MAX_VALUE
-        
-        // Tap threshold: ~5km
-        if (skDist < 5000 && skDist < localDist) {
+
+        fun stationPixDist(stationLat: Double, stationLon: Double): Double {
+            val sx = tileBox.getPixXFromLatLon(stationLat, stationLon)
+            val sy = tileBox.getPixYFromLatLon(stationLat, stationLon)
+            return hypot((point.x - sx).toDouble(), (point.y - sy).toDouble())
+        }
+
+        val skPixDist = skNearest?.let { stationPixDist(it.position.coordinates[1], it.position.coordinates[0]) } ?: Double.MAX_VALUE
+        val localPixDist = localNearest?.let { stationPixDist(it.latitude, it.longitude) } ?: Double.MAX_VALUE
+
+        // EB6-06: tap threshold in pixels (SignalKTideLayer's 40 px), not km.
+        if (skPixDist < STATION_TAP_RADIUS_PX && skPixDist <= localPixDist) {
             val activity = context as? MapActivity ?: return false
             TideStationBottomSheet.show(activity.supportFragmentManager, skNearest!!.position.coordinates[1], skNearest.position.coordinates[0], skNearest.id)
             return true
-        } else if (localDist < 5000) {
+        } else if (localPixDist < STATION_TAP_RADIUS_PX) {
             val activity = context as? MapActivity ?: return false
             TideStationBottomSheet.show(activity.supportFragmentManager, localNearest!!.latitude, localNearest.longitude)
             return true
@@ -367,5 +378,11 @@ class TidalCurrentsMapLayer(context: Context) : OsmandMapLayer(context) {
     override fun destroyLayer() {
         super.destroyLayer()
         layerScope.cancel()
+    }
+
+    companion object {
+        // EB6-06: station tap hit-test radius in pixels, matching
+        // SignalKTideLayer's station hit test.
+        private const val STATION_TAP_RADIUS_PX = 40.0
     }
 }
