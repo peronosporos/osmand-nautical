@@ -39,17 +39,28 @@ class NauticalBackgroundService : NavigationService() {
                 } else {
                     app.startService(intent)
                 }
+                // EB18-07: mark optimistically once the start call was issued,
+                // so a second start during the async onCreate window dedupes
+                // (previously the flag only flipped in onCreate, which can lag
+                // behind the start request). If the start throws, the flag
+                // stays false so a retry remains possible.
+                isServiceRunning = true
             } catch (e: Exception) {
                 PlatformUtil.getLog(NauticalBackgroundService::class.java).error("Failed to start NauticalBackgroundService", e)
             }
         }
 
         fun stopService(app: OsmandApplication) {
-            if (!isServiceRunning) return
+            // EB18-07: never gate the stop on the flag: a stale false flag
+            // previously skipped a needed stop call entirely. stopService on
+            // a non-running service is a harmless no-op, so the stop is now
+            // always issued and the flag only mirrors the request.
             try {
                 app.stopService(Intent(app, NauticalBackgroundService::class.java))
             } catch (e: Exception) {
                 PlatformUtil.getLog(NauticalBackgroundService::class.java).error("Failed to stop NauticalBackgroundService", e)
+            } finally {
+                isServiceRunning = false
             }
         }
     }
@@ -83,7 +94,13 @@ class NauticalBackgroundService : NavigationService() {
 
     private fun isCriticalOperationActive(): Boolean {
         val app = application as? OsmandApplication ?: return false
-        val isAnchorArmed = app.settings.NAUTICAL_ANCHOR_LAT.get() != 0.0
+        // EB18-07 (same 0.0-sentinel family as EB17-04/E28):
+        // AnchorDriftWatchdog.disarm() persists BOTH coordinates as 0.0, so
+        // armed reads as "not both zero"; a lone 0.0 coordinate is legal
+        // (equator / prime meridian) and must not read as disarmed here.
+        val anchorLat = app.settings.NAUTICAL_ANCHOR_LAT.get()
+        val anchorLon = app.settings.NAUTICAL_ANCHOR_LON.get()
+        val isAnchorArmed = !(anchorLat == 0.0 && anchorLon == 0.0)
         val isMobActive = app.settings.NAUTICAL_MOB_ACTIVE.get() ||
                 (NauticalPlugin.getInstance()?.mobViewModel?.uiState?.value?.isMobActive == true)
         val autopilotState = NauticalPlugin.engine?.getCurrentState()?.autopilotState?.lowercase()

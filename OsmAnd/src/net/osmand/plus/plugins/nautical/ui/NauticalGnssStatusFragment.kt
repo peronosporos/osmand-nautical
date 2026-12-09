@@ -65,9 +65,17 @@ class NauticalGnssStatusFragment : BaseOsmAndFragment() {
         val view = themedInflater.inflate(R.layout.fragment_nautical_technical_stats, container, false)
         
         viewLifecycleOwner.lifecycleScope.launch {
-            NauticalPlugin.engine?.marineStateFlow?.collectLatest { state ->
-                updateMetrics(state)
-                updateView(view, state)
+            // EB17-02 family ride-along: bind through engineFlow instead of
+            // capturing the nullable engine once per view, so a fragment
+            // shown before the first connection starts rendering when the
+            // engine appears (and re-binds on engine re-creation) instead of
+            // staying blank for the view's lifetime.
+            NauticalPlugin.engineFlow.collectLatest { engine ->
+                if (engine == null) return@collectLatest
+                engine.marineStateFlow.collectLatest { state ->
+                    updateMetrics(state)
+                    updateView(view, state)
+                }
             }
         }
         

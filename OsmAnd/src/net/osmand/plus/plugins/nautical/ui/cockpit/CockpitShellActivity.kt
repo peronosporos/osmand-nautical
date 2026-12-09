@@ -14,11 +14,13 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.engine.NauticalModeAutoSwitchManager
+import net.osmand.plus.plugins.nautical.engine.SignalKEngine
 import net.osmand.plus.plugins.nautical.ui.hud.NauticalCockpitHudView
 
 /**
@@ -42,6 +44,7 @@ class CockpitShellActivity : AppCompatActivity() {
     private var modeStrip: NauticalCockpitHudView? = null
     private var modeSwitchManager: NauticalModeAutoSwitchManager? = null
     private var mobBannerShown = false
+    private var rootLayout: LinearLayout? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,6 +69,7 @@ class CockpitShellActivity : AppCompatActivity() {
             // (gesture nav, notches) without extra inset plumbing.
             fitsSystemWindows = true
         }
+        rootLayout = root
 
         // MOB emergency strip: hidden by default, shown with maximum contrast on isMobActive.
         mobBanner = TextView(this).apply {
@@ -87,26 +91,11 @@ class CockpitShellActivity : AppCompatActivity() {
             )
         )
 
-        // Context mode strip: auto-switching PASSAGE/MOTORING/ANCHOR profile
-        val engine = NauticalPlugin.engine
-        if (app.settings.NAUTICAL_COCKPIT_MODE_STRIP_ENABLED.get() && engine?.dataBroker != null) {
-            val strip = NauticalCockpitHudView(this)
-            // Red night-vision palette only for true night-vision mode.
-            // A dark app theme is handled inside the strip by the shared
-            // semantic palette (NauticalColorResolver), not by the red filter.
-            strip.applyNightVision(NauticalPlugin.isNightVision(app))
-            root.addView(
-                strip,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                )
-            )
-            modeStrip = strip
-            modeSwitchManager = NauticalModeAutoSwitchManager(app, engine.dataBroker!!).also {
-                it.attachHudView(strip)
-            }
-        }
+        // Context mode strip: auto-switching PASSAGE/MOTORING/ANCHOR profile.
+        // EB17-02: created on demand in bindEngine (driven by
+        // NauticalPlugin.engineFlow in the collector below) and inserted at
+        // index 1, between this MOB banner and the pane host, so it also
+        // appears when the engine connects after the cockpit opens.
 
         paneHost = FrameLayout(this)
         root.addView(
@@ -149,16 +138,57 @@ class CockpitShellActivity : AppCompatActivity() {
         setContentView(root)
 
         // Emergency observation: MOB must take over the cockpit regardless of active pane.
+        // EB17-02: bind through engineFlow instead of capturing the nullable
+        // engine once, so a cockpit opened before the first connection starts
+        // watching when the engine appears (and re-binds when the engine is
+        // re-created on reconnect) instead of staying blind for the whole
+        // activity lifetime.
         lifecycleScope.launch {
-            val engine = NauticalPlugin.engine
-            engine?.marineStateFlow?.collect { state ->
-                if (state.isMobActive) showMobBanner() else hideMobBanner()
-                modeStrip?.updateTelemetry(state, app)
+            NauticalPlugin.engineFlow.collectLatest { engine ->
+                if (engine == null) return@collectLatest
+                bindEngine(engine)
+                engine.marineStateFlow.collect { state ->
+                    if (state.isMobActive) showMobBanner() else hideMobBanner()
+                    modeStrip?.updateTelemetry(state, app)
+                }
             }
         }
 
         if (available.isNotEmpty()) {
             mount(available.first())
+        }
+    }
+
+    /**
+     * EB17-02: creates (once) and binds the context mode strip to this
+     * engine's data broker. Called from the engineFlow collector, so it runs
+     * for the engine present at onCreate and again for an engine that appears
+     * later; on engine re-creation the old switch manager is stopped and a
+     * new one is bound to the fresh broker (the strip view itself is
+     * engine-agnostic and is reused).
+     */
+    private fun bindEngine(engine: SignalKEngine) {
+        if (app.settings.NAUTICAL_COCKPIT_MODE_STRIP_ENABLED.get() && engine.dataBroker != null) {
+            if (modeStrip == null) {
+                val strip = NauticalCockpitHudView(this)
+                // Red night-vision palette only for true night-vision mode.
+                // A dark app theme is handled inside the strip by the shared
+                // semantic palette (NauticalColorResolver), not by the red filter.
+                strip.applyNightVision(NauticalPlugin.isNightVision(app))
+                rootLayout?.addView(
+                    strip,
+                    1, // between the MOB banner and the pane host
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                )
+                modeStrip = strip
+            }
+            modeSwitchManager?.stop()
+            modeSwitchManager = NauticalModeAutoSwitchManager(app, engine.dataBroker!!).also {
+                it.attachHudView(modeStrip!!)
+            }
         }
     }
 

@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
@@ -90,10 +91,16 @@ class NavScreen(private val app: OsmandApplication) : CockpitScreen {
     }
 
     override fun onStart() {
-        val engine = NauticalPlugin.engine ?: return
         scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+        // EB17-02: bind through NauticalPlugin.engineFlow instead of capturing
+        // the nullable engine once, so a pane opened before the first
+        // connection re-binds when the engine appears (and on engine
+        // re-creation), instead of staying dead until a pane switch.
         scope?.launch {
-            engine.marineStateFlow.collect { state -> render(state) }
+            NauticalPlugin.engineFlow.collectLatest { engine ->
+                if (engine == null) return@collectLatest
+                launch { engine.marineStateFlow.collect { state -> render(state) } }
+            }
         }
     }
 

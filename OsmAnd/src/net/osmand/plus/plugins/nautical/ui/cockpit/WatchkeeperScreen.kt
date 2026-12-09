@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
@@ -155,27 +156,38 @@ class WatchkeeperScreen(private val app: OsmandApplication) : CockpitScreen {
     }
 
     override fun onStart() {
-        val engine = NauticalPlugin.engine ?: return
         scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+        // EB17-02: bind through NauticalPlugin.engineFlow instead of capturing
+        // the nullable engine once: a pane opened before the first connection
+        // re-binds when the engine appears, and again when the engine is
+        // re-created on reconnect. The watchdog and MOB bindings below no
+        // longer abort on a null (previously each "?: return" silently
+        // skipped every binding after it, so a null watchdog also killed the
+        // rode-tension and MOB collectors).
         scope?.launch {
-            engine.marineStateFlow.collect { state -> render(state) }
-        }
-        val watchdog = NauticalPlugin.getInstance()?.anchorWatchdog ?: return
-        scope?.launch {
-            watchdog.driftStage.collect { stage -> renderStage(stage) }
-        }
-        scope?.launch {
-            watchdog.rodeTensionKg.collect { kg ->
-                // EB17-04: computeRodeTension's domain is kilogram-force. No
-                // force/mass unit setting or unit label exists without new
-                // res entries, so the kg label stays (recorded honestly as
-                // res-blocked in the audit ledger).
-                rodeValue.text = String.format(Locale.US, "%.0f kg", kg)
+            NauticalPlugin.engineFlow.collectLatest { engine ->
+                if (engine == null) return@collectLatest
+                launch { engine.marineStateFlow.collect { state -> render(state) } }
             }
         }
-        val mob = mobViewModel() ?: return
-        scope?.launch {
-            mob.uiState.collect { state -> renderMob(state.isMobActive, state.state == net.osmand.plus.plugins.nautical.mob.engine.MobState.RESOLVED) }
+        NauticalPlugin.getInstance()?.anchorWatchdog?.let { watchdog ->
+            scope?.launch {
+                watchdog.driftStage.collect { stage -> renderStage(stage) }
+            }
+            scope?.launch {
+                watchdog.rodeTensionKg.collect { kg ->
+                    // EB17-04: computeRodeTension's domain is kilogram-force. No
+                    // force/mass unit setting or unit label exists without new
+                    // res entries, so the kg label stays (recorded honestly as
+                    // res-blocked in the audit ledger).
+                    rodeValue.text = String.format(Locale.US, "%.0f kg", kg)
+                }
+            }
+        }
+        mobViewModel()?.let { mob ->
+            scope?.launch {
+                mob.uiState.collect { state -> renderMob(state.isMobActive, state.state == net.osmand.plus.plugins.nautical.mob.engine.MobState.RESOLVED) }
+            }
         }
     }
 

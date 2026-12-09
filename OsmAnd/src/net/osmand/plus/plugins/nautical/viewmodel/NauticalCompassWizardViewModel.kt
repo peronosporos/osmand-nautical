@@ -40,23 +40,31 @@ class NauticalCompassWizardViewModel : ViewModel() {
     private fun startObservation() {
         observationJob?.cancel()
         observationJob = viewModelScope.launch {
-            NauticalPlugin.engine?.marineStateFlow?.collectLatest { state ->
-                val cal = state.pypilotCalibration
-                if (cal != null) {
-                    _isCalibrating.value = cal.isCalibrating
-                    
-                    // Signal K sends progress as 0.0-1.0 ratio, convert to 0-100
-                    val p = ((cal.compassCalibrationProgress ?: 0.0) * 100.0).toInt().coerceIn(0, 100)
-                    _progress.value = p
+            // EB16-04 (engine-null-once family, EB17-02): observe engineFlow
+            // instead of capturing the nullable engine once at construction,
+            // so a wizard opened before the first connection picks the engine
+            // up when it appears (and re-binds on engine re-creation) instead
+            // of staying frozen for the session.
+            NauticalPlugin.engineFlow.collectLatest { engine ->
+                if (engine == null) return@collectLatest
+                engine.marineStateFlow.collectLatest { state ->
+                    val cal = state.pypilotCalibration
+                    if (cal != null) {
+                        _isCalibrating.value = cal.isCalibrating
 
-                    if (_step.value == CompassWizardStep.PREPARATION && cal.isCalibrating) {
-                        timeoutJob?.cancel()
-                        _step.value = CompassWizardStep.CALIBRATING
-                    }
+                        // Signal K sends progress as 0.0-1.0 ratio, convert to 0-100
+                        val p = ((cal.compassCalibrationProgress ?: 0.0) * 100.0).toInt().coerceIn(0, 100)
+                        _progress.value = p
 
-                    // Closed-loop completion: calibration stopped and progress is high
-                    if (_step.value == CompassWizardStep.CALIBRATING && !cal.isCalibrating && p >= 90) {
-                         _step.value = CompassWizardStep.COMPLETE
+                        if (_step.value == CompassWizardStep.PREPARATION && cal.isCalibrating) {
+                            timeoutJob?.cancel()
+                            _step.value = CompassWizardStep.CALIBRATING
+                        }
+
+                        // Closed-loop completion: calibration stopped and progress is high
+                        if (_step.value == CompassWizardStep.CALIBRATING && !cal.isCalibrating && p >= 90) {
+                            _step.value = CompassWizardStep.COMPLETE
+                        }
                     }
                 }
             }

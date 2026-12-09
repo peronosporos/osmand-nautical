@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
@@ -115,17 +116,23 @@ class InstrumentsPane(private val app: OsmandApplication) : CockpitScreen {
     }
 
     override fun onStart() {
-        val engine = NauticalPlugin.engine ?: return
         scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+        // EB17-02: bind through NauticalPlugin.engineFlow instead of capturing
+        // the nullable engine once: a pane opened before the first connection
+        // re-binds when the engine appears, and again when the engine is
+        // re-created on reconnect. The aggregator is read INSIDE the engine
+        // binding because the container is initialized together with the
+        // engine, so a re-bind also picks up the fresh aggregator instance.
         scope?.launch {
-            engine.marineStateFlow.collect { state -> render(state) }
-        }
-        // EB13-01 wiring: the aggregator's record finally has a consumer.
-        // Null container (plugin not initialized) leaves the rows at
-        // "pending", which is the honest rendering of "no sailing source".
-        SailingDependencyContainer.sailingDataAggregator?.let { aggregator ->
-            scope?.launch {
-                aggregator.aggregatedData.collect { data -> renderSailing(data) }
+            NauticalPlugin.engineFlow.collectLatest { engine ->
+                if (engine == null) return@collectLatest
+                launch { engine.marineStateFlow.collect { state -> render(state) } }
+                // EB13-01 wiring: the aggregator's record finally has a consumer.
+                // Null container (plugin not initialized) leaves the rows at
+                // "pending", which is the honest rendering of "no sailing source".
+                SailingDependencyContainer.sailingDataAggregator?.let { aggregator ->
+                    launch { aggregator.aggregatedData.collect { data -> renderSailing(data) } }
+                }
             }
         }
     }
