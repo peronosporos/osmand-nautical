@@ -216,8 +216,18 @@ class NauticalAisDetailsDialog : BaseBottomSheetDialogFragment() {
 
         view.findViewById<TextView>(R.id.txt_destination).text = getString(R.string.nautical_ais_details_destination, ais.destination ?: unknown)
 
+        // M.1371-5 ETA not-available sentinels: month/day 0, hour 24, minute 60
+        // (AisObjectConstants.INVALID_ETA*). A partial ETA degrades honestly to
+        // date-only instead of printing nonsense like "24:60".
         val etaStr = if (ais.etaMon != 0) {
-            String.format(Locale.US, "%02d-%02d %02d:%02d", ais.etaMon, ais.etaDay, ais.etaHour, ais.etaMin)
+            val date = if (ais.etaDay != 0) {
+                String.format(Locale.US, "%02d-%02d", ais.etaMon, ais.etaDay)
+            } else {
+                String.format(Locale.US, "%02d", ais.etaMon)
+            }
+            if (ais.etaHour != 24 && ais.etaMin != 60) {
+                String.format(Locale.US, "%s %02d:%02d", date, ais.etaHour, ais.etaMin)
+            } else date
         } else na
         view.findViewById<TextView>(R.id.txt_eta).text = getString(R.string.nautical_ais_details_eta, etaStr)
 

@@ -303,6 +303,11 @@ class VhfDistressScriptBottomSheet : BaseNauticalBottomSheet() {
             dbHelper.queryFeatures(lat - degRadius, lat + degRadius, lon - degRadius, lon + degRadius, listOf("LNDARE", "ISLAND", "SEAMRK", "LIGHTS", "BCNCAR"), limit = 30)
         } catch (e: Exception) {
             emptyList()
+        } finally {
+            // S57SqliteHelper is a plain SQLiteOpenHelper (no singleton), so
+            // close it after the query; queryFeatures materializes its result
+            // list and keeps no live cursor. Same pattern as the channel picker.
+            dbHelper.close()
         }
 
         var nearestDist = Double.MAX_VALUE
