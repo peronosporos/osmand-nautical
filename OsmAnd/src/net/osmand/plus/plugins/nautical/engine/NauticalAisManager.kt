@@ -606,6 +606,12 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
                     "aground" -> 6
                     "engaged in fishing" -> 7
                     "under way sailing", "sailing" -> 8
+                    // M.1371-5 codes the AIS decoder emits; without these
+                    // entries a towing/pushing/AIS-SART target kept its last
+                    // known (wrong) status instead of the transmitted one.
+                    "power-driven vessel towing astern" -> 11
+                    "power-driven vessel pushing ahead or towing alongside" -> 12
+                    "ais-sart active" -> 14
                     else -> (valueObj as? Number)?.toInt() ?: target.navStatus
                 }
                 if (status != AisObjectConstants.INVALID_NAV_STATUS) {

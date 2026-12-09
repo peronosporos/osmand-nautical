@@ -190,8 +190,26 @@ object AisDecoder {
                 return null
             }
             val buffered = pendingFragments[key] ?: return null
+            // Reject fragments that do not continue the buffered sequence: a
+            // mid-fragment whose first fragment was lost, a retransmission, or
+            // an interleaved message from another station. isPartOfMessage
+            // demands the same total fragment count, a higher fragment number,
+            // and matching radio channel / sequential message id, so a foreign
+            // fragment can no longer poison an in-progress buffer. Residual
+            // limitation: two stations transmitting on the same channel with
+            // empty sequential ids remain indistinguishable at sentence level
+            // (the sentence header carries no MMSI; M.1371-5 stations should
+            // use distinct sequential message ids for interleaved messages).
+            if (!buffered.last().isPartOfMessage(s)) return null
             buffered.add(s)
             if (!s.isLastFragment()) {
+                return null
+            }
+            if (buffered.size != s.getNumberOfFragments()) {
+                // A middle fragment was lost; AISMessageParser would reject
+                // the gap anyway. Drop the incomplete buffer instead of
+                // leaving a stale entry for this key.
+                pendingFragments.remove(key)
                 return null
             }
             pendingFragments.remove(key)
@@ -247,6 +265,15 @@ object AisDecoder {
                         6 -> "aground"
                         7 -> "engaged in fishing"
                         8 -> "under way sailing"
+                        // M.1371-5 table 45 names the towing/pushing and
+                        // AIS-SART codes; the manager reverse-maps these back
+                        // to the int so the details dialog shows the real
+                        // status instead of a stale one.
+                        11 -> "power-driven vessel towing astern"
+                        12 -> "power-driven vessel pushing ahead or towing alongside"
+                        14 -> "ais-sart active"
+                        // 9/10/13 are reserved in M.1371-5 (HSC/WIG/future);
+                        // "unknown" keeps the last known status downstream.
                         else -> "unknown"
                     }))
                 }
