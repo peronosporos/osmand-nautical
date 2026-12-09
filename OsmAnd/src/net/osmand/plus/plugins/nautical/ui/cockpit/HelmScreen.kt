@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
@@ -178,26 +179,35 @@ class HelmScreen(private val app: OsmandApplication) : CockpitScreen {
     }
 
     override fun onStart() {
-        val engine = NauticalPlugin.engine ?: return
         scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+        // EB17-02: bind through NauticalPlugin.engineFlow instead of capturing
+        // the nullable engine once, so a pane opened before the first
+        // connection re-binds when the engine appears (and on engine
+        // re-creation). The autopilot binding below is independent of the
+        // engine (the previous "?: return" also skipped it whenever the
+        // autopilot was null).
         scope?.launch {
-            engine.marineStateFlow.collect { state -> render(state) }
+            NauticalPlugin.engineFlow.collectLatest { engine ->
+                if (engine == null) return@collectLatest
+                launch { engine.marineStateFlow.collect { state -> render(state) } }
+            }
         }
-        val ap = autopilot() ?: return
-        scope?.launch {
-            ap.autoTackStateFlow.collect { tack ->
-                if (tack.isTacking) {
-                    tackBanner.visibility = View.VISIBLE
-                    tackBanner.text = if (tack.isCountdown) {
-                        app.getString(
-                            R.string.nautical_cockpit_helm_tack_countdown,
-                            tack.countdownSeconds
-                        )
+        autopilot()?.let { ap ->
+            scope?.launch {
+                ap.autoTackStateFlow.collect { tack ->
+                    if (tack.isTacking) {
+                        tackBanner.visibility = View.VISIBLE
+                        tackBanner.text = if (tack.isCountdown) {
+                            app.getString(
+                                R.string.nautical_cockpit_helm_tack_countdown,
+                                tack.countdownSeconds
+                            )
+                        } else {
+                            app.getString(R.string.nautical_cockpit_helm_tack_turning, tack.direction)
+                        }
                     } else {
-                        app.getString(R.string.nautical_cockpit_helm_tack_turning, tack.direction)
+                        tackBanner.visibility = View.GONE
                     }
-                } else {
-                    tackBanner.visibility = View.GONE
                 }
             }
         }

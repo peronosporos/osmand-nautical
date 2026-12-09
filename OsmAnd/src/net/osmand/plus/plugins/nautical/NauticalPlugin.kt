@@ -16,6 +16,9 @@ import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -189,9 +192,23 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
         @JvmStatic
         fun getAisObject(mmsi: Int): AisObject? = getInstance()?.aisManager?.getAisObjects()?.find { it.mmsi == mmsi }
 
+        private val _engineFlow = MutableStateFlow<SignalKEngine?>(null)
+
+        /**
+         * EB17-02: [engine] mirrored as a StateFlow so surfaces created before
+         * the first Signal K connection can observe the engine appearing later
+         * (screens previously captured the nullable engine once and stayed
+         * dead for their lifetime). Re-emits when the init block re-creates
+         * the engine on reconnect cycles, so observers re-bind instead of
+         * collecting a dead engine's flow.
+         */
         @JvmStatic
-        var engine: SignalKEngine? = null
-            internal set
+        val engineFlow: StateFlow<SignalKEngine?> = _engineFlow.asStateFlow()
+
+        @JvmStatic
+        var engine: SignalKEngine?
+            get() = _engineFlow.value
+            internal set(value) { _engineFlow.value = value }
 
         @JvmStatic
         var autopilot: AutopilotController? = null
