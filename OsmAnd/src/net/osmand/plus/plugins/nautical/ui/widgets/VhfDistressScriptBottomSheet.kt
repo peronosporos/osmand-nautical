@@ -23,6 +23,7 @@ import net.osmand.plus.R
 import net.osmand.plus.base.bottomsheetmenu.BaseBottomSheetItem
 import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.engine.MarineState
+import net.osmand.plus.plugins.nautical.engine.hasValidFix
 import net.osmand.shared.extensions.toDegrees
 import java.text.SimpleDateFormat
 import java.util.*
