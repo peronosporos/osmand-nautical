@@ -158,8 +158,15 @@ class NauticalAudioArbiter private constructor(private val app: OsmandApplicatio
         @Volatile
         private var instance: NauticalAudioArbiter? = null
 
+        // EB18-06: getInstance and destroy must synchronize on the SAME
+        // monitor. destroy previously cleared `instance` under the class
+        // object while getInstance used the companion, so the singleton
+        // clear could race a concurrent creation and hand out a torn-down
+        // arbiter.
+        private val singletonLock = Any()
+
         fun getInstance(app: OsmandApplication): NauticalAudioArbiter {
-            return instance ?: synchronized(this) {
+            return instance ?: synchronized(singletonLock) {
                 instance ?: NauticalAudioArbiter(app).also { instance = it }
             }
         }
@@ -706,7 +713,14 @@ class NauticalAudioArbiter private constructor(private val app: OsmandApplicatio
     }
 
     fun isEmergencyActive(): Boolean {
-        return activeAlarmQueue.any { isEmergency(it.type) }
+        // EB18-06: the queue is a plain PriorityQueue and every mutation
+        // takes playerLock; an unlocked iteration here can race a dispatch
+        // and throw ConcurrentModificationException on a safety-critical
+        // read. playerLock is reentrant, so callers already holding it are
+        // unaffected.
+        synchronized(playerLock) {
+            return activeAlarmQueue.any { isEmergency(it.type) }
+        }
     }
 
     fun isHardwareAvailable(): Boolean {
@@ -728,7 +742,11 @@ class NauticalAudioArbiter private constructor(private val app: OsmandApplicatio
             try {
                 @Suppress("DEPRECATION")
                 if (originalSpeakerphoneState != null) {
-                    val isNextEmergency = isEmergency(nextType) || activeAlarmQueue.any { isEmergency(it.type) }
+                    // EB18-06 ride-along: same defect class as
+                    // isEmergencyActive() - this queue read runs after the
+                    // playerLock block above, so take the lock for it too.
+                    val isNextEmergency = isEmergency(nextType) ||
+                        synchronized(playerLock) { activeAlarmQueue.any { isEmergency(it.type) } }
                     if (!isNextEmergency) {
                         audioManager.isSpeakerphoneOn = originalSpeakerphoneState!!
                         originalSpeakerphoneState = null
@@ -740,7 +758,9 @@ class NauticalAudioArbiter private constructor(private val app: OsmandApplicatio
                 log.error("NauticalAudioArbiter: Failed to reset speakerphone", e)
             }
 
-            if (nextType == null && activeAlarmQueue.isEmpty() && previousAlarmVolume != -1) {
+            // EB18-06 ride-along: the isEmpty check is another unlocked queue
+            // read; playerLock is reentrant for the callers that hold it.
+            if (nextType == null && synchronized(playerLock) { activeAlarmQueue.isEmpty() } && previousAlarmVolume != -1) {
                 try {
                     audioManager.setStreamVolume(AudioManager.STREAM_ALARM, previousAlarmVolume, 0)
                 } catch (e: Exception) {
@@ -775,7 +795,7 @@ class NauticalAudioArbiter private constructor(private val app: OsmandApplicatio
         synchronized(playerLock) {
             stopAlarmInternal(null, abandonFocus = true)
         }
-        synchronized(NauticalAudioArbiter::class.java) {
+        synchronized(singletonLock) {
             instance = null
         }
     }

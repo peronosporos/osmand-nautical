@@ -9,6 +9,7 @@ import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.engine.MarineState
+import kotlin.math.roundToInt
 
 data class BoatAiAction(
     @SerializedName("type") val type: String,
@@ -82,7 +83,23 @@ class BoatAiRepository(private val app: OsmandApplication) {
         val q = query.lowercase(java.util.Locale.US).trim()
         val actions = mutableListOf<BoatAiAction>()
 
-        // 1. Autopilot Mode Commands
+        // 1. Autopilot Heading Adjustment
+        // EB18-05: the heading parse runs BEFORE the mode keywords, because
+        // heading queries routinely contain them - "autopilot heading 45"
+        // contains "auto" and previously degraded to a bare mode change that
+        // silently dropped the heading.
+        val headingRegex = Regex("(?:head|steer|course|heading|bearing)\\s+(?:to\\s+)?([0-3]?[0-9]{1,2})")
+        val headingMatch = headingRegex.find(q)
+        if (headingMatch != null) {
+            val deg = headingMatch.groupValues[1].toIntOrNull()
+            if (deg != null && deg in 0..360) {
+                val rad = Math.toRadians(deg.toDouble())
+                actions.add(BoatAiAction(type = "autopilot_heading", value = rad))
+                return BoatAiResult(String.format(java.util.Locale.US, app.getString(R.string.nautical_ai_rep_ap_heading), deg), actions)
+            }
+        }
+
+        // 2. Autopilot Mode Commands
         if (q.contains("standby") || q.contains("disengage") || q.contains("pilot off") || q.contains("stop pilot")) {
             actions.add(BoatAiAction(type = "autopilot_mode", value = "standby"))
             return BoatAiResult(app.getString(R.string.nautical_ai_rep_ap_standby), actions)
@@ -105,18 +122,6 @@ class BoatAiRepository(private val app: OsmandApplication) {
         if (q.contains("track mode") || q.contains("route mode") || q.contains("nav mode")) {
             actions.add(BoatAiAction(type = "autopilot_mode", value = "route"))
             return BoatAiResult(app.getString(R.string.nautical_ai_rep_ap_route), actions)
-        }
-
-        // 2. Autopilot Heading Adjustment
-        val headingRegex = Regex("(?:head|steer|course|heading|bearing)\\s+(?:to\\s+)?([0-3]?[0-9]{1,2})")
-        val headingMatch = headingRegex.find(q)
-        if (headingMatch != null) {
-            val deg = headingMatch.groupValues[1].toIntOrNull()
-            if (deg != null && deg in 0..360) {
-                val rad = Math.toRadians(deg.toDouble())
-                actions.add(BoatAiAction(type = "autopilot_heading", value = rad))
-                return BoatAiResult(String.format(java.util.Locale.US, app.getString(R.string.nautical_ai_rep_ap_heading), deg), actions)
-            }
         }
 
         // 3. Tacking / Maneuvers
@@ -154,8 +159,15 @@ class BoatAiRepository(private val app: OsmandApplication) {
             if (lat == null || lon == null) {
                 return BoatAiResult(app.getString(R.string.nautical_ai_rep_no_gps_anchor), actions)
             }
-            actions.add(BoatAiAction(type = "anchor", value = mapOf("latitude" to lat, "longitude" to lon, "radius" to 50.0)))
-            return BoatAiResult(String.format(java.util.Locale.US, app.getString(R.string.nautical_ai_rep_anchor_armed), 50), actions)
+            // EB18-05: honor the user's configured anchor-watch radius
+            // (NAUTICAL_ANCHOR_RADIUS, the same preference the anchor
+            // calculator, cockpit HUD and engine setAnchor call sites use)
+            // instead of a hardcoded 50 m. The reply placeholder is an int
+            // (%1$dm), so the configured float radius is rounded for display
+            // only; the action carries the exact value.
+            val anchorRadius = app.settings.NAUTICAL_ANCHOR_RADIUS.get().toDouble()
+            actions.add(BoatAiAction(type = "anchor", value = mapOf("latitude" to lat, "longitude" to lon, "radius" to anchorRadius)))
+            return BoatAiResult(String.format(java.util.Locale.US, app.getString(R.string.nautical_ai_rep_anchor_armed), anchorRadius.roundToInt()), actions)
         }
         if (q.contains("disarm anchor") || q.contains("raise anchor") || q.contains("clear anchor")) {
             actions.add(BoatAiAction(type = "anchor", path = "disarm", value = "disarm"))
