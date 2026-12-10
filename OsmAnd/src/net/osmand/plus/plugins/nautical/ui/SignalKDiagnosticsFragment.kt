@@ -22,6 +22,7 @@ import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
 import net.osmand.plus.base.BaseOsmAndFragment
 import net.osmand.plus.plugins.nautical.NauticalPlugin
+import net.osmand.plus.plugins.nautical.di.SailingDependencyContainer
 import net.osmand.plus.plugins.nautical.engine.CapabilityManager
 import net.osmand.plus.plugins.nautical.engine.MarineState
 import net.osmand.plus.plugins.nautical.engine.SignalKDataBroker
@@ -344,6 +345,25 @@ class SignalKDiagnosticsFragment : BaseOsmAndFragment() {
                     guidance = desc,
                     isTelemetryPath = true,
                     isStale = isStale
+                )
+            )
+        }
+
+        // 1b. Direct NMEA input quality (EB2-14): the parser counts checksum
+        // rejections and malformed sentences; this row surfaces them. It
+        // appears only after the direct NMEA stack has actually judged a
+        // sentence, so Signal K-only installs never see a fabricated quality
+        // reading for a feed that does not exist.
+        val nmeaStats = SailingDependencyContainer.nmeaMultiplexer?.sentenceQualityStats()
+        if (nmeaStats != null && nmeaStats.seen > 0) {
+            items.add(
+                DiagnosticItem(
+                    // Canonical English like this fragment's terminal and
+                    // export text; a localized pair belongs to the res batch.
+                    feature = "NMEA input",
+                    active = nmeaStats.checksumRejected == 0L && nmeaStats.malformed == 0L,
+                    guidance = "ok ${nmeaStats.parsed}, checksum rejected ${nmeaStats.checksumRejected}, malformed ${nmeaStats.malformed} (since start)",
+                    isTelemetryPath = true
                 )
             )
         }

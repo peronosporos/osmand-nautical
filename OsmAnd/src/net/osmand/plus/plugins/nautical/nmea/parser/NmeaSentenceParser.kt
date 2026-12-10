@@ -8,6 +8,7 @@ import net.osmand.plus.plugins.nautical.network.LivePerformanceData
 import net.osmand.plus.plugins.nautical.network.Update
 import net.osmand.plus.plugins.nautical.network.Value
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Lightweight NMEA 0183 parser that maps standard sentences to Signal K-style DeltaMessages.
@@ -28,8 +29,35 @@ class NmeaSentenceParser(private val app: OsmandApplication) {
     // must be safe against concurrent access from outside the single channel worker.
     private val lastTalkerByPath = ConcurrentHashMap<String, String>()
 
+    // EB2-14: sentence-quality bookkeeping for the diagnostics surface. The
+    // counters are atomic for the same reason as lastTalkerByPath above. They
+    // are cumulative for this parser instance (the multiplexer owns it for
+    // the plugin's lifetime) and deliberately count only NMEA-shaped
+    // failures: unsupported-but-well-formed types ($AIVDM is AisDecoder's
+    // job) and raw NAVTEX text blocks share this channel and are not failed
+    // NMEA.
+    private val parsedCount = AtomicLong()
+    private val checksumRejectedCount = AtomicLong()
+    private val malformedCount = AtomicLong()
+
+    /** Cumulative sentence-quality counters (EB2-14), read by the diagnostics surface. */
+    data class SentenceQualityStats(val parsed: Long, val checksumRejected: Long, val malformed: Long) {
+        /** Total NMEA-shaped sentences the parser has judged (ok or rejected). */
+        val seen: Long get() = parsed + checksumRejected + malformed
+    }
+
+    fun sentenceQualityStats(): SentenceQualityStats =
+        SentenceQualityStats(parsedCount.get(), checksumRejectedCount.get(), malformedCount.get())
+
     fun parse(sentence: String): DeltaMessage? {
-        if ((!sentence.startsWith("$") && !sentence.startsWith("!")) || !sentence.contains("*")) return null
+        val isNmeaShaped = sentence.startsWith("$") || sentence.startsWith("!")
+        if (!isNmeaShaped || !sentence.contains("*")) {
+            // Only NMEA-shaped input counts as malformed (EB2-14): raw-text
+            // protocol traffic (NAVTEX blocks) shares this channel and has its
+            // own decoder; it is not failed NMEA.
+            if (isNmeaShaped) malformedCount.incrementAndGet()
+            return null
+        }
         
         val content = sentence.substring(1, sentence.indexOf("*"))
         // BufferedReader.readLine() strips only "\n": TCP/Bluetooth lines keep a trailing
@@ -37,7 +65,10 @@ class NmeaSentenceParser(private val app: OsmandApplication) {
         // every CRLF-terminated sentence from those transports.
         val providedChecksum = sentence.substringAfter("*", "").trim()
         
-        if (!validateChecksum(content, providedChecksum)) return null
+        if (!validateChecksum(content, providedChecksum)) {
+            checksumRejectedCount.incrementAndGet()
+            return null
+        }
 
         val parts = content.split(",")
         if (parts.isEmpty()) return null
@@ -69,6 +100,10 @@ class NmeaSentenceParser(private val app: OsmandApplication) {
         }
         
         if (values.isEmpty()) return null
+
+        // Well-formed and checksum-valid: this sentence's values reached the
+        // engine (EB2-14 bookkeeping).
+        parsedCount.incrementAndGet()
         
         return DeltaMessage(
             context = "vessels.self",
