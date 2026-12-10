@@ -156,9 +156,12 @@ class S57FileReader(private val inputStream: InputStream) {
         // fields tagged VRID/FRID/DSSI/ATTF/FSPT; parsed as data it emitted a
         // garbage feature whose FSPT keys resolved against the equally
         // garbage VRID entry, so every cell file started with a phantom
-        // feature. Skip its directory and field area wholesale.
+        // feature. Never parsed as data here, but instead of skipping the
+        // record wholesale its directory and field controls are consumed and
+        // cross-validated against the hardcoded layouts (EB5-06), so a
+        // producer deviation is logged loudly instead of silently misparsing.
         if (leader[6] == 'L'.code.toByte()) {
-            source.skip((recordLength - 24).toLong())
+            checkDdrConsistency(source, recordLength, fieldAreaStart, leader)
             return RawRecord(ArrayList())
         }
         val lenFieldLength = leader[20] - '0'.code
@@ -207,6 +210,89 @@ class S57FileReader(private val inputStream: InputStream) {
     }
 
     private class DirectoryEntry(val tag: String, val length: Int, val pos: Int)
+
+    /**
+     * EB5-06: the Data Descriptive Record defines the field vocabulary used
+     * by every data record in the file. Read its directory and field
+     * controls and cross-validate them against the layouts hardcoded above:
+     * declared tags outside the S-57 3.1 set, or format strings that disagree
+     * with the hardcoded binary offsets, are logged loudly. Deviations only
+     * log (never throw) so that a cosmetic producer quirk cannot break real
+     * cells. Byte accounting is identical to the previous wholesale skip: the
+     * full recordLength-24 is consumed either way; a malformed leader or a
+     * truncated stream falls back to the plain skip.
+     */
+    private fun checkDdrConsistency(source: BufferedSource, recordLength: Int, fieldAreaStart: Int, leader: ByteArray) {
+        val directoryLength = fieldAreaStart - 24
+        val fieldAreaLength = recordLength - fieldAreaStart
+        val lenFieldLength = leader[20] - '0'.code
+        val lenFieldPos = leader[21] - '0'.code
+        val lenFieldTag = leader[23] - '0'.code
+        if (lenFieldLength <= 0 || lenFieldPos <= 0 || lenFieldTag <= 0 ||
+            !source.request((recordLength - 24).toLong())
+        ) {
+            source.skip((recordLength - 24).toLong())
+            return
+        }
+        val directory = source.readByteArray(directoryLength.toLong())
+        val fieldArea = source.readByteArray(fieldAreaLength.toLong())
+        val entryLength = lenFieldTag + lenFieldLength + lenFieldPos
+        // tag -> declared binary format ("" when the field controls carry no
+        // parenthesized format string)
+        val declared = HashMap<String, String>()
+        var offset = 0
+        while (offset + entryLength <= directory.size) {
+            val tag = String(directory, offset, lenFieldTag, ISO_8859_1).trim()
+            val length = decodeAsciiInt(directory, offset + lenFieldTag, lenFieldLength)
+            val pos = decodeAsciiInt(directory, offset + lenFieldTag + lenFieldLength, lenFieldPos)
+            if (tag.isNotEmpty() && length != null && pos != null && pos >= 0 && length >= 0 &&
+                pos + length <= fieldArea.size
+            ) {
+                val format = fieldControlsFormat(fieldArea, pos, length)
+                if (format != null) declared[tag] = format else declared.putIfAbsent(tag, "")
+            }
+            offset += entryLength
+        }
+        if (declared.isEmpty()) {
+            log.error("DDR directory declares no readable field entries; field layout cannot be validated")
+            return
+        }
+        if (!declared.keys.any { it == "VRID" || it == "FRID" }) {
+            log.error("DDR declares neither VRID nor FRID; the file has no records this reader can parse")
+        }
+        for (tag in declared.keys) {
+            if (tag != "0000" && tag !in KNOWN_S57_FIELD_TAGS) {
+                log.warn("DDR declares unexpected field tag $tag; such fields are read as unknown and ignored")
+            }
+        }
+        for ((tag, expected) in EXPECTED_FIELD_FORMATS) {
+            val declaredFormat = declared[tag] ?: continue
+            if (declaredFormat.isNotEmpty() && declaredFormat != expected) {
+                log.warn("DDR format for $tag is $declaredFormat, but the hardcoded layout expects $expected; records may misparse")
+            }
+        }
+    }
+
+    /**
+     * Extracts the parenthesized binary format string from a DDR field
+     * controls entry: subfields are separated by the 0x1F unit separator and
+     * the entry ends at its 0x1E field terminator, so the format is the
+     * 0x1F-delimited segment that starts with '('.
+     */
+    private fun fieldControlsFormat(fieldArea: ByteArray, pos: Int, length: Int): String? {
+        var segmentStart = 0
+        var i = 0
+        while (i <= length) {
+            if (i == length || fieldArea[pos + i] == UNIT_SEPARATOR.toByte() || fieldArea[pos + i] == FIELD_TERMINATOR.toByte()) {
+                if (segmentStart < length && fieldArea[pos + segmentStart] == '('.code.toByte()) {
+                    return String(fieldArea, pos + segmentStart, i - segmentStart, ISO_8859_1)
+                }
+                segmentStart = i + 1
+            }
+            i++
+        }
+        return null
+    }
 
     private fun decodeAsciiInt(bytes: ByteArray, from: Int, length: Int): Int? {
         var value = 0
@@ -262,7 +348,13 @@ class S57FileReader(private val inputStream: InputStream) {
 
     /**
      * IHO S-57 3.1 lexical levels: 0/1 restrict characters to ISO 8859-1;
-     * higher levels are agency-defined (UCS-2 in observed producers).
+     * level 2 is UCS-2. The standard leaves levels above 2 agency-defined,
+     * so the UTF-8 fallback below is a deliberate conservative choice
+     * (EB5-08): UTF-8 is the only higher-level encoding observed from real
+     * producers, and a mis-decode degrades attribute text only, never
+     * geometry. No agency encoding table is honored anywhere in this reader;
+     * a producer publishing a non-UTF-8 higher level would need a per-agency
+     * mapping here.
      */
     private fun charsetForLexicalLevel(level: Int): Charset {
         return when (level) {
@@ -594,6 +686,33 @@ class S57FileReader(private val inputStream: InputStream) {
 
         private const val TOPI_BEGIN = 1
         private const val TOPI_END = 2
+
+        // Complete S-57 3.1 data field vocabulary (S-57 Part 3; verified
+        // against the genuine S-64 update-cell DDR declared in
+        // S57UpdateFileReaderTest).
+        private val KNOWN_S57_FIELD_TAGS = setOf(
+            "0001", "DSID", "DSPM", "DSSI", "VRID", "ATTV", "VRPC", "VRPT",
+            "SGCC", "SG2D", "SG3D", "FRID", "FOID", "ATTF", "NATF", "FFPC",
+            "FFPT", "FSPC", "FSPT",
+        )
+
+        // Binary format strings that the hardcoded record layouts above
+        // depend on, as declared by the genuine S-64 update-cell DDR
+        // (S57UpdateFileReaderTest fixture). DSPM is absent from that
+        // fixture, so its format stays unchecked (honest residual of EB5-06).
+        private val EXPECTED_FIELD_FORMATS = mapOf(
+            "0001" to "(b12)",
+            "DSSI" to "(3b11,8b14)",
+            "VRID" to "(b11,b14,b12,b11)",
+            "ATTV" to "(b12,A)",
+            "VRPT" to "(B(40),4b11)",
+            "SG2D" to "(2b24)",
+            "SG3D" to "(3b24)",
+            "FRID" to "(b11,b14,2b11,2b12,b11)",
+            "ATTF" to "(b12,A)",
+            "NATF" to "(b12,A)",
+            "FSPT" to "(B(40),3b11)",
+        )
 
         val OBJECT_CLASS_ACRONYMS: Map<Int, String> = parseCatalog(
             // IHO S-57 object class catalog (GDAL s57objectclasses.csv)
