@@ -24,6 +24,15 @@ class S57SpatialIndex(
 
     private val _indexingStatus = MutableStateFlow(S57IndexStatus(S57IndexStatus.Kind.IDLE))
     val indexingStatus: StateFlow<S57IndexStatus> = _indexingStatus.asStateFlow()
+
+    private val _notUpToDateCells = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Cells whose installed update sequence has a gap (S-63 1.2.1 SSE 23 /
+     * SSE 27): a previous update is missing, so the cell is not up to date
+     * and a standing warning is required while it is displayed.
+     */
+    val notUpToDateCells: StateFlow<Set<String>> = _notUpToDateCells.asStateFlow()
     
     suspend fun indexCharts() = withContext(Dispatchers.IO) {
         val encDir = app.getAppPath("nautical/enc")
@@ -51,10 +60,33 @@ class S57SpatialIndex(
                 .map { (cell, groupFiles) -> cell to S57CellFiles.sortGroup(groupFiles) }
                 .sortedBy { it.first }
 
+        val notUpToDate = mutableSetOf<String>()
         for ((index, group) in groups.withIndex()) {
             val (cell, groupFiles) = group
             _indexingStatus.value = S57IndexStatus(S57IndexStatus.Kind.CHECKING, index + 1, groups.size, cell)
-            if (groupFiles.all { sqliteHelper.isFileUpToDate(it.absolutePath, it.lastModified()) }) {
+
+            // S-63 SSE 23 / SSE 27 currency pre-pass (applies equally to a
+            // plain S-57 update sequence, IHO S-57 Part 3 section 2.6): the
+            // installed update numbers must be contiguous from 1. A gap
+            // means previous update(s) are missing: the update process for
+            // the cell is terminated after the sequential prefix and the
+            // cell carries a standing not-up-to-date warning.
+            val updateNumbers = groupFiles
+                .filter { S57CellFiles.isUpdateFile(it.name) }
+                .map { S57CellFiles.updateNumber(it.name) }
+                .sorted()
+            val hasBase = groupFiles.any { S57CellFiles.isBaseFile(it.name) }
+            val sequenceGap = hasBase && updateNumbers.isNotEmpty() &&
+                    updateNumbers != (1..updateNumbers.last()).toList()
+            if (sequenceGap) {
+                notUpToDate.add(cell)
+                log.warn("S-57: Non sequential update for $cell: installed updates $updateNumbers are missing update(s) before ${updateNumbers.last()} (S-63 SSE 23). The cell is not up to date and must not be used for primary navigation.")
+            }
+
+            // A sequence gap also invalidates the persisted rows of the
+            // out-of-sequence updates from an earlier sequential install,
+            // so the group is re-indexed even when every file looks current.
+            if (!sequenceGap && groupFiles.all { sqliteHelper.isFileUpToDate(it.absolutePath, it.lastModified()) }) {
                 log.debug("Cell group up-to-date in persistent index: $cell")
                 continue
             }
@@ -74,6 +106,7 @@ class S57SpatialIndex(
             // sortGroup orders the base cell first, so when the update
             // files are reached the base has already been opened or failed.
             var baseIndexed = false
+            var lastAppliedUpdate = 0
             for (file in groupFiles) {
                 val lastModified = file.lastModified()
                 _indexingStatus.value = S57IndexStatus(S57IndexStatus.Kind.INDEXING, index + 1, groups.size, file.name)
@@ -83,6 +116,18 @@ class S57SpatialIndex(
                     // Applying updates without their base would add partial,
                     // misleading content to the index.
                     log.warn("S-57: Skipping update ${file.name} because the base cell of $cell was not indexed")
+                    sqliteHelper.removeFile(file.absolutePath)
+                    continue
+                }
+                if (S57CellFiles.isUpdateFile(file.name) &&
+                        S57CellFiles.updateNumber(file.name) != lastAppliedUpdate + 1) {
+                    // S-63 SSE 23: the update process for a cell must be
+                    // terminated when an update is not sequential with the
+                    // latest update already applied (or the base itself
+                    // failed to open); rows of the skipped update from an
+                    // earlier install were already cleared by the group
+                    // reset above.
+                    log.warn("S-57: Skipping update ${file.name} (S-63 SSE 23): previous update(s) missing; $cell is not up to date and must not be used for primary navigation")
                     sqliteHelper.removeFile(file.absolutePath)
                     continue
                 }
@@ -101,9 +146,12 @@ class S57SpatialIndex(
                 }
                 if (!S57CellFiles.isUpdateFile(file.name)) {
                     baseIndexed = opened
+                } else if (opened) {
+                    lastAppliedUpdate = S57CellFiles.updateNumber(file.name)
                 }
             }
         }
+        _notUpToDateCells.value = notUpToDate
         _indexingStatus.value = S57IndexStatus(S57IndexStatus.Kind.UP_TO_DATE, chartCount = groups.size)
     }
 

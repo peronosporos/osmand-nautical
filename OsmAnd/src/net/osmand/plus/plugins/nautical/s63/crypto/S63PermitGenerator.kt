@@ -281,6 +281,28 @@ object S63PermitGenerator {
         return expiryNum < todayNum
     }
 
+    /**
+     * True when the permit expires within [withinDays] days from today
+     * (S-63 10.5.5, SSE 20: the subscription licence is due to expire
+     * within 30 days or less and a warning must be surfaced).
+     */
+    fun isExpiringSoon(
+        expiryDate: String,
+        todayYYYYMMDD: String = getTodayYYYYMMDD(),
+        withinDays: Int = 30
+    ): Boolean {
+        if (expiryDate.length != 8) return false
+        return try {
+            val fmt = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+            val expiry = fmt.parse(expiryDate) ?: return false
+            val today = fmt.parse(todayYYYYMMDD) ?: return false
+            val diffDays = (expiry.time - today.time) / (24L * 60 * 60 * 1000)
+            diffDays in 0..withinDays.toLong()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     data class PermitInfo(val cellKey: String, val cellKey2: String, val expiryDate: String)
 
     @Deprecated("Use extractPermits", ReplaceWith("extractPermits(permitTxt, hwid).mapValues { it.value.cellKey }"))

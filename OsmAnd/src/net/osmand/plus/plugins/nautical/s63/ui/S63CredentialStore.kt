@@ -139,6 +139,32 @@ class S63CredentialStore(private val app: OsmandApplication) {
         return expiry
     }
 
+    /**
+     * The expiry dates of all installed cell permits (cell name to
+     * yyyyMMdd), regardless of whether the cell files are currently on
+     * disk. Used for the SSE 20 pre-expiry warning surface.
+     */
+    fun getLoadedCellExpiries(): Map<String, String> {
+        val snapshot = prefs.all
+        val result = mutableMapOf<String, String>()
+        for ((key, value) in snapshot) {
+            if (key.startsWith(PREFIX_CELL_EXPIRY)) {
+                (value as? String)?.let { result[key.removePrefix(PREFIX_CELL_EXPIRY)] = it }
+            }
+        }
+        return result
+    }
+
+    /**
+     * Number of installed permits expiring within [withinDays] days
+     * (S-63 10.5.5, SSE 20).
+     */
+    fun getExpiringSoonCount(withinDays: Int = 30): Int {
+        return getLoadedCellExpiries().values.count {
+            S63PermitGenerator.isExpiringSoon(it, withinDays = withinDays)
+        }
+    }
+
     fun getLoadedCellCount(): Int {
         return prefs.all.keys.count { it.startsWith(PREFIX_CELL_KEY) }
     }

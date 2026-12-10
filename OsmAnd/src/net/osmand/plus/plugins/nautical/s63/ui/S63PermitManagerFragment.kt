@@ -107,7 +107,16 @@ class S63PermitManagerFragment : BaseSettingsFragment(), OnPreferenceChanged {
 
         findPreference<Preference>("s63_load_permit_txt")?.apply {
             summary = if (state.loadedCellCount > 0) {
-                getString(R.string.s63_keys_loaded, state.loadedCellCount)
+                // S-63 10.5.5, SSE 20: a passive pre-expiry hint appended to
+                // the loaded-keys summary; res/ is outside the plugin tree,
+                // so the hint rides as a literal (same convention as the
+                // SSE 20/SSE 25 toast bodies).
+                val base = getString(R.string.s63_keys_loaded, state.loadedCellCount)
+                if (state.expiringSoonCount > 0) {
+                    base + " | " + state.expiringSoonCount + " permit(s) expire within 30 days (SSE 20)"
+                } else {
+                    base
+                }
             } else {
                 getString(R.string.shared_string_none)
             }

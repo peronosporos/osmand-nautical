@@ -26,7 +26,9 @@ object S63BridgeStream {
     /**
      * Cells already reported to the user during this session. open() runs
      * on the rendering path and is called repeatedly for the same file, so
-     * each authentication notice is shown only once.
+     * each authentication notice is shown only once. The key carries the
+     * SSE code so independent warnings (e.g. SSE 20 and SSE 25) can both
+     * fire for the same cell within one session.
      */
     private val reportedCells = Collections.synchronizedSet(HashSet<String>())
 
@@ -72,10 +74,21 @@ object S63BridgeStream {
             // that it may be out of date and MUST NOT be used for primary
             // navigation; displayed once per session per cell.
             log.warn("S-63: Cell $cellName has EXPIRED on $expiry. Check S-63 Permit Manager.")
-            report(app, name) {
+            report(app, "$name|SSE25") {
                 app.getString(
                     R.string.nautical_s63_error_prefix,
                     "SSE 25: permit for $cellName expired on $expiry; not for primary navigation"
+                )
+            }
+        } else if (expiry != null && net.osmand.plus.plugins.nautical.s63.crypto.S63PermitGenerator.isExpiringSoon(expiry)) {
+            // S-63 10.5.5 and SSE 20: the subscription licence is due to
+            // expire within 30 days or less; warn once per session per cell
+            // when the cell is loaded.
+            log.warn("S-63: Permit for $cellName expires on $expiry (within 30 days).")
+            report(app, "$name|SSE20") {
+                app.getString(
+                    R.string.nautical_s63_error_prefix,
+                    "SSE 20: permit for $cellName expires on $expiry; subscription service will expire in less than 30 days. Please contact your data supplier to renew the subscription licence"
                 )
             }
         }
@@ -188,9 +201,9 @@ object S63BridgeStream {
         }
     }
 
-    /** Shows the notice once per cell per session. */
-    private fun report(app: OsmandApplication, name: String, message: () -> String) {
-        if (reportedCells.add(name)) {
+    /** Shows the notice once per cell per session (per SSE code). */
+    private fun report(app: OsmandApplication, dedupeKey: String, message: () -> String) {
+        if (reportedCells.add(dedupeKey)) {
             app.runInUIThread { app.showToastMessage(message()) }
         }
     }
