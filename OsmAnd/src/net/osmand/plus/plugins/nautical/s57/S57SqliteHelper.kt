@@ -244,18 +244,38 @@ class S57SqliteHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAM
             listOf(Pair(args, "AND i.$COLUMN_MIN_LON <= ? AND i.$COLUMN_MAX_LON >= ?"))
         }
 
+        // EB5-07: the offset belongs to the whole result page, not to each
+        // half of the antimeridian split: the west half consumes the skip
+        // budget first and the east half inherits whatever is left, and each
+        // half's window shrinks to the page's remaining row budget so the
+        // split case can never return more than limit rows. The single-range
+        // case (queries.size == 1) keeps the plain LIMIT/OFFSET SQL so its
+        // behavior stays byte-identical.
+        var rowsToSkip = offset
         for ((qArgs, lonPart) in queries) {
+            val remaining = limit - features.size
+            if (remaining <= 0) break
+            val split = queries.size > 1
+            val windowSize = if (split) rowsToSkip + remaining else limit
+            val windowOffset = if (split) 0 else offset
             val query = """
                 SELECT f.* FROM $TABLE_FEATURES f
                 JOIN $TABLE_FEATURES_INDEX i ON f.$COLUMN_ID = i.$COLUMN_ID
                 WHERE i.$COLUMN_MIN_LAT <= ? AND i.$COLUMN_MAX_LAT >= ? 
                 $lonPart
                 $acronymCondition
-                LIMIT $limit OFFSET $offset
+                LIMIT $windowSize OFFSET $windowOffset
             """
+            var consumed = 0
             
             db.rawQuery(query, qArgs.toTypedArray()).use { cursor ->
                 while (cursor.moveToNext()) {
+                    consumed++
+                    // In the split case the window starts at the page's
+                    // remaining skip budget; discard those rows here rather
+                    // than in SQL, because a SQL OFFSET cannot reveal whether
+                    // the half ran out of rows before the skip was spent.
+                    if (split && consumed <= rowsToSkip) continue
                     val acronym = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_ACRONYM))
                     val primitive = S57PrimitiveType.fromCode(cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_PRIMITIVE)))
                     val attrJson = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_ATTRIBUTES))
@@ -275,6 +295,9 @@ class S57SqliteHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAM
                         cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_RECORD_VERSION))
                     ))
                 }
+            }
+            if (split) {
+                rowsToSkip = (rowsToSkip - consumed).coerceAtLeast(0)
             }
             if (features.size >= limit) break
         }

@@ -158,13 +158,18 @@ object S57FeatureStylizer {
         // 3 = always under water/submerged, 4 = covers and uncovers,
         // 5 = awash. An OBSTRN is never a wreck: do not fabricate WRECK
         // symbology; differentiate by hazard priority only.
-        // Submerged (3) is the most dangerous (hidden); awash (5) next;
-        // dry (2) the least.
+        // Paint order (EB5-10): the map layer sorts features by ascending
+        // priority, so a HIGHER value paints LATER, on top of the others.
+        // Rank the dangers accordingly: submerged (3) is the most dangerous
+        // (hidden) and paints on top; awash (5) next; dry (2) the least,
+        // beneath the others. Covers-and-uncovers/unknown (4/else) stay
+        // between. Cross-class order (UWTROC 50, WRECKS 60, buoys 80) is
+        // untouched: obstructions keep painting above wrecks.
         return when (feature.attributes["WATLEV"]?.trim()) {
-            "3" -> S57StyleRule(symbolId = SymbolId.OBSTRUCTION, priority = 60)
-            "5" -> S57StyleRule(symbolId = SymbolId.OBSTRUCTION, priority = 65)
-            "2" -> S57StyleRule(symbolId = SymbolId.OBSTRUCTION, priority = 75)
-            else -> S57StyleRule(symbolId = SymbolId.OBSTRUCTION, priority = 70)
+            "3" -> S57StyleRule(symbolId = SymbolId.OBSTRUCTION, priority = 75)
+            "5" -> S57StyleRule(symbolId = SymbolId.OBSTRUCTION, priority = 70)
+            "2" -> S57StyleRule(symbolId = SymbolId.OBSTRUCTION, priority = 60)
+            else -> S57StyleRule(symbolId = SymbolId.OBSTRUCTION, priority = 65)
         }
     }
 }
