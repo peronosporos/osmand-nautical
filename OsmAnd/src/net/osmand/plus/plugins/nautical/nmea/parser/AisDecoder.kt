@@ -1,6 +1,7 @@
 package net.osmand.plus.plugins.nautical.nmea.parser
 
 import net.osmand.PlatformUtil
+import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.engine.MarineStateConstants
 import net.osmand.plus.plugins.nautical.network.DeltaMessage
 import net.osmand.plus.plugins.nautical.network.Update
@@ -65,6 +66,15 @@ object AisDecoder {
     fun decode(sentence: String): DeltaMessage? {
         try {
             if (!sentence.contains("VDM") && !sentence.contains("VDO")) return null
+            // EB2-02: the vendored SentenceValidator accepts checksum-less
+            // sentences, which used to feed the safety-critical AIS path
+            // unverified. The plugin seam now applies the same checksum policy
+            // as NmeaSentenceParser (the GNSS route): a present-but-wrong
+            // checksum always drops the sentence; a missing checksum is
+            // governed by the same NAUTICAL_ALLOW_UNCHECKSUMMED_NMEA setting
+            // (strict by default, like the GNSS path). With the plugin not
+            // initialized (unit tests) a missing checksum is still accepted.
+            if (!hasValidChecksum(sentence)) return null
 
             val s = SentenceFactory.instance.createParser(sentence) as? AISSentence ?: return null
             val message = assembleMessage(s) ?: return null
@@ -236,6 +246,41 @@ object AisDecoder {
     private fun fragmentKey(s: AISSentence): String {
         val messageId = s.getMessageId() ?: ""
         return if (messageId.isNotEmpty()) "id:$messageId" else "ch:${s.getRadioChannel() ?: ""}"
+    }
+
+    /**
+     * NMEA 0183 checksum gate (XOR of every char between the start flag and
+     * '*'). Mirrors NmeaSentenceParser.validateChecksum exactly: a present
+     * checksum must match, a missing one is allowed only when the user opted
+     * into NAUTICAL_ALLOW_UNCHECKSUMMED_NMEA (default strict, same as the
+     * GNSS route), and when the plugin is not initialized (unit tests) a
+     * missing checksum is accepted so fixtures without one still decode.
+     */
+    private fun hasValidChecksum(sentence: String): Boolean {
+        val star = sentence.indexOf('*')
+        if (star < 1) return allowUnchecksummed()
+        val content = sentence.substring(1, star)
+        val provided = sentence.substring(star + 1).trim()
+        if (provided.isEmpty()) return allowUnchecksummed()
+        return try {
+            var calculated = 0
+            for (char in content) {
+                calculated = calculated xor char.code
+            }
+            calculated == provided.toInt(16)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun allowUnchecksummed(): Boolean {
+        val app = NauticalPlugin.getInstance()?.application ?: return true
+        return if (app.settings.NAUTICAL_ALLOW_UNCHECKSUMMED_NMEA.get()) {
+            true
+        } else {
+            log.warn("Dropped unchecksummed AIS sentence (strict mode)")
+            false
+        }
     }
 
     private fun addPositionValues(values: MutableList<Value>, message: AISPositionInfo) {

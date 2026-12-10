@@ -28,6 +28,19 @@ enum class VhfStatus {
     IDLE, LIVE, REPLAYING
 }
 
+/**
+ * Talks to the optional VHF recording backend (EB4-02 vendor contract,
+ * documented in-repo because no public spec exists; a backend version bump
+ * that changes this shape breaks the poll silently):
+ *
+ *  - Poll: GET {NAUTICAL_VHF_BACKEND_URL}/api/recordings -> a JSON array of
+ *    objects with keys id (string), timestamp (epoch millis), vessel_name
+ *    (nullable), channel (nullable), filename, duration (seconds, int or
+ *    double), transcription (nullable string).
+ *  - Audio: replay URLs are filename-based, {url}/recordings/{filename}.
+ *  - Live stream: the stream host is derived from the same backend URL
+ *    (http://{uri.host}:{NAUTICAL_VHF_STREAMING_PORT}).
+ */
 class NauticalVhfManager(private val app: OsmandApplication) {
     private val log = PlatformUtil.getLog(NauticalVhfManager::class.java)
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())

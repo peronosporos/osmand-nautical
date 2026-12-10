@@ -416,7 +416,10 @@ data class MarineState(
     // Design
     val airDraft: Double? = null, // Meters (m)
     val displacement: Double? = null, // Kilograms (kg)
-    val engineHours: Double? = null, // Total run time in seconds (s)
+    // EB3-02: HOURS, not seconds. The delta parser stores propulsion.0.runTime
+    // (seconds) / 3600 here; consumers that divide this by 3600 again would
+    // show 1/3600 of the true value. Seconds live in engines["0"].runTime.
+    val engineHours: Double? = null, // Total engine run time in hours (h)
 
     // Navigation Deviation (Cross-Track Error)
     val crossTrackError: Double? = null, // Meters (m)
