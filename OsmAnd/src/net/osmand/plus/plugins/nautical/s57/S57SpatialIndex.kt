@@ -10,7 +10,12 @@ import net.osmand.PlatformUtil
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.s63.bridge.S63BridgeStream
+import net.osmand.plus.plugins.nautical.s63.ui.S63CredentialStore
 import java.io.File
+import java.io.FilterInputStream
+import java.io.InputStream
+import java.util.Collections
+import java.util.zip.CRC32
 
 /**
  * High-level spatial index for S-57 features.
@@ -29,10 +34,97 @@ class S57SpatialIndex(
 
     /**
      * Cells whose installed update sequence has a gap (S-63 1.2.1 SSE 23 /
-     * SSE 27): a previous update is missing, so the cell is not up to date
-     * and a standing warning is required while it is displayed.
+     * SSE 27), or whose exchange set catalogue lists updates that are not
+     * installed: a previous update is missing, so the cell is not up to
+     * date and a standing warning is required while it is displayed.
      */
     val notUpToDateCells: StateFlow<Set<String>> = _notUpToDateCells.asStateFlow()
+
+    /**
+     * Cells already reported to the user during this session, once per
+     * cell per SSE code, mirroring the session dedupe of S63BridgeStream.
+     * indexCharts may run repeatedly, so without it every catalogue or
+     * permit warning would reappear on each re-index.
+     */
+    companion object {
+        private val reportedWarnings = Collections.synchronizedSet(HashSet<String>())
+    }
+
+    /**
+     * The S-63 credential store, built lazily: plain S-57 cells carry no
+     * permits, so the store is only opened when a catalogue entry actually
+     * requires a permit expiry comparison (S-63 10.7.1). A construction
+     * failure disables ISDT gating for the run instead of failing the
+     * whole indexing.
+     */
+    private var credentialStore: S63CredentialStore? = null
+    private var credentialStoreFailed = false
+
+    private fun credentials(): S63CredentialStore? {
+        if (credentialStore == null && !credentialStoreFailed) {
+            try {
+                credentialStore = S63CredentialStore(app)
+            } catch (e: Exception) {
+                credentialStoreFailed = true
+                log.error("S-63: credential store unavailable; ISDT gating disabled (${e.message})")
+            }
+        }
+        return credentialStore
+    }
+
+    /** Shows the notice once per session per cell (per SSE code). */
+    private fun reportWarning(app: OsmandApplication, dedupeKey: String, message: () -> String) {
+        if (reportedWarnings.add(dedupeKey)) {
+            app.runInUIThread { app.showToastMessage(message()) }
+        }
+    }
+
+    /**
+     * Counts the CRC-32 of everything read through it, for the SSE 16
+     * cross-check against the CRCS value of CATALOG.031. skip() is routed
+     * through read() as well: the S-57 parser skips the data descriptive
+     * record over this stream, and those bytes belong to the CRC (the
+     * S-63 CRC is computed on the unencrypted ENC information as a
+     * whole).
+     */
+    private class Crc32CountingStream(input: InputStream) : FilterInputStream(input) {
+        private val crc = CRC32()
+        private val delegate: InputStream = input
+
+        override fun read(): Int {
+            val value = delegate.read()
+            if (value >= 0) {
+                crc.update(value)
+            }
+            return value
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            val read = delegate.read(buffer, offset, length)
+            if (read > 0) {
+                crc.update(buffer, offset, read)
+            }
+            return read
+        }
+
+        override fun skip(n: Long): Long {
+            val sink = ByteArray(8192)
+            var remaining = n
+            var skipped = 0L
+            while (remaining > 0) {
+                val read = delegate.read(sink, 0, minOf(remaining, sink.size.toLong()).toInt())
+                if (read < 0) {
+                    break
+                }
+                crc.update(sink, 0, read)
+                skipped += read
+                remaining -= read
+            }
+            return skipped
+        }
+
+        fun hexValue(): String = java.lang.String.format("%08X", crc.value)
+    }
     
     suspend fun indexCharts() = withContext(Dispatchers.IO) {
         val encDir = app.getAppPath("nautical/enc")
@@ -52,6 +144,20 @@ class S57SpatialIndex(
         // extension and therefore pass the chart file filter; they are
         // authentication metadata and must not be parsed as charts.
         val chartFiles = files.filterNot { S57CellFiles.isSignatureFileName(it.name) }
+
+        // The exchange set catalogue (CATALOG.031) lists every file of its
+        // set with the CRC of the unencrypted file (CRCS) and, for S-63
+        // sets, the CATD-COMT issue date (ISDT) of each cell (S-63 1.2.1).
+        // It is parsed once here for the S-63 data client duties: the
+        // SSE 16 CRC cross-check, the 10.7.1 ISDT import gating and the
+        // SSE 27 currency check. The catalogue file itself keeps its
+        // standalone chart treatment in the groups below.
+        val catalog = try {
+            S57Catalog.parse(files.filter { S57CellFiles.isCatalogFile(it.name) })
+        } catch (e: Exception) {
+            log.error("S-57: catalogue parse failed", e)
+            S57Catalog.empty()
+        }
 
         // Group each base cell with its update files (.001... .999) so the
         // update instructions are applied to their own base in numeric
@@ -81,6 +187,25 @@ class S57SpatialIndex(
             if (sequenceGap) {
                 notUpToDate.add(cell)
                 log.warn("S-57: Non sequential update for $cell: installed updates $updateNumbers are missing update(s) before ${updateNumbers.last()} (S-63 SSE 23). The cell is not up to date and must not be used for primary navigation.")
+            }
+
+            // S-63 SSE 27 currency, catalogue based: when the base cell of
+            // this group belongs to the exchange set described by the
+            // installed CATALOG.031, every update the catalogue lists for
+            // the cell must also be installed. The gap pre-pass above only
+            // sees holes inside the installed sequence; this catches
+            // updates that exist in the set but were never copied into
+            // the ENC directory, leaving the cell silently out of date.
+            // The full SSE 27 comparison against PRODUCTS.TXT (EDTN/
+            // UPDN of the SENC) is not possible locally: INFO files are
+            // not part of the import chain.
+            val cataloguedUpdates = catalog.cataloguedUpdates(cell)
+            if (hasBase && catalog.entryFor(cell, 0) != null &&
+                    !cataloguedUpdates.all { updateNumbers.contains(it) }) {
+                notUpToDate.add(cell)
+                log.warn("S-63 SSE 27: catalogue lists update(s) " +
+                        cataloguedUpdates.filterNot { updateNumbers.contains(it) } +
+                        " of $cell that are not installed; the cell is not up to date and must not be used for primary navigation")
             }
 
             // A sequence gap also invalidates the persisted rows of the
@@ -131,15 +256,72 @@ class S57SpatialIndex(
                     sqliteHelper.removeFile(file.absolutePath)
                     continue
                 }
+                // S-63 10.7.1: no base cells or updates are imported when
+                // their issue date (ISDT of the CATD-COMT field of the
+                // catalogue entry) is greater than the expiry date of the
+                // installed cell permit (SSE 15 warning; the cell may
+                // still be imported and displayed for the days covered by
+                // the permit).
+                val catalogEntry = catalog.entryFor(cell, S57CellFiles.updateNumber(file.name))
+                val issueDate = catalogEntry?.issueDate
+                if (issueDate != null) {
+                    val permitExpiry = credentials()?.getExpiryDate(cell)?.toLongOrNull()
+                    if (permitExpiry != null && issueDate > permitExpiry) {
+                        log.warn("S-63 10.7.1: ${file.name} issue date $issueDate is later than the expiry date $permitExpiry of the installed $cell permit; not imported (SSE 15)")
+                        reportWarning(app, "$cell|SSE15") {
+                            app.getString(
+                                R.string.nautical_s63_error_prefix,
+                                "SSE 15: subscription service has expired. ${file.name} (issued $issueDate) was not imported because the $cell permit expired on $permitExpiry. Please contact your data supplier to renew the subscription licence"
+                            )
+                        }
+                        // The gated file was possibly indexed under an
+                        // earlier install; its rows must not survive.
+                        sqliteHelper.removeFile(file.absolutePath)
+                        continue
+                    }
+                }
                 var opened = false
                 try {
                     log.info("Indexing S-63/S-57 chart: ${file.name} (Changed or New)")
                     val stream = S63BridgeStream.open(file, app)
                     if (stream != null) {
-                        val reader = S57FileReader(stream)
+                        // S-63 1.2.1 SSE 16: the CRC of the ENC after
+                        // decryption and decompression must validate
+                        // against the CRCS value the catalogue lists for
+                        // the file (the CRC is always computed on the
+                        // unencrypted ENC information). The stream is
+                        // fully drained after indexing before comparing:
+                        // a parse that stopped early on a malformed record
+                        // would otherwise compare a partial CRC.
+                        val expectedCrc = catalogEntry?.crcs
+                        val crcStream = if (expectedCrc != null) Crc32CountingStream(stream) else null
+                        val reader = S57FileReader(crcStream ?: stream)
                         sqliteHelper.addFeaturesStreaming(file.absolutePath, lastModified, reader)
-                        opened = true
-                        log.info("Successfully indexed ${file.name} to persistent storage")
+                        var crcValidated = true
+                        if (crcStream != null) {
+                            val sink = ByteArray(8192)
+                            while (crcStream.read(sink) >= 0) {
+                                // drain the decrypted body so the CRC covers it whole
+                            }
+                            val actualCrc = crcStream.hexValue()
+                            if (actualCrc != expectedCrc) {
+                                crcValidated = false
+                                log.error("S-63 SSE 16: CRC of ${file.name} after decryption and decompression ($actualCrc) does not match CATALOG.031 ($expectedCrc); the ENC may be corrupted or missing data")
+                                reportWarning(app, "$cell|SSE16") {
+                                    app.getString(
+                                        R.string.nautical_s63_error_prefix,
+                                        "SSE 16: ENC CRC value of ${file.name} is incorrect. Contact your data supplier as ENC(s) may be corrupted or missing data"
+                                    )
+                                }
+                                sqliteHelper.removeFile(file.absolutePath)
+                            } else {
+                                log.info("S-63: CRC of ${file.name} validated against CATALOG.031 ($actualCrc)")
+                            }
+                        }
+                        if (crcValidated) {
+                            opened = true
+                            log.info("Successfully indexed ${file.name} to persistent storage")
+                        }
                     }
                 } catch (e: Exception) {
                     log.error("Failed to index chart: ${file.absolutePath}", e)
