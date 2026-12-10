@@ -100,6 +100,29 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
     }
     private val clearanceBadgeRect = RectF()
 
+    // Permanent S-63 warning banner (S-63 1.2.1 SSE 25 / SSE 27): res/ is
+    // outside the plugin tree, so the spec message bodies ride as literal
+    // strings behind nautical_s63_error_prefix, following the SSE 25 toast
+    // precedent in S63BridgeStream.
+    private val credentialStore by lazy {
+        net.osmand.plus.plugins.nautical.s63.ui.S63CredentialStore(app)
+    }
+    private var chartWarningLines: List<String> = emptyList()
+    private var chartWarningKey: String? = null
+    private var chartWarningComputedAt = 0L
+
+    private val bannerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    private val bannerHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+        textAlign = Paint.Align.CENTER
+        color = ContextCompat.getColor(context, R.color.nautical_map_text)
+    }
+
     private fun drawClearanceBadge(
         canvas: Canvas,
         x: Float,
@@ -193,6 +216,87 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
         lastQueryKey = null
     }
 
+    /**
+     * Permanent S-63 warnings for the chart cells in view (S-63 1.2.1
+     * SSE 25 and SSE 27): an expired permit and a non-sequential update
+     * sequence each require a standing warning while the affected cell is
+     * displayed, not a once-per-session toast. Recomputed at most once per
+     * view key and otherwise at most every 30 seconds so a mid-session
+     * permit import or re-index is picked up.
+     */
+    private fun computeChartWarnings(tileBox: RotatedTileBox): List<String> {
+        val chartBounds = indexManager.getChartBounds()
+        if (chartBounds.isEmpty()) return emptyList()
+        val view = tileBox.latLonBounds
+        val viewLatMin = minOf(view.top, view.bottom)
+        val viewLatMax = maxOf(view.top, view.bottom)
+        val viewLonMin = minOf(view.left, view.right)
+        val viewLonMax = maxOf(view.left, view.right)
+        val expiredCells = mutableSetOf<String>()
+        val notUpToDate = mutableSetOf<String>()
+        for ((path, b) in chartBounds) {
+            // Chart bounds are per file; the banner is keyed per cell.
+            val cellName = path.substringAfterLast('/').substringBefore('.').uppercase()
+            if (b[1] < viewLatMin || b[0] > viewLatMax) continue
+            val lonRanges = if (b[2] <= b[3]) listOf(b[2] to b[3]) else listOf(b[2] to 180.0, -180.0 to b[3])
+            if (lonRanges.none { (lo, hi) -> lo <= viewLonMax && hi >= viewLonMin }) continue
+            val expiry = credentialStore.getExpiryDate(cellName)
+            if (expiry != null && net.osmand.plus.plugins.nautical.s63.crypto.S63PermitGenerator.isExpired(expiry)) {
+                expiredCells.add(cellName)
+            }
+            if (indexManager.notUpToDateCells.value.contains(cellName)) {
+                notUpToDate.add(cellName)
+            }
+        }
+        val lines = mutableListOf<String>()
+        if (expiredCells.isNotEmpty()) {
+            lines.add(app.getString(
+                R.string.nautical_s63_error_prefix,
+                "SSE 25: the permit for ENC " + expiredCells.sorted().joinToString() +
+                    " has expired. This cell may be out of date and MUST NOT be used for Primary NAVIGATION"
+            ))
+        }
+        if (notUpToDate.isNotEmpty()) {
+            lines.add(app.getString(
+                R.string.nautical_s63_error_prefix,
+                "SSE 27: ENC " + notUpToDate.sorted().joinToString() +
+                    " is not up to date. A New Edition, Re-issue or Update for this cell is missing" +
+                    " and therefore MUST NOT be used for Primary NAVIGATION"
+            ))
+        }
+        return lines
+    }
+
+    private fun drawChartWarningBanner(canvas: Canvas, tileBox: RotatedTileBox, isNight: Boolean, queryKey: String) {
+        val now = System.currentTimeMillis()
+        if (queryKey != chartWarningKey || now - chartWarningComputedAt > 30_000L) {
+            chartWarningKey = queryKey
+            chartWarningComputedAt = now
+            chartWarningLines = computeChartWarnings(tileBox)
+        }
+        if (chartWarningLines.isEmpty()) return
+
+        val scale = (tileBox.density * (tileBox.zoom / 15f)).coerceAtLeast(1.0f)
+        val textSize = 12f * scale
+        bannerTextPaint.textSize = textSize
+        bannerTextPaint.color = ContextCompat.getColor(
+            context,
+            if (isNight) R.color.nautical_night_vision_primary else R.color.nautical_day_amber_dark
+        )
+        bannerHaloPaint.textSize = textSize
+        bannerHaloPaint.strokeWidth = 3f * scale
+        bannerHaloPaint.alpha = 200
+
+        val lineH = textSize * 1.3f
+        var y = (16f * scale) + textSize
+        val x = canvas.width / 2f
+        for (line in chartWarningLines) {
+            canvas.drawText(line, x, y, bannerHaloPaint)
+            canvas.drawText(line, x, y, bannerTextPaint)
+            y += lineH
+        }
+    }
+
     override fun collectObjectsFromPoint(result: MapSelectionResult, rules: MapSelectionRules) {
         val point = result.point
         val tileBox = result.tileBox
@@ -280,6 +384,9 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
         val tideAdj = if (app.settings.NAUTICAL_DYNAMIC_TIDE_DEPTH_ENABLED.get()) (marineState?.tide?.heightNow?.times(10)?.toInt() ?: 0) else 0
         
         val queryKey = "${tileBox.zoom}_${qTop}_${qLeft}_${qBottom}_${qRight}_${qRotate}_${unitIdx}_$tideAdj"
+
+        drawChartWarningBanner(canvas, tileBox, isNight, queryKey)
+
         val preparedFeatures = preparedFeaturesCache.get(queryKey)
         
         if (preparedFeatures == null) {

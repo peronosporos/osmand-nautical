@@ -38,6 +38,7 @@ class S63PermitViewModel(
         val manufacturerKey: String = "",
         val userPermit: String = "",
         val loadedCellCount: Int = 0,
+        val expiringSoonCount: Int = 0,
         val isCalculating: Boolean = false,
         val errorMessage: String? = null,
         val toastMessage: String? = null
@@ -49,7 +50,8 @@ class S63PermitViewModel(
         _uiState.value = _uiState.value.copy(
             manufacturerId = mid,
             manufacturerKey = mkey,
-            loadedCellCount = store.getLoadedCellCount()
+            loadedCellCount = store.getLoadedCellCount(),
+            expiringSoonCount = store.getExpiringSoonCount()
         )
         calculatePermit()
     }
@@ -178,9 +180,23 @@ class S63PermitViewModel(
                     net.osmand.plus.plugins.nautical.NauticalPlugin.getInstance()?.requestEncReindex()
 
                     val summary = app.getString(R.string.nautical_s63_import_summary_fmt, validPermits.size, expiredPermits.size, errorCount)
+                    // S-63 10.5.5 and SSE 15: when a cell permit's expiry
+                    // date is earlier than the system date the spec message
+                    // must be surfaced, not only a count in the import
+                    // summary. res/ is outside the plugin tree, so the body
+                    // rides as a literal after the localized summary.
+                    val toast = if (expiredPermits.isEmpty()) summary else {
+                        summary + " " + app.getString(
+                            R.string.nautical_s63_error_prefix,
+                            "SSE 15: subscription service has expired for " +
+                                expiredPermits.joinToString { it.cellName } +
+                                "; please contact your data supplier to renew the subscription licence"
+                        )
+                    }
                     _uiState.value = _uiState.value.copy(
                         loadedCellCount = store.getLoadedCellCount(),
-                        toastMessage = summary,
+                        expiringSoonCount = store.getExpiringSoonCount(),
+                        toastMessage = toast,
                         errorMessage = if (errorCount > 0) app.getString(R.string.nautical_s63_errors_fmt, errorCount) else null
                     )
                 } else {
