@@ -97,6 +97,10 @@ class DepthProfileMapLayer(
         }
 
         val profile = lastProfile ?: return
+        // Empty profiles must not paint anything (EB15-07): bail out before
+        // any panel/title drawing instead of aborting mid-draw further down.
+        val samples = profile.samples
+        if (samples.isEmpty()) return
 
         val density = context.resources.displayMetrics.density
         val screenW = tileBox.pixWidth.toFloat()
@@ -159,8 +163,6 @@ class DepthProfileMapLayer(
         val graphH = graphB - graphT
 
         val maxDepthAxis = 20.0 // 0 to 20m depth axis
-        val samples = profile.samples
-        if (samples.isEmpty()) return
 
         // 1. Danger Ceiling Line (Draft + Safety Margin - Tide)
         val dangerDepth = (profile.vesselDraft + profile.safetyMargin - profile.tideHeight).coerceAtLeast(0.5)
@@ -173,7 +175,9 @@ class DepthProfileMapLayer(
 
         for (i in samples.indices) {
             val s = samples[i]
-            val px = graphL + ((i.toFloat() / (samples.size - 1)) * graphW)
+            // A single sample leaves size - 1 == 0; coerce to 1 so the lone
+            // point maps to the left edge instead of a NaN x (EB15-07).
+            val px = graphL + ((i.toFloat() / (samples.size - 1).coerceAtLeast(1)) * graphW)
             // Unsurveyed samples (null depth) leave a gap in the terrain:
             // no invented seabed between soundings.
             val sampleDepth = s.depthMeters ?: continue

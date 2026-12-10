@@ -34,9 +34,39 @@ class NauticalTargetPicker : BottomSheetDialogFragment() {
     private var targets: List<Any> = emptyList()
 
     companion object {
+        // Per-kind recreation storage (EB14-03): kinds preserves the original
+        // interleaved order; AIS targets persist as MMSIs and are re-resolved
+        // live on restore (no stale snapshots), Navtex/S-57 targets persist
+        // as serialized snapshots. Unknown kinds cannot persist and are
+        // skipped (none exist today; the arbitrator only feeds these three).
+        private const val KEY_KINDS = "nautical_target_picker_kinds"
+        private const val KEY_AIS_MMSIS = "nautical_target_picker_ais_mmsis"
+        private const val KEY_NAVTEX_MESSAGES = "nautical_target_picker_navtex"
+        private const val KEY_S57_OBJECTS = "nautical_target_picker_s57"
+        private const val KIND_AIS = 0
+        private const val KIND_NAVTEX = 1
+        private const val KIND_S57 = 2
+
         fun newInstance(targets: List<Any>): NauticalTargetPicker {
             val fragment = NauticalTargetPicker()
-            fragment.targets = targets
+            val kinds = mutableListOf<Int>()
+            val aisMmsis = mutableListOf<Int>()
+            val navtexMessages = mutableListOf<NavtexMessage>()
+            val s57Objects = mutableListOf<S57Object>()
+            targets.forEach { target ->
+                when (target) {
+                    is AisObject -> { kinds.add(KIND_AIS); aisMmsis.add(target.mmsi) }
+                    is NavtexMessage -> { kinds.add(KIND_NAVTEX); navtexMessages.add(target) }
+                    is S57Object -> { kinds.add(KIND_S57); s57Objects.add(target) }
+                    else -> return@forEach
+                }
+            }
+            val args = Bundle()
+            args.putIntArray(KEY_KINDS, kinds.toIntArray())
+            args.putIntArray(KEY_AIS_MMSIS, aisMmsis.toIntArray())
+            if (navtexMessages.isNotEmpty()) args.putSerializable(KEY_NAVTEX_MESSAGES, ArrayList(navtexMessages))
+            if (s57Objects.isNotEmpty()) args.putSerializable(KEY_S57_OBJECTS, ArrayList(s57Objects))
+            fragment.arguments = args
             return fragment
         }
     }
@@ -50,6 +80,7 @@ class NauticalTargetPicker : BottomSheetDialogFragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val context = requireContext()
+        targets = restoreTargets()
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             val p = dpToPx(context, 16f)
@@ -168,6 +199,42 @@ class NauticalTargetPicker : BottomSheetDialogFragment() {
         root.addView(scrollView)
 
         return root
+    }
+
+    // Restores the target list from the fragment arguments; identical code
+    // path for first show and recreation (the plain field set before EB14-03
+    // was lost on recreation, reopening an empty sheet).
+    @Suppress("UNCHECKED_CAST")
+    private fun restoreTargets(): List<Any> {
+        val args = arguments ?: return emptyList()
+        val kinds = args.getIntArray(KEY_KINDS) ?: return emptyList()
+        val aisMmsis = args.getIntArray(KEY_AIS_MMSIS) ?: IntArray(0)
+        val navtexMessages = args.getSerializable(KEY_NAVTEX_MESSAGES) as? ArrayList<NavtexMessage> ?: arrayListOf()
+        val s57Objects = args.getSerializable(KEY_S57_OBJECTS) as? ArrayList<S57Object> ?: arrayListOf()
+        val plugin = NauticalPlugin.getInstance()
+        var aisIdx = 0
+        var navtexIdx = 0
+        var s57Idx = 0
+        val restored = mutableListOf<Any>()
+        for (kind in kinds) {
+            when (kind) {
+                KIND_AIS -> {
+                    if (aisIdx < aisMmsis.size) {
+                        // Live re-resolution: a target that has since
+                        // disappeared is simply dropped from the reopened list.
+                        plugin?.aisManager?.getAisObject(aisMmsis[aisIdx])?.let { restored.add(it) }
+                        aisIdx++
+                    }
+                }
+                KIND_NAVTEX -> {
+                    if (navtexIdx < navtexMessages.size) restored.add(navtexMessages[navtexIdx++])
+                }
+                KIND_S57 -> {
+                    if (s57Idx < s57Objects.size) restored.add(s57Objects[s57Idx++])
+                }
+            }
+        }
+        return restored
     }
 
     private fun createTargetRow(target: Any): View {

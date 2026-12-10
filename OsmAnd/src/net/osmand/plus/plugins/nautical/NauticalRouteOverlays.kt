@@ -196,6 +196,14 @@ internal class NauticalRouteOverlays(
         }
 
         val hazardousSegments = hazardousSegmentsSet
+        // Loop-invariant lookups hoisted out of the per-segment loop (EB15-04):
+        // display mode and the semantic status colors do not change per segment.
+        val isSunlight = app.settings.NAUTICAL_DISPLAY_MODE.get() == net.osmand.plus.settings.enums.NauticalDisplayMode.SUNLIGHT
+        val errorColor = net.osmand.plus.plugins.nautical.ui.NauticalColorResolver.getColor(app, net.osmand.plus.plugins.nautical.ui.NauticalSemanticColor.STATUS_ERROR)
+        val warningColor = net.osmand.plus.plugins.nautical.ui.NauticalColorResolver.getColor(app, net.osmand.plus.plugins.nautical.ui.NauticalSemanticColor.STATUS_WARNING)
+        // Corridor half width is also loop-invariant (EB15-04); only the
+        // pixels-per-meter conversion stays inside the loop.
+        val halfWidthMeters = safetyManager.getTotalCorridorWidthMeters() / 2.0
         for (i in 0 until route.size - 1) {
             val p1 = route[i]
             val p2 = route[i + 1]
@@ -203,27 +211,22 @@ internal class NauticalRouteOverlays(
             val y1 = tileBox.getPixYFromLatLon(p1.first, p1.second)
             val x2 = tileBox.getPixXFromLatLon(p2.first, p2.second)
             val y2 = tileBox.getPixYFromLatLon(p2.first, p2.second)
-            val isSunlight = app.settings.NAUTICAL_DISPLAY_MODE.get() == net.osmand.plus.settings.enums.NauticalDisplayMode.SUNLIGHT
-            val errorColor = net.osmand.plus.plugins.nautical.ui.NauticalColorResolver.getColor(app, net.osmand.plus.plugins.nautical.ui.NauticalSemanticColor.STATUS_ERROR)
-            val warningColor = net.osmand.plus.plugins.nautical.ui.NauticalColorResolver.getColor(app, net.osmand.plus.plugins.nautical.ui.NauticalSemanticColor.STATUS_WARNING)
 
             routePaint.color = if (isSunlight) Color.BLACK else (if (hazardousSegments.contains(i)) errorColor else warningColor)
             routePaint.alpha = if (isCloseQuarters && !hazardousSegments.contains(i)) 80 else 140
             val baseWidth = if (hazardousSegments.contains(i)) 12f else 6f
             routePaint.strokeWidth = baseWidth * (if (isSunlight) 2.5f else 1.0f)
             canvas.drawLine(x1, y1, x2, y2, routePaint)
-            if (true) {
-                val totalWidthMeters = safetyManager.getTotalCorridorWidthMeters()
-                val halfWidthMeters = totalWidthMeters / 2.0
-                val pixelsPerMeter = getPixelsPerMeter(tileBox, p1.first, p1.second)
-                val offsetPx = (halfWidthMeters * pixelsPerMeter).toFloat()
-                if (offsetPx > 0) {
-                    val angle = atan2((y2 - y1).toDouble(), (x2 - x1).toDouble())
-                    val dx = (offsetPx * sin(angle)).toFloat()
-                    val dy = (offsetPx * cos(angle)).toFloat()
-                    canvas.drawLine(x1 + dx, y1 - dy, x2 + dx, y2 - dy, corridorPaint)
-                    canvas.drawLine(x1 - dx, y1 + dy, x2 - dx, y2 + dy, corridorPaint)
-                }
+            // Corridor edge lines (EB15-03: the former "if (true)" vestige was
+            // unwrapped; this block is unconditional by design).
+            val pixelsPerMeter = getPixelsPerMeter(tileBox, p1.first, p1.second)
+            val offsetPx = (halfWidthMeters * pixelsPerMeter).toFloat()
+            if (offsetPx > 0) {
+                val angle = atan2((y2 - y1).toDouble(), (x2 - x1).toDouble())
+                val dx = (offsetPx * sin(angle)).toFloat()
+                val dy = (offsetPx * cos(angle)).toFloat()
+                canvas.drawLine(x1 + dx, y1 - dy, x2 + dx, y2 - dy, corridorPaint)
+                canvas.drawLine(x1 - dx, y1 + dy, x2 - dx, y2 + dy, corridorPaint)
             }
         }
     }
