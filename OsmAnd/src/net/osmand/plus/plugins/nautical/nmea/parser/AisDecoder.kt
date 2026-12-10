@@ -10,6 +10,7 @@ import net.sf.marineapi.ais.message.AISMessage09
 import net.sf.marineapi.ais.message.AISMessage19
 import net.sf.marineapi.ais.message.AISMessage21
 import net.sf.marineapi.ais.message.AISMessage24
+import net.sf.marineapi.ais.message.AISMessage27
 import net.sf.marineapi.ais.message.AISPositionInfo
 import net.sf.marineapi.ais.message.AISPositionReport
 import net.sf.marineapi.ais.message.AISPositionReportB
@@ -34,6 +35,9 @@ object AisDecoder {
     const val PATH_MSG_TYPE = "ais.msgType"
     const val PATH_AID_TYPE = "ais.aidType"
     const val PATH_ETA = "ais.eta"
+    const val PATH_RATE_OF_TURN = "navigation.rateOfTurn"
+    const val PATH_POSITION_ACCURACY = "ais.positionAccuracy"
+    const val PATH_POSITION_LATENCY = "ais.positionLatency"
 
     /**
      * AIS targets per ITU-R M.1371-5 and ITU-R M.585 include MMSI categories
@@ -150,6 +154,13 @@ object AisDecoder {
                         values.add(Value("navigation.position.altitude", message.altitude.toDouble()))
                     }
                 }
+                is AISMessage27 -> {
+                    addPositionValues(values, message)
+                    // Long-range (satellite) reports carry no timestamp, so
+                    // the payload's position latency flag (0 = <5 s, 1 = >5 s)
+                    // is the only freshness signal downstream consumers get.
+                    values.add(Value(PATH_POSITION_LATENCY, message.positionLatency))
+                }
                 is AISPositionInfo -> {
                     addPositionValues(values, message)
                 }
@@ -228,6 +239,12 @@ object AisDecoder {
     }
 
     private fun addPositionValues(values: MutableList<Value>, message: AISPositionInfo) {
+        // Position accuracy flag: false = low accuracy (>10 m). Every position
+        // message (types 1-3, 9, 18, 19, 21, 27) carries the bit, so it ships
+        // for all of them; the shared read-only AisObject has no field for it,
+        // so the manager keeps it in the plugin-side AisExtras.
+        values.add(Value(PATH_POSITION_ACCURACY, message.isAccurate))
+
         if (message.hasLatitude() && message.hasLongitude()) {
             val lat = message.latitudeInDegrees
             val lon = message.longitudeInDegrees
@@ -253,6 +270,11 @@ object AisDecoder {
                 }
             }
             if (message is AISPositionReport) {
+                if (message.hasRateOfTurn()) {
+                    // ROT arrives in degrees per minute; Signal K's
+                    // navigation.rateOfTurn convention is radians per second.
+                    values.add(Value(PATH_RATE_OF_TURN, Math.toRadians(message.rateOfTurn) / 60.0))
+                }
                 val navStatus = message.navigationalStatus
                 if (navStatus in 0..14) {
                     values.add(Value("navigation.state", when (navStatus) {

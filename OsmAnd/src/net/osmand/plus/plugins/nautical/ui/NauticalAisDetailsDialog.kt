@@ -232,7 +232,20 @@ class NauticalAisDetailsDialog : BaseBottomSheetDialogFragment() {
         view.findViewById<TextView>(R.id.txt_eta).text = getString(R.string.nautical_ais_details_eta, etaStr)
 
         val posStr = if (pos != null) String.format(Locale.US, "%.4f, %.4f", pos.latitude, pos.longitude) else unknown
-        view.findViewById<TextView>(R.id.txt_position).text = getString(R.string.nautical_ais_details_position, posStr)
+        // Surface only degraded fixes: low position accuracy (EB2-12) and
+        // long-range position latency >5 s (EB2-13) are appended to the
+        // position row; high accuracy and fresh latency are the expected
+        // defaults and stay silent. Generic strings are reused because res/
+        // is out of scope for this batch.
+        val posSb = StringBuilder(posStr)
+        val extras = aisManager?.getAisExtras(ais.mmsi)
+        if (pos != null && extras?.isPositionAccurate == false) {
+            posSb.append(" • ").append(getString(R.string.accuracy)).append(": ").append(getString(R.string.rendering_value_low_name))
+        }
+        if (pos != null && extras?.positionLatencyHigh == true) {
+            posSb.append(" • ").append(getString(R.string.nautical_integrity_stale))
+        }
+        view.findViewById<TextView>(R.id.txt_position).text = getString(R.string.nautical_ais_details_position, posSb.toString())
 
         // Actions
         view.findViewById<MaterialButton>(R.id.btn_show_on_map).setOnClickListener {
