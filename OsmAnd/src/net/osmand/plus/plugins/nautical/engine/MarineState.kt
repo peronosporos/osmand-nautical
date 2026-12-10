@@ -279,7 +279,7 @@ data class MarineState(
     val windDirectionApparent: Double? = null, // Radians (rad) (relative to bow, or true if specified by meta)
     val windSpeedApparent: Double? = null, // m/s
     val speedThroughWater: Double? = null, // m/s
-    val rateOfTurn: Double? = null, // Radians/s
+    val rateOfTurn: Double? = null, // Radians/s (Signal K spec navigation.rateOfTurn; the delta parser stores it raw, the multihull shunt only negates it, and no NMEA ROT producer exists)
     val drift: Double? = null, // m/s
     val setTrue: Double? = null, // Radians (rad)
     val trueWindAngle: Double? = null, // Radians (rad) (relative to bow)
