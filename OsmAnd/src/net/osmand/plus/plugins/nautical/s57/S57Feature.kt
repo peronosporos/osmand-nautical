@@ -4,9 +4,14 @@ import com.vividsolutions.jts.geom.Coordinate
 import com.vividsolutions.jts.geom.Geometry
 import com.vividsolutions.jts.geom.GeometryFactory
 import net.osmand.data.LatLon
+import java.io.Serializable
 
 /**
  * Represents an S-57 object (feature).
+ *
+ * Serializable so a snapshot can travel inside a fragment's arguments
+ * (NauticalTargetPicker recreation support); geometry relies on
+ * net.osmand.data.LatLon, which is already Serializable.
  */
 data class S57Object(
     val id: Long,
@@ -16,7 +21,7 @@ data class S57Object(
     val geometries: List<S57Geometry> = emptyList(),
     val updateInstruction: Int = 1, // RUIN: 1 = Insert, 2 = Delete, 3 = Modify
     val recordVersion: Int = 1
-)
+) : Serializable
 
 /**
  * Primitive types in S-57.
@@ -35,9 +40,10 @@ enum class S57PrimitiveType(val code: Int) {
 }
 
 /**
- * Represents the spatial component of an S-57 object.
+ * Represents the spatial component of an S-57 object. Serializable via the
+ * base class so sealed subclasses are storable in a fragment's arguments.
  */
-sealed class S57Geometry {
+sealed class S57Geometry : Serializable {
     data class Point(val position: LatLon, val depth: Double? = null) : S57Geometry()
     data class MultiPoint(val positions: List<LatLon>, val depths: List<Double> = emptyList()) : S57Geometry()
     data class Line(val nodes: List<LatLon>) : S57Geometry()
