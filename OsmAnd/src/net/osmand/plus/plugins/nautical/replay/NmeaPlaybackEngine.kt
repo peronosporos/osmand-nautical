@@ -185,7 +185,15 @@ class NmeaPlaybackEngine(
     fun seekTo(progress: Float) {
         val wasPlaying = _playbackState.value == PlaybackState.PLAYING
         pause()
-        this.seekByteOffset = (logFile.length() * progress).toLong()
+        val target = (logFile.length() * progress).toLong()
+        this.seekByteOffset = target
+        // EB18-04: lastReadByteOffset is only refreshed after the new loop
+        // reads its first line, so a pause() immediately after this seek
+        // would capture the stale pre-seek position (its capture is
+        // lastReadByteOffset.get()) and revert the seek on the next resume.
+        // Anchor it to the seek target so the very next pause resumes from
+        // the sought position.
+        lastReadByteOffset.set(target)
         this._progress.value = progress
         if (wasPlaying) {
             play()

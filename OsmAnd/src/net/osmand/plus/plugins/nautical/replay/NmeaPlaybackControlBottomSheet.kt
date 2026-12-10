@@ -29,6 +29,11 @@ class NmeaPlaybackControlBottomSheet : BaseMaterialBottomSheetDialogFragment() {
 
     private lateinit var viewModel: NmeaReplayViewModel
 
+    // EB18-03: true while the user's finger is on the seek bar; suppresses the
+    // progress collector's write-back so engine emissions cannot fight the
+    // drag, and defers the actual seek to onStopTrackingTouch.
+    private var isSeekTracking = false
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
         return inflater.inflate(R.layout.bottom_sheet_nmea_replay, container, false)
     }
@@ -91,11 +96,24 @@ class NmeaPlaybackControlBottomSheet : BaseMaterialBottomSheetDialogFragment() {
         }
 
         seekPlayback.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            // EB18-03: seeking on every drag tick paused the engine, re-opened
+            // the log file and byte-skipped per tick, and the progress
+            // collector wrote back into the same SeekBar (a classic slider
+            // feedback loop). Only the percentage label follows the finger
+            // now; the seek itself fires once, on release.
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) viewModel.seekTo(progress / 1000f)
+                if (fromUser) {
+                    val pct = (progress / 1000f * 100).toInt()
+                    view.findViewById<TextView>(R.id.txt_progress_pct)?.text = "$pct%"
+                }
             }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                isSeekTracking = true
+            }
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                isSeekTracking = false
+                viewModel.seekTo((seekBar?.progress ?: 0) / 1000f)
+            }
         })
     }
 
@@ -114,10 +132,15 @@ class NmeaPlaybackControlBottomSheet : BaseMaterialBottomSheetDialogFragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.progress.collectLatest { progress ->
-                val progressInt = (progress * 1000).toInt()
-                seekPlayback.progress = progressInt
-                val pct = (progress * 100).toInt()
-                txtProgressPct?.text = "$pct%"
+                // EB18-03: while the finger is on the slider, the slider and
+                // its label belong to the finger; engine emissions must not
+                // yank them back mid-drag.
+                if (!isSeekTracking) {
+                    val progressInt = (progress * 1000).toInt()
+                    seekPlayback.progress = progressInt
+                    val pct = (progress * 100).toInt()
+                    txtProgressPct?.text = "$pct%"
+                }
             }
         }
         
