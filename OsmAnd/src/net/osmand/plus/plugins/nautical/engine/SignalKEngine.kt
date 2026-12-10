@@ -668,7 +668,11 @@ class SignalKEngine(
 
         val processedState = step4.let { s ->
             val xteNm = SignalKUnitConverter.metersToNm(abs(s.crossTrackError ?: 0.0))
-            val isOff = xteNm > xteThresholdNm && (s.autopilotState.uppercase(Locale.US) == "TRACK")
+            // EB3-01: steering.json (Signal K 1.8.4) names the route-following
+            // mode "route"; pypilot calls it "track". The parser keeps the raw
+            // server value, so off-course must accept both spellings.
+            val mode = s.autopilotState.uppercase(Locale.US)
+            val isOff = xteNm > xteThresholdNm && (mode == "TRACK" || mode == "ROUTE")
             // Connection status is owned by the session watchdog. Stamping CONNECTED
             // here on every processed batch forced the status fresh and hid the
             // watchdog's STALE verdict whenever any data (even a single electrical

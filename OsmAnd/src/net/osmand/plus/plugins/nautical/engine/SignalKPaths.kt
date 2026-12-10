@@ -136,6 +136,13 @@ object SignalKPaths {
     const val DESIGN_DISPLACEMENT = "design.displacement"
 
     // Communication
+    /**
+     * EB4-01: plugin-local vendor path, intentionally NOT a Signal K spec key
+     * (communication.json 1.8.4 has no vhf.channel). The channel delta
+     * round-trips only because the plugin's own delta parser reads this path
+     * back; a Signal K server will not persist it under a spec key. Documented
+     * to prevent a future "conformance" regression.
+     */
     const val COMMUNICATION_VHF_CHANNEL = "communication.vhf.channel"
     const val COMMUNICATION_CREW_NAMES = "communication.crewNames"
 

@@ -1002,13 +1002,15 @@ class SignalKDeltaParser(
                 val rawStr = valueObj as? String
                 // A missing or non-string value must not fabricate "standby"; keep last known state.
                 if (!rawStr.isNullOrEmpty()) {
-                    val raw = rawStr.uppercase(Locale.US)
-                    val normalized = when (raw) {
-                        "ROUTE", "TRACK" -> "track"
-                        else -> raw.lowercase(Locale.US)
-                    }
+                    // EB3-01: steering.json (Signal K 1.8.4) names the mode
+                    // "route"; pypilot's dialect calls it "track". The parser
+                    // previously aliased ROUTE -> "track", a non-spec value that
+                    // hid what a spec-conformant server actually sent. The raw
+                    // (lowercased) value now flows through and every mode
+                    // consumer accepts both spellings.
+                    val normalized = rawStr.lowercase(Locale.US)
                     var nextPendingMode = state.pendingAutopilotState
-                    if (normalized == nextPendingMode?.lowercase(Locale.US)) {
+                    if (isSameAutopilotMode(normalized, nextPendingMode)) {
                         nextPendingMode = null
                     }
                     state = state.copy(autopilotState = normalized, pendingAutopilotState = nextPendingMode)
@@ -1083,6 +1085,21 @@ class SignalKDeltaParser(
             }
         }
         return Pair(state, updated)
+    }
+
+    /**
+     * Reconciliation helper (EB3-01): steering.json (Signal K 1.8.4) calls the
+     * route-following mode "route" while pypilot's dialect calls it "track",
+     * so a plugin command in one dialect may be echoed by the server in the
+     * other. Treat the pair as the same mode when clearing the pending
+     * command; every other value must match exactly.
+     */
+    private fun isSameAutopilotMode(a: String?, b: String?): Boolean {
+        if (a == null || b == null) return false
+        val first = a.lowercase(Locale.US)
+        val second = b.lowercase(Locale.US)
+        if (first == second) return true
+        return (first == "track" && second == "route") || (first == "route" && second == "track")
     }
 
     private fun parseSystemValue(s: MarineState, path: String, valueObj: Any?, now: Long): Pair<MarineState, Boolean> {

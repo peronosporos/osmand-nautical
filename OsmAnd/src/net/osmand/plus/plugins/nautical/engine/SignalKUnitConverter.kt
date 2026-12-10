@@ -186,8 +186,17 @@ object SignalKUnitConverter {
             path.endsWith("revolutions") -> {
                 format(hertzToRpm(effectiveValue), context.getString(R.string.nautical_unit_rpm), "%.0f")
             }
-            path.contains("runTime", ignoreCase = true) || path.contains("engineHours", ignoreCase = true) -> {
+            path.contains("runTime", ignoreCase = true) -> {
+                // Signal K propulsion.*.runTime is seconds; display hours.
                 format(effectiveValue / 3600.0, context.getString(R.string.nautical_unit_hours), "%.1f")
+            }
+            path.contains("engineHours", ignoreCase = true) -> {
+                // EB3-02: MarineState.engineHours is ALREADY hours (the delta
+                // parser stores runTime / 3600). This branch must not divide
+                // again: passing the already-converted state value here used
+                // to be the double-conversion trap (hours shown as 1/3600 of
+                // the true value). Consumers feeding this path must pass hours.
+                format(effectiveValue, context.getString(R.string.nautical_unit_hours), "%.1f")
             }
             path == SignalKPaths.ENV_WATER_SALINITY -> {
                 // Signal K spec (schemas/groups/environment.json): environment.water.salinity is a 0-1 ratio.

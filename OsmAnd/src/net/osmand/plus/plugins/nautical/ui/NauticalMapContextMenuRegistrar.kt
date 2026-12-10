@@ -440,7 +440,10 @@ internal class NauticalMapContextMenuRegistrar(private val host: NauticalContext
         adapter.addItem(
             ContextMenuItem("nautical_autopilot_mode").apply {
                 val modeRes = when (engine?.getCurrentState()?.autopilotState) {
-                    "track" -> R.string.nautical_mode_track_short
+                    // EB3-01: the parser keeps the raw server value, and a
+                    // spec-conformant server sends "route" where pypilot sends
+                    // "track"; both spellings are the same route-following mode.
+                    "track", "route" -> R.string.nautical_mode_track_short
                     "wind" -> R.string.nautical_mode_wind_short
                     "auto" -> R.string.nautical_mode_auto_short
                     else -> R.string.nautical_mode_standby
