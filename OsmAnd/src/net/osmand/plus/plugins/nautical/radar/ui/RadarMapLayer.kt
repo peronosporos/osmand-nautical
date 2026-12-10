@@ -93,7 +93,9 @@ class RadarMapLayer(
 
         // Draw HUD Control Chip (top-left or clickable badge)
         val density = context.resources.displayMetrics.density
-        val chipW = 200f * density
+        // Widened for the RAIN segment (EB15-06): the rain-clutter slider
+        // previously had no on-map feedback, only gain and sea did.
+        val chipW = 260f * density
         val chipH = 36f * density
         val chipX = 16f * density
         val chipY = 80f * density
@@ -109,7 +111,8 @@ class RadarMapLayer(
         canvas.drawRoundRect(chipRect, 8f * density, 8f * density, chipStrokePaint)
 
         val autoGain = app.settings.NAUTICAL_RADAR_AUTO_GAIN.get()
-        val label = "RADAR: ${if (autoGain) "AUTO" else "$gain%"} | SEA: $seaClutter%"
+        val rainClutter = app.settings.NAUTICAL_RADAR_RAIN_CLUTTER.get()
+        val label = "RADAR: ${if (autoGain) "AUTO" else "$gain%"} | SEA: $seaClutter% | RAIN: $rainClutter%"
         canvas.drawText(label, chipRect.centerX(), chipRect.centerY() + (chipTextPaint.textSize * 0.35f), chipTextPaint)
     }
 
