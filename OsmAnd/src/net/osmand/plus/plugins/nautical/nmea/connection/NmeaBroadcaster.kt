@@ -15,6 +15,16 @@ import java.net.InetAddress
 /**
  * Periodically broadcasts outbound NMEA 0183 navigation and autopilot sentences ($ECAPB, $ECRMB, $ECXTE)
  * over UDP broadcast socket to connected marine autopilots, repeaters, and plotters.
+ *
+ * EB2-15 vendor-contract note (verified E33): this broadcaster has NO
+ * user-facing control. SignalKEngine starts it unconditionally, and while a
+ * waypoint or route is active it sends to the fixed UDP broadcast address
+ * 255.255.255.255 on port 10110 at ~1 Hz. The enable toggle, port and
+ * address a skipper would look for in the settings UI do not exist: adding
+ * them needs an OsmandSettings preference (registered outside the plugin
+ * tree) plus settings-fragment entries and their strings. $ECXTE is only
+ * sent when navigation actually reported a cross-track error (see the send
+ * loop below); a fabricated on-track 0.0 would be worse than silence.
  */
 class NmeaBroadcaster(private val defaultPort: Int = 10110) {
 

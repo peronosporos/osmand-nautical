@@ -173,6 +173,12 @@ class SignalKEngine(
         safetyCorridorBufferNm = settings.NAUTICAL_SAFETY_CORRIDOR_BUFFER.get().toDouble()
         arrivalRadiusMeters = settings.NAUTICAL_ARRIVAL_RADIUS.get().toDouble()
 
+        // EB2-15 (verified E33): deliberately unconditional. No preference,
+        // settings-fragment entry or string references the broadcaster: it
+        // has no enable toggle, port or address control, and only emits
+        // while a waypoint/route is active (see NmeaBroadcaster's KDoc for
+        // the full vendor contract). A config round needs an OsmandSettings
+        // preference, which is registered outside the plugin tree.
         nmeaBroadcaster.start(engineScope)
 
         engineScope.launch {

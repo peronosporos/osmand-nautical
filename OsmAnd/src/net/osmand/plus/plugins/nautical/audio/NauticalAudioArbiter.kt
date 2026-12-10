@@ -67,6 +67,13 @@ class NauticalAudioArbiter private constructor(private val app: OsmandApplicatio
     private val activeAlarmQueue = PriorityQueue<ActiveAlarm>()
     private val muteWindows = mutableMapOf<AlarmType, Long>()
     private val playerLock = Any()
+
+    // EB4-03: per-type playback-ended callbacks. The arbiter is the only
+    // component that knows when an alarm's playback actually ends, so the
+    // VHF manager registers here to reset its REPLAYING/LIVE status when the
+    // audio really stops instead of showing a stale state until the next
+    // toggle.
+    private val alarmEndedListeners = mutableMapOf<AlarmType, MutableList<() -> Unit>>()
     
     private val arbiterScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var mobRepetitionJob: Job? = null
@@ -135,8 +142,13 @@ class NauticalAudioArbiter private constructor(private val app: OsmandApplicatio
                     // queue they stay "active" with no playback, isEmergencyActive()
                     // stays true, the raised alarm volume is never restored and new
                     // dispatches are suppressed by zombie queue entries.
+                    val endedTypes = activeAlarmQueue.map { it.type }.distinct()
                     activeAlarmQueue.clear()
                     stopAlarmInternal(null)
+                    // EB4-03: every cleared alarm's playback just ended; owners
+                    // of the type (e.g. the VHF manager's status) must not stay
+                    // stale.
+                    endedTypes.forEach { notifyAlarmEnded(it) }
                 }
             }
         }
@@ -228,6 +240,10 @@ class NauticalAudioArbiter private constructor(private val app: OsmandApplicatio
                         dispatchTts(nextTts)
                     }
                 }
+                // EB4-03: this alarm's playback just ended (natural
+                // completion, mute or an explicit stop); owners of the type
+                // must not stay stale.
+                notifyAlarmEnded(type)
             } else {
                 activeAlarmQueue.removeIf { it.type == type }
             }
@@ -239,6 +255,39 @@ class NauticalAudioArbiter private constructor(private val app: OsmandApplicatio
             muteWindows[type] = System.currentTimeMillis() + durationMs
             if (activeAlarmQueue.peek()?.type == type) {
                 stopAlarm(type)
+            }
+        }
+    }
+
+    /**
+     * EB4-03: registers a callback fired when an alarm of this type actually
+     * ENDS: natural completion of a non-loop player, a stop or mute that
+     * removes it from the head of the queue, or the permanent audio-focus
+     * loss that clears the whole queue. Suppressed alarms that stay queued
+     * for resume after a preemption are NOT reported: their playback may
+     * still resume when the preempting alarm stops.
+     */
+    fun addAlarmEndedListener(type: AlarmType, listener: () -> Unit) {
+        synchronized(playerLock) {
+            alarmEndedListeners.getOrPut(type) { mutableListOf() }.add(listener)
+        }
+    }
+
+    /** EB4-03: removes a callback registered with [addAlarmEndedListener]. */
+    fun removeAlarmEndedListener(type: AlarmType, listener: () -> Unit) {
+        synchronized(playerLock) {
+            alarmEndedListeners[type]?.remove(listener)
+        }
+    }
+
+    private fun notifyAlarmEnded(type: AlarmType) {
+        synchronized(playerLock) {
+            alarmEndedListeners[type]?.toList()?.forEach { listener ->
+                try {
+                    listener()
+                } catch (e: Exception) {
+                    log.error("NauticalAudioArbiter: alarm-ended listener failed for ${type.name}", e)
+                }
             }
         }
     }

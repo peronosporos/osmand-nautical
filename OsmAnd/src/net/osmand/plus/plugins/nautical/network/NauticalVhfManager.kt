@@ -61,6 +61,27 @@ class NauticalVhfManager(private val app: OsmandApplication) {
     private var pollJob: Job? = null
     private val isStreaming = AtomicBoolean(false)
 
+    // EB4-03: the audio arbiter is the only component that knows when VHF
+    // playback actually ends; this listener returns the exposed status and
+    // the streaming flag to idle so the sheet and the map widget stop
+    // showing "replaying"/"live" after playback finishes instead of until
+    // the next toggle. Registered lazily by the first play call, not in
+    // init: the manager is constructed even when the VHF feature is disabled,
+    // and that must not spin up the audio arbiter.
+    @Volatile
+    private var playbackEndedHookRegistered = false
+    private val playbackEndedListener: () -> Unit = {
+        isStreaming.set(false)
+        _status.value = VhfStatus.IDLE
+    }
+
+    private fun ensurePlaybackEndedHook() {
+        if (playbackEndedHookRegistered) return
+        playbackEndedHookRegistered = true
+        net.osmand.plus.plugins.nautical.audio.NauticalAudioArbiter.getInstance(app)
+            .addAlarmEndedListener(net.osmand.plus.plugins.nautical.audio.AlarmType.VHF_TRAFFIC, playbackEndedListener)
+    }
+
     fun start() {
         stop()
         
@@ -186,6 +207,7 @@ class NauticalVhfManager(private val app: OsmandApplication) {
 
     fun playReplay(transmission: VhfTransmission) {
         stopAudio()
+        ensurePlaybackEndedHook()
         _status.value = VhfStatus.REPLAYING
         net.osmand.plus.plugins.nautical.audio.NauticalAudioArbiter.getInstance(app)
             .dispatchAlarm(
@@ -193,13 +215,15 @@ class NauticalVhfManager(private val app: OsmandApplication) {
                 customUri = transmission.audioUrl.toUri(),
                 loop = false
             )
-        // We'll trust the arbiter for state management if we could, 
-        // but for now we'll just set status.
-        // Ideally Arbiter would have a callback.
+        // The arbiter now reports playback completion through the
+        // playback-ended listener registered above (EB4-03): the status
+        // returns to IDLE when the replay finishes instead of sticking on
+        // REPLAYING until the next toggle.
     }
 
     private fun playStream(url: String) {
         stopAudio()
+        ensurePlaybackEndedHook()
         isStreaming.set(true)
         _status.value = VhfStatus.LIVE
         net.osmand.plus.plugins.nautical.audio.NauticalAudioArbiter.getInstance(app)
@@ -219,6 +243,10 @@ class NauticalVhfManager(private val app: OsmandApplication) {
 
     fun onDestroy() {
         stop()
+        if (playbackEndedHookRegistered) {
+            net.osmand.plus.plugins.nautical.audio.NauticalAudioArbiter.getInstance(app)
+                .removeAlarmEndedListener(net.osmand.plus.plugins.nautical.audio.AlarmType.VHF_TRAFFIC, playbackEndedListener)
+        }
         scope.cancel()
     }
 }

@@ -148,6 +148,14 @@ class DirectNmeaMultiplexer(
         sentenceChannel.trySend(Pair(null, sentence))
     }
 
+    /**
+     * EB2-14: this multiplexer's parser sentence-quality counters, for the
+     * diagnostics surface. The parser only ever sees direct-NMEA traffic:
+     * "no sentences seen" means the direct feed is not in use, not a
+     * zero-error reading.
+     */
+    fun sentenceQualityStats() = parser.sentenceQualityStats()
+
     suspend fun injectSentence(sentence: String, transport: NmeaTransport? = null) {
         processSentence(transport, sentence)
     }
