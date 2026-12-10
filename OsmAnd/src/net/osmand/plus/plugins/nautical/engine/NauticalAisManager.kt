@@ -59,6 +59,11 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
         val isMuted: Boolean = false,
         val isRemote: Boolean = false,
         val hasCpaWarning: Boolean = false,
+        // Position quality flags decoded from AIS payloads; null = never
+        // reported by this target (the shared read-only AisObject has no
+        // fields for them, so the plugin carries them here).
+        val isPositionAccurate: Boolean? = null,
+        val positionLatencyHigh: Boolean? = null,
     )
 
     private val aisExtras = Collections.synchronizedMap(mutableMapOf<Int, AisExtras>())
@@ -623,6 +628,40 @@ class NauticalAisManager(private val app: OsmandApplication) : AisDataListener {
                     )
                     target.set(updated)
                     target.lastUpdate = now
+                }
+            }
+            SignalKPaths.NAV_RATE_OF_TURN -> {
+                // Signal K carries rad/s; AisObject.rot is degrees per minute
+                // for the details dialog's rate-of-turn row (EB2-08). External
+                // Signal K vessels and the AIS decoder share this path.
+                val rotRadPerSec = (valueObj as? Number)?.toDouble() ?: Double.NaN
+                if (!rotRadPerSec.isNaN()) {
+                    val rotDegPerMin = SignalKUnitConverter.radToDeg(rotRadPerSec) * 60.0
+                    val lat = if (MarineStateConstants.isValidLat(currentLat)) currentLat else AisObjectConstants.INVALID_LAT
+                    val lon = if (MarineStateConstants.isValidLon(currentLon)) currentLon else AisObjectConstants.INVALID_LON
+                    val updated = AisObject(
+                        target.mmsi, effectiveMsgType, target.timeStamp, target.navStatus, target.manInd, target.heading,
+                        target.cog, target.sog, lat, lon, rotDegPerMin
+                    )
+                    target.set(updated)
+                    target.lastUpdate = now
+                }
+            }
+            AisDecoder.PATH_POSITION_ACCURACY -> {
+                if (valueObj is Boolean) {
+                    val current = aisExtras.getOrPut(target.mmsi) { AisExtras() }
+                    if (current.isPositionAccurate != valueObj) {
+                        aisExtras[target.mmsi] = current.copy(isPositionAccurate = valueObj)
+                    }
+                }
+            }
+            AisDecoder.PATH_POSITION_LATENCY -> {
+                // 0 = <5 s, 1 = >5 s; an unparseable value counts as degraded.
+                val latency = (valueObj as? Number)?.toInt() ?: 1
+                val isLatencyHigh = latency == 1
+                val current = aisExtras.getOrPut(target.mmsi) { AisExtras() }
+                if (current.positionLatencyHigh != isLatencyHigh) {
+                    aisExtras[target.mmsi] = current.copy(positionLatencyHigh = isLatencyHigh)
                 }
             }
         }
