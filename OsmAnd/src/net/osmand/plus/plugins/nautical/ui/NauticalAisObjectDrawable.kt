@@ -335,6 +335,13 @@ class NauticalAisObjectDrawable(
     ) {
         updateBitmap(paint)
 
+        // Lost-target icon contract (EB14-07, verified against upstream):
+        // every lost movable target shows the single vessel-cross glyph
+        // regardless of object class (aircraft, AtoN, SART included),
+        // matching the upstream aistracker AisObjectDrawable.java pattern
+        // this drawable was split from (same mm_ais_vessel_cross resource,
+        // same lost-marker swap). Class-specific lost icons would need new
+        // res drawables, which are res-batch scope, not a defect here.
         val lostBitmap = imagesCache.getBitmap(R.drawable.mm_ais_vessel_cross)
         val activeBitmap = bitmap
         if ((activeBitmap == null) || (lostBitmap == null)) {

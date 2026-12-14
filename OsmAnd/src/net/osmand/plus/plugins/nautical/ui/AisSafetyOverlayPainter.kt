@@ -131,6 +131,14 @@ class AisSafetyOverlayPainter(private val plugin: NauticalPlugin) {
 
         collisionWedgeRect.set(cx - radius, cy - radius, cx + radius, cy + radius)
 
+        // One wedge per dangerous target (EB14-05): the loop previously
+        // `break`-ed after the first computed band, so with several fast
+        // closing contacts the overlay silently hid all but one. The green
+        // evasion arc describes the safe remainder of the ring for ONE
+        // threat, so it is only drawn in the single-threat case; with
+        // multiple wedges it would falsely bless a heading that another
+        // target's wedge covers.
+        val bands = mutableListOf<Pair<Double, Double>>()
         for (ais in aisObjects) {
             if (isOwnObject(ais) || isOwnObjectHidden(ais)) continue
             val pos = ais.position ?: continue
@@ -148,19 +156,28 @@ class AisSafetyOverlayPainter(private val plugin: NauticalPlugin) {
                 ownSpeedMps, sogMps, cogDeg, targetBearing, dist, safeCpaM
             )
             if (band != null) {
-                val sweep = (band.second - band.first).toFloat().coerceAtLeast(6f)
-                val startAngle = (band.first - 90.0 - tileBox.rotate).toFloat()
-
-                collisionWedgePath.rewind()
-                collisionWedgePath.moveTo(cx, cy)
-                collisionWedgePath.arcTo(collisionWedgeRect, startAngle, sweep)
-                collisionWedgePath.close()
-
-                canvas.drawPath(collisionWedgePath, collisionWedgePaint)
-                canvas.drawArc(collisionWedgeRect, startAngle, sweep, false, collisionWedgeStrokePaint)
-                canvas.drawArc(collisionWedgeRect, startAngle + sweep, 360f - sweep, false, evasionArcPaint)
-                break
+                bands.add(band)
             }
+        }
+
+        for (band in bands) {
+            val sweep = (band.second - band.first).toFloat().coerceAtLeast(6f)
+            val startAngle = (band.first - 90.0 - tileBox.rotate).toFloat()
+
+            collisionWedgePath.rewind()
+            collisionWedgePath.moveTo(cx, cy)
+            collisionWedgePath.arcTo(collisionWedgeRect, startAngle, sweep)
+            collisionWedgePath.close()
+
+            canvas.drawPath(collisionWedgePath, collisionWedgePaint)
+            canvas.drawArc(collisionWedgeRect, startAngle, sweep, false, collisionWedgeStrokePaint)
+        }
+
+        if (bands.size == 1) {
+            val band = bands.first()
+            val sweep = (band.second - band.first).toFloat().coerceAtLeast(6f)
+            val startAngle = (band.first - 90.0 - tileBox.rotate).toFloat()
+            canvas.drawArc(collisionWedgeRect, startAngle + sweep, 360f - sweep, false, evasionArcPaint)
         }
     }
 }
