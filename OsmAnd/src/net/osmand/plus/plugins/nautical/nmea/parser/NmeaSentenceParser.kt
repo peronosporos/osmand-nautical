@@ -12,6 +12,18 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Lightweight NMEA 0183 parser that maps standard sentences to Signal K-style DeltaMessages.
+ *
+ * Documented split of concerns with the vendored marine-api layer (EB2-03):
+ * this parser owns the OWN-VESSEL grammar (GNSS position and instrument
+ * sentences - RMC/GGA/GLL/VTG/MWV/DBT and siblings - turned into the same
+ * Signal K delta stream a server would emit, so a direct-NMEA install
+ * without a Signal K server still populates MarineState). The vendored
+ * net.sf.marineapi layer, consumed by AisDecoder, owns the AIS target
+ * grammar ($AIVDM/$AIVDO), which never enters this parser (unsupported
+ * but well-formed AIS sentences are not failures here - see the EB2-14
+ * counters). The two stacks deliberately coexist; new sentence support
+ * must land in the stack whose downstream (MarineState vs AisObject) it
+ * targets, and neither grammar should grow into the other's domain.
  */
 class NmeaSentenceParser(private val app: OsmandApplication) {
 
