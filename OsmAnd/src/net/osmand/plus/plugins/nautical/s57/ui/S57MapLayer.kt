@@ -892,10 +892,20 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
         var sweepAngle = (sectr2.toFloat() - sectr1.toFloat() + 360f) % 360f
         if (sweepAngle <= 0f) sweepAngle = 360f
 
-        val lowerCol = colourCode.lowercase(Locale.US)
-        val isRed = lowerCol.contains("3") || lowerCol.contains("red")
-        val isGreen = lowerCol.contains("4") || lowerCol.contains("green")
-        val isYellow = lowerCol.contains("6") || lowerCol.contains("yellow")
+        // S-57 COLOUR (attribute 75) is a comma-separated list of integer
+        // codes 1-13 (Appendix A expected input: 1 white, 2 black, 3 red,
+        // 4 green, 5 blue, 6 yellow, 7 grey, 8 brown, 9 amber, 10 violet,
+        // 11 orange, 12 magenta, 13 pink). Match EXACT tokens, not
+        // substrings (EB5-09): the old contains("3") read the valid pink
+        // code "13" as red, so a pink sector light rendered red. A
+        // multi-colour list (e.g. "3,4") renders by priority
+        // red > green > yellow > white; codes outside this palette fall
+        // back to white, consistent with the approximate S-52 palette
+        // (EB5-11) that carries no pink/violet/orange/magenta fills.
+        val colourTokens = colourCode.lowercase(Locale.US).split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        val isRed = "3" in colourTokens
+        val isGreen = "4" in colourTokens
+        val isYellow = "6" in colourTokens
         
         if (isNight) {
             when {
