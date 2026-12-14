@@ -21,6 +21,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -46,6 +47,7 @@ class AisTargetListBottomSheet : BaseBottomSheetDialogFragment() {
 
     private var currentSortMode: AisSortMode = AisSortMode.THREAT_CPA
     private var searchQuery: String = ""
+    private var eventDebounceJob: Job? = null
     private lateinit var adapter: TargetSummaryAdapter
     private var txtTitle: TextView? = null
     private var layoutEmpty: View? = null
@@ -60,6 +62,9 @@ class AisTargetListBottomSheet : BaseBottomSheetDialogFragment() {
 
     companion object {
         const val TAG = "AisTargetListBottomSheet"
+
+        // EB14-06: coalesces an AIS event burst into one trailing rebuild.
+        private const val EVENT_REFRESH_DEBOUNCE_MS = 400L
 
         @JvmStatic
         fun show(fragmentManager: FragmentManager) {
@@ -220,13 +225,23 @@ class AisTargetListBottomSheet : BaseBottomSheetDialogFragment() {
             }
         }
 
-        // Live Real-Time Updates
+        // Live Real-Time Updates (EB14-06): the event collector previously
+        // ran one full getActiveTargets rebuild (re-sort + re-classify +
+        // adapter submit) on EVERY aisEvents emission on top of the 2 s
+        // heartbeat, so an AIS sentence burst rebuilt the list N times. The
+        // collector now debounces bursts into a single trailing refresh; the
+        // 2 s heartbeat stays as the floor and covers position-only drift.
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val scope = this
                 launch {
                     val plugin = NauticalPlugin.getInstance()
                     plugin?.aisManager?.aisEvents?.collect {
-                        refreshTargets()
+                        eventDebounceJob?.cancel()
+                        eventDebounceJob = scope.launch {
+                            delay(EVENT_REFRESH_DEBOUNCE_MS)
+                            refreshTargets()
+                        }
                     }
                 }
                 launch {
