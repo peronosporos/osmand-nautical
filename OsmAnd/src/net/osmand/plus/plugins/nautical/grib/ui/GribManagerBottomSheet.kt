@@ -94,7 +94,15 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
             val rest = net.osmand.plus.plugins.nautical.NauticalPlugin.engine?.getRestService()
             val repo = SailingDependencyContainer.gribRepository
             if (rest != null && repo != null) {
-                repo.fetchFromSignalK(rest, "signalk-grib-weather-provider")
+                // EB1-08: the preference is the single provider-id source
+                // (default "signalk-grib-weather-provider"); the hardcoded
+                // literal previously ignored a user-configured id and could
+                // disagree with the map layer's fetch, which already reads
+                // the preference.
+                val app = activity?.application as? OsmandApplication
+                val pluginId = app?.settings?.NAUTICAL_GRIB_SIGNALK_PLUGIN_ID?.get()
+                    ?: "signalk-grib-weather-provider"
+                repo.fetchFromSignalK(rest, pluginId)
             } else {
                 val app = activity?.application as? OsmandApplication
                 app?.showToastMessage(R.string.nautical_offline_status)
