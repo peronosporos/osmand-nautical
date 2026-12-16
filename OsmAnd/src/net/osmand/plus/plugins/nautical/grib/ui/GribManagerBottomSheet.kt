@@ -314,10 +314,28 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
                 errorMsg.visibility = if (status == GribStatus.ERROR || status == GribStatus.UNSUPPORTED_EDITION) View.VISIBLE else View.GONE
                 
                 when (status) {
-                    GribStatus.ERROR -> errorMsg.text = getString(R.string.grib_import_error)
+                    GribStatus.ERROR -> {
+                        // EB1-02 (E43a): a failed import now explains itself
+                        // with the parser's skip detail instead of a bare
+                        // generic string ("unsupported packing: ... x3").
+                        val detail = repo.importReport.value?.skipDetail().orEmpty()
+                        errorMsg.text = if (detail.isNotEmpty()) {
+                            getString(R.string.grib_import_error) + ": " + detail
+                        } else {
+                            getString(R.string.grib_import_error)
+                        }
+                    }
                     GribStatus.UNSUPPORTED_EDITION -> errorMsg.text = getString(R.string.nautical_grib_unsupported_edition)
                     GribStatus.READY -> {
                         refreshList()
+                        // EB1-12 (E43a): one-line import summary (steps,
+                        // fields, parameters, footprint, skips), canonical
+                        // English; localization rides the res batch. The
+                        // layout's progress bar is indeterminate, so a
+                        // determinate parse progress needs the res batch.
+                        repo.importReport.value?.let { report ->
+                            (activity?.application as? OsmandApplication)?.showToastMessage(report.summaryLine())
+                        }
                     }
                     else -> {}
                 }
