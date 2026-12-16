@@ -10,7 +10,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import net.osmand.PlatformUtil
 import net.osmand.plus.plugins.nautical.grib.parser.GribGridData
+import net.osmand.plus.plugins.nautical.grib.parser.GribImportReport
 import net.osmand.plus.plugins.nautical.grib.parser.GribInterpolationEngine
+import net.osmand.plus.plugins.nautical.grib.parser.GribParseOutcome
 import net.osmand.plus.plugins.nautical.grib.parser.WaveVector
 import net.osmand.plus.plugins.nautical.grib.parser.WindVector
 import java.io.InputStream
@@ -56,6 +58,13 @@ class GribRepository {
     private val _status = MutableStateFlow(GribStatus.IDLE)
     val status: StateFlow<GribStatus> = _status.asStateFlow()
 
+    // EB1-02/EB1-12 (E43a): diagnostics of the LAST load attempt, cleared at
+    // the start of each attempt and on cleanup. The manager sheet surfaces
+    // summaryLine() on READY and skipDetail() on ERROR so a half-read file
+    // explains itself instead of producing silent empty layers.
+    private val _importReport = MutableStateFlow<GribImportReport?>(null)
+    val importReport: StateFlow<GribImportReport?> = _importReport.asStateFlow()
+
     private var interpolationEngine: GribInterpolationEngine? = null
     val engine: GribInterpolationEngine?
         get() = interpolationEngine
@@ -69,6 +78,7 @@ class GribRepository {
         interpolationEngine = null
         gridData = null
         _status.value = GribStatus.IDLE
+        _importReport.value = null
         lastThrottledValueMap.clear()
         log.info("GRIB repository state cleared.")
     }
@@ -76,6 +86,7 @@ class GribRepository {
     fun loadGrib(bytes: ByteArray) {
         parsingJob?.cancel()
         _status.value = GribStatus.LOADING
+        _importReport.value = null
         
         parsingJob = scope.launch {
             try {
@@ -96,13 +107,18 @@ class GribRepository {
                 }
                 
                 val edition = bytes[offset + 7].toInt()
-                val data = if (edition == 2) {
-                    net.osmand.plus.plugins.nautical.grib.parser.GribParser().parse(bytes)
+                val outcome: GribParseOutcome? = if (edition == 2) {
+                    net.osmand.plus.plugins.nautical.grib.parser.GribParser().parseWithReport(bytes)
                 } else if (edition == 1) {
-                    net.osmand.plus.plugins.nautical.grib.parser.Grib1Parser().parse(bytes)
+                    net.osmand.plus.plugins.nautical.grib.parser.Grib1Parser().parseWithReport(bytes)
                 } else {
                     null
                 }
+
+                if (outcome != null) {
+                    _importReport.value = outcome.report
+                }
+                val data = outcome?.data
 
                 if (data != null) {
                     this@GribRepository.gridData = data

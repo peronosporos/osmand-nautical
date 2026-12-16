@@ -14,10 +14,19 @@ class UnsupportedGribException(message: String) : Exception(message)
 class GribParser {
     private val log = PlatformUtil.getLog(GribParser::class.java)
 
+    /**
+     * Pin-compatible legacy entry point (GribDecoderTest/GribRouteParsingTest
+     * call this signature): returns only the decoded data. New callers use
+     * [parseWithReport] to also receive the EB1-02 import diagnostics.
+     */
     @Throws(UnsupportedGribException::class)
-    fun parse(bytes: ByteArray): GribGridData? {
-        if (bytes.size < 16) return null
+    fun parse(bytes: ByteArray): GribGridData? = parseWithReport(bytes).data
+
+    @Throws(UnsupportedGribException::class)
+    fun parseWithReport(bytes: ByteArray): GribParseOutcome {
+        if (bytes.size < 16) return GribParseOutcome(null, GribImportReport())
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
+        val report = GribImportReport()
 
         try {
             var offset = 0
@@ -51,6 +60,7 @@ class GribParser {
                     log.warn("GRIB: Non-advancing message length $totalLength at offset $offset")
                     break
                 }
+                report.onMessageSeen()
                 
                 // Pre-scan sections for this message
                 val sections = scanSections(bytes, offset + 16, msgEnd)
@@ -116,6 +126,7 @@ class GribParser {
                         globalHeader = currentHeader
                     } else {
                         log.warn("Unsupported GRIB Grid Template: $template")
+                        report.onSkipGridTemplate(template)
                     }
                 }
 
@@ -130,6 +141,7 @@ class GribParser {
                     val timestamp = TemporalUtils.validate(refTime + convertToMillis(forecastTime, timeUnit))
                     if (timestamp == 0L) {
                         log.warn("GRIB: Skipping message with invalid timestamp")
+                        report.onInvalidTimestamp()
                         continue
                     }
                     
@@ -139,22 +151,23 @@ class GribParser {
                     val sec7 = sections[7]
                     
                     if ((sec5 != null) && (sec7 != null)) {
-                        val data = extractData(buffer, sec5, sec6, sec7, ni, nj, scanMode)
+                        val data = extractData(buffer, sec5, sec6, sec7, ni, nj, scanMode, report)
                         val step = stepFor(timeSteps, timestamp, currentHeader)
                         // Template 4.0: type of first fixed surface is octet 23
                         // (code table 4.5). The data model holds ONE surface grid
                         // per parameter, so fields at other levels must not feed it.
                         val levelType = bytes[sec4 + 22].toInt() and 0xFF
-                        mapParameter(discipline, cat, num, levelType, data, step)
+                        mapParameter(discipline, cat, num, levelType, data, step, report)
                     }
                 }
                 
                 offset = msgEnd
             }
 
+            report.onDistinctSteps(timeSteps.size)
             return globalHeader?.let { h ->
-                GribGridData(h, timeSteps.values.flatten().map { it.toTimeStepGrid() })
-            }
+                GribParseOutcome(GribGridData(h, timeSteps.values.flatten().map { it.toTimeStepGrid() }), report)
+            } ?: GribParseOutcome(null, report)
 
         } catch (e: UnsupportedGribException) {
             // Propagate so callers can tell an unsupported edition apart from
@@ -163,7 +176,7 @@ class GribParser {
             throw e
         } catch (e: Exception) {
             log.error("Error parsing GRIB bytes: ${e.message}", e)
-            return null
+            return GribParseOutcome(null, report)
         }
     }
 
@@ -219,33 +232,48 @@ class GribParser {
         }
     }
 
-    private fun mapParameter(discipline: Int, cat: Int, num: Int, levelType: Int, data: FloatArray, step: MutableTimeStep) {
+    private fun mapParameter(discipline: Int, cat: Int, num: Int, levelType: Int, data: FloatArray, step: MutableTimeStep, report: GribImportReport) {
+        val key = "$discipline-$cat-$num"
         // Code table 4.5 surface family: 1 (ground or water surface),
         // 101 (mean sea level), 103 (specified height above ground, e.g. the
         // 10 m winds). Fields at any other level (isobaric surfaces, model
         // levels, depth levels) would silently overwrite the one surface grid
-        // the data model holds per parameter, so they are skipped with a log.
+        // the data model holds per parameter, so they are skipped with a log
+        // and collected into the EB1-02 import report.
         if (levelType != 1 && levelType != 101 && levelType != 103) {
-            log.warn("GRIB: skipping $discipline-$cat-$num at level type $levelType: only surface-family fields feed the surface grids")
+            log.warn("GRIB: skipping $key at level type $levelType: only surface-family fields feed the surface grids")
+            report.onSkipLevelType("$key@$levelType")
             return
         }
+        var mappedName: String? = null
+        var duplicate = false
         when (discipline) {
             0 -> { // Meteorological
-                if (cat == 2 && num == 2) step.uGrid = data
-                if (cat == 2 && num == 3) step.vGrid = data
+                if (cat == 2 && num == 2) { step.uGrid = data; mappedName = "wind u" }
+                if (cat == 2 && num == 3) { step.vGrid = data; mappedName = "wind v" }
                 // Table 4.2-0-3: 0-3-0 (pressure) and 0-3-1 (PRMSL) are in
                 // Pa; the data model and every consumer work in hPa, so the
                 // unit is converted at the parse seam. PRMSL, the true
                 // mean-sea-level field, wins when a file carries both.
-                if (cat == 3 && num == 0 && step.pressureGrid == null) step.pressureGrid = pascalsToHpa(data)
-                if (cat == 3 && num == 1) step.pressureGrid = pascalsToHpa(data)
+                if (cat == 3 && num == 0) {
+                    if (step.pressureGrid == null) { step.pressureGrid = pascalsToHpa(data); mappedName = "pressure" }
+                    else duplicate = true
+                }
+                if (cat == 3 && num == 1) { step.pressureGrid = pascalsToHpa(data); mappedName = "pressure" }
             }
             10 -> { // Oceanographic
-                if (cat == 1 && num == 2) step.currentUGrid = data
-                if (cat == 1 && num == 3) step.currentVGrid = data
-                if (cat == 0 && num == 3) step.waveHeightGrid = data
-                if (cat == 0 && num == 4) step.waveDirectionGrid = data
+                if (cat == 1 && num == 2) { step.currentUGrid = data; mappedName = "current u" }
+                if (cat == 1 && num == 3) { step.currentVGrid = data; mappedName = "current v" }
+                if (cat == 0 && num == 3) { step.waveHeightGrid = data; mappedName = "wave height" }
+                if (cat == 0 && num == 4) { step.waveDirectionGrid = data; mappedName = "wave direction" }
             }
+        }
+        // EB1-02: nothing is silently ignored any more - every field is a
+        // decode, a duplicate-slot shadow, or an unknown-parameter skip.
+        when {
+            mappedName != null -> report.onFieldDecoded(mappedName, data.size * 4L)
+            duplicate -> report.onDuplicateField(key)
+            else -> report.onUnknownParameter(key)
         }
     }
 
@@ -257,7 +285,7 @@ class GribParser {
         return hpa
     }
 
-    private fun extractData(buffer: ByteBuffer, sec5: Int, sec6: Int?, sec7: Int, ni: Int, nj: Int, scanMode: Int): FloatArray {
+    private fun extractData(buffer: ByteBuffer, sec5: Int, sec6: Int?, sec7: Int, ni: Int, nj: Int, scanMode: Int, report: GribImportReport): FloatArray {
         // Section 5: Representation
         val template = buffer.getShort(sec5 + 9).toInt()
         val referenceValue = buffer.getFloat(sec5 + 11)
@@ -301,6 +329,7 @@ class GribParser {
                 else -> "Template $template"
             }
             log.warn("GRIB: Packing $templateName is not supported. Please use Simple Packing.")
+            report.onSkipPacking(templateName)
             Arrays.fill(rawData, Float.NaN)
         }
 

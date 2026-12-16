@@ -12,9 +12,17 @@ import kotlin.math.pow
 class Grib1Parser {
     private val log = PlatformUtil.getLog(Grib1Parser::class.java)
 
-    fun parse(bytes: ByteArray): GribGridData? {
-        if (bytes.size < 8) return null
+    /**
+     * Pin-compatible legacy entry point (GribDecoderTest/GribRouteParsingTest
+     * call this signature): returns only the decoded data. New callers use
+     * [parseWithReport] to also receive the EB1-02 import diagnostics.
+     */
+    fun parse(bytes: ByteArray): GribGridData? = parseWithReport(bytes).data
+
+    fun parseWithReport(bytes: ByteArray): GribParseOutcome {
+        if (bytes.size < 8) return GribParseOutcome(null, GribImportReport())
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
+        val report = GribImportReport()
 
         try {
             var offset = 0
@@ -46,6 +54,7 @@ class Grib1Parser {
                     log.warn("GRIB1: Non-advancing message length $totalLength at offset $offset")
                     break
                 }
+                report.onMessageSeen()
                 
                 // Section 1: PDS
                 val pdsOffset = offset + 8
@@ -81,6 +90,7 @@ class Grib1Parser {
                 val timestamp = TemporalUtils.validate(refTime + convertToMillis(forecastTime, unitOfTime))
                 if (timestamp == 0L) {
                     log.warn("GRIB1: Skipping message with invalid timestamp")
+                    report.onInvalidTimestamp()
                     offset = msgEnd
                     continue
                 }
@@ -141,6 +151,7 @@ class Grib1Parser {
                         gdsOffset += gdsLen
                     } else {
                         log.warn("Unsupported GRIB1 grid type: $gridType")
+                        report.onSkipGridTemplate(gridType)
                         gdsOffset += gdsLen
                     }
                 }
@@ -162,19 +173,20 @@ class Grib1Parser {
                 if (currentHeader != null) {
                     val data = extractGrib1Data(buffer, bdsOffset, ni, nj, scanMode, bitMap, pdsOffset)
                     val step = stepFor(timeSteps, timestamp, currentHeader)
-                    mapGrib1Parameter(paramId, data, step)
+                    mapGrib1Parameter(paramId, data, step, report)
                 }
 
                 offset = msgEnd
             }
 
+            report.onDistinctSteps(timeSteps.size)
             return globalHeader?.let { h ->
-                GribGridData(h, timeSteps.values.flatten().map { it.toTimeStepGrid() })
-            }
+                GribParseOutcome(GribGridData(h, timeSteps.values.flatten().map { it.toTimeStepGrid() }), report)
+            } ?: GribParseOutcome(null, report)
 
         } catch (e: Exception) {
             log.error("Error parsing GRIB1: ${e.message}", e)
-            return null
+            return GribParseOutcome(null, report)
         }
     }
 
@@ -280,32 +292,42 @@ class Grib1Parser {
         return grid
     }
 
-    private fun mapGrib1Parameter(id: Int, data: FloatArray, step: MutableTimeStep) {
+    private fun mapGrib1Parameter(id: Int, data: FloatArray, step: MutableTimeStep, report: GribImportReport) {
+        var mappedName: String? = null
+        var duplicate = false
         // ON388 table 2. Pressure (1) and pressure reduced to MSL (2) are in
         // Pa; the data model and every consumer work in hPa, so the unit is
         // converted at the parse seam. The MSL value (2) wins when a file
         // carries both; the surface value (1) only fills an empty grid.
+        // Wave parameters: 100 is the significant height of the COMBINED
+        // wind waves and swell (HTSGW), which is what the wave grids must
+        // show; 102/105 (wind-wave/swell height) only fill the height grid
+        // when no combined height is in the file. 101/104/107 are the
+        // wind-wave, swell and primary wave DIRECTIONS in degrees. The
+        // old mapping read 102 as the combined height and 103, the mean
+        // PERIOD of wind waves in seconds, as a direction; periods
+        // (103/106) map nowhere.
         when (id) {
-            33 -> step.uGrid = data
-            34 -> step.vGrid = data
-            1 -> if (step.pressureGrid == null) step.pressureGrid = pascalsToHpa(data)
-            2 -> step.pressureGrid = pascalsToHpa(data)
-            49 -> step.currentUGrid = data
-            50 -> step.currentVGrid = data
-            // Wave parameters: 100 is the significant height of the COMBINED
-            // wind waves and swell (HTSGW), which is what the wave grids must
-            // show; 102/105 (wind-wave/swell height) only fill the height grid
-            // when no combined height is in the file. 101/104/107 are the
-            // wind-wave, swell and primary wave DIRECTIONS in degrees. The
-            // old mapping read 102 as the combined height and 103, the mean
-            // PERIOD of wind waves in seconds, as a direction; periods
-            // (103/106) map nowhere.
-            100 -> step.waveHeightGrid = data
-            102 -> if (step.waveHeightGrid == null) step.waveHeightGrid = data
-            105 -> if (step.waveHeightGrid == null) step.waveHeightGrid = data
-            101 -> step.waveDirectionGrid = data
-            104 -> if (step.waveDirectionGrid == null) step.waveDirectionGrid = data
-            107 -> if (step.waveDirectionGrid == null) step.waveDirectionGrid = data
+            33 -> { step.uGrid = data; mappedName = "wind u" }
+            34 -> { step.vGrid = data; mappedName = "wind v" }
+            1 -> if (step.pressureGrid == null) { step.pressureGrid = pascalsToHpa(data); mappedName = "pressure" } else duplicate = true
+            2 -> { step.pressureGrid = pascalsToHpa(data); mappedName = "pressure" }
+            49 -> { step.currentUGrid = data; mappedName = "current u" }
+            50 -> { step.currentVGrid = data; mappedName = "current v" }
+            100 -> { step.waveHeightGrid = data; mappedName = "wave height" }
+            102 -> if (step.waveHeightGrid == null) { step.waveHeightGrid = data; mappedName = "wave height" } else duplicate = true
+            105 -> if (step.waveHeightGrid == null) { step.waveHeightGrid = data; mappedName = "wave height" } else duplicate = true
+            101 -> { step.waveDirectionGrid = data; mappedName = "wave direction" }
+            104 -> if (step.waveDirectionGrid == null) { step.waveDirectionGrid = data; mappedName = "wave direction" } else duplicate = true
+            107 -> if (step.waveDirectionGrid == null) { step.waveDirectionGrid = data; mappedName = "wave direction" } else duplicate = true
+        }
+        // EB1-02: nothing is silently ignored any more - every field is a
+        // decode, a duplicate-slot shadow, or an unknown-parameter skip
+        // (e.g. wave periods 103/106 now surface instead of vanishing).
+        when {
+            mappedName != null -> report.onFieldDecoded(mappedName, data.size * 4L)
+            duplicate -> report.onDuplicateField("grib1-$id")
+            else -> report.onUnknownParameter("grib1-$id")
         }
     }
 
