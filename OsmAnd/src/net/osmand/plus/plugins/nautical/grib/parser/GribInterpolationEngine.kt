@@ -2,6 +2,11 @@ package net.osmand.plus.plugins.nautical.grib.parser
 
 import kotlin.math.*
 
+/**
+ * The four query methods are OPEN (EB1-01/E43b) so the paged engine can
+ * override them with store-backed implementations while every consumer keeps
+ * this type; the eager math itself is unchanged.
+ */
 class GribInterpolationEngine(private val gridData: GribGridData) {
 
     private val sortedSteps = gridData.timeSteps.sortedBy { it.timestamp }
@@ -16,7 +21,7 @@ class GribInterpolationEngine(private val gridData: GribGridData) {
 
     private fun headerOf(step: TimeStepGrid): GribHeader = step.gridHeader ?: gridData.header
 
-    fun getWindVector(lat: Double, lon: Double, timestamp: Long): WindVector? {
+    open fun getWindVector(lat: Double, lon: Double, timestamp: Long): WindVector? {
         val (lower, upper, ratio) = getTimeSteps(windSteps, timestamp) ?: return null
         val windAtLower = interpolateWind(lat, lon, lower) ?: return null
         val windAtUpper = interpolateWind(lat, lon, upper) ?: return null
@@ -26,7 +31,7 @@ class GribInterpolationEngine(private val gridData: GribGridData) {
         return WindVector(u, v)
     }
 
-    fun getCurrentVector(lat: Double, lon: Double, timestamp: Long): WindVector? {
+    open fun getCurrentVector(lat: Double, lon: Double, timestamp: Long): WindVector? {
         val (lower, upper, ratio) = getTimeSteps(currentSteps, timestamp) ?: return null
         val curAtLower = interpolateCurrent(lat, lon, lower) ?: return null
         val curAtUpper = interpolateCurrent(lat, lon, upper) ?: return null
@@ -36,14 +41,14 @@ class GribInterpolationEngine(private val gridData: GribGridData) {
         return WindVector(u, v)
     }
 
-    fun getPressure(lat: Double, lon: Double, timestamp: Long): Double? {
+    open fun getPressure(lat: Double, lon: Double, timestamp: Long): Double? {
         val (lower, upper, ratio) = getTimeSteps(pressureSteps, timestamp) ?: return null
         val pAtLower = interpolateScalar(lat, lon, lower.pressureGrid, headerOf(lower)) ?: return null
         val pAtUpper = interpolateScalar(lat, lon, upper.pressureGrid, headerOf(upper)) ?: return null
         return pAtLower + ratio * (pAtUpper - pAtLower)
     }
 
-    fun getWaveData(lat: Double, lon: Double, timestamp: Long): WaveVector? {
+    open fun getWaveData(lat: Double, lon: Double, timestamp: Long): WaveVector? {
         val (lower, upper, ratio) = getTimeSteps(waveSteps, timestamp) ?: return null
         val hAtLower = interpolateScalar(lat, lon, lower.waveHeightGrid, headerOf(lower)) ?: return null
         val dAtLower = interpolateAngle(lat, lon, lower.waveDirectionGrid, headerOf(lower)) ?: return null

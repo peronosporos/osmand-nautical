@@ -12,6 +12,8 @@ import net.osmand.PlatformUtil
 import net.osmand.plus.plugins.nautical.grib.parser.GribGridData
 import net.osmand.plus.plugins.nautical.grib.parser.GribImportReport
 import net.osmand.plus.plugins.nautical.grib.parser.GribInterpolationEngine
+import net.osmand.plus.plugins.nautical.grib.parser.GribPagedEngine
+import net.osmand.plus.plugins.nautical.grib.parser.GribPagedStore
 import net.osmand.plus.plugins.nautical.grib.parser.GribParseOutcome
 import net.osmand.plus.plugins.nautical.grib.parser.WaveVector
 import net.osmand.plus.plugins.nautical.grib.parser.WindVector
@@ -23,7 +25,13 @@ enum class GribStatus {
     LOADING,
     READY,
     ERROR,
-    UNSUPPORTED_EDITION
+    UNSUPPORTED_EDITION,
+    /**
+     * EB1-01 (E43b, approved design C): the file's largest single forecast
+     * timestep would exceed the decode budget even under timestep paging,
+     * so the import is refused with the concrete numbers surfaced.
+     */
+    TOO_LARGE
 }
 
 class GribRepository {
@@ -31,6 +39,15 @@ class GribRepository {
     
     companion object {
         const val GRIB_DIR = "nautical/grib"
+
+        /**
+         * EB1-01 (E43b, design C): hard ceiling on ONE forecast timestep's
+         * decoded footprint. Timestep paging keeps steady-state residency at
+         * MAX_DECODED_STEPS timesteps, but a single pathological timestep
+         * (e.g. an ultra-high-resolution grid) cannot be paged under, so the
+         * import is refused above this budget instead of OOM-ing the app.
+         */
+        const val MAX_STEP_FOOTPRINT_BYTES: Long = 96L * 1024L * 1024L
     }
     
     private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
@@ -71,12 +88,31 @@ class GribRepository {
     var gridData: GribGridData? = null
         private set
 
+    /**
+     * EB1-01 (E43b): under the paged path (edition 2) this is the raw-bytes +
+     * index store backing the engine; gridData holds metadata-only
+     * placeholder steps (timestamps + headers) so timestamp consumers keep
+     * working while the decoded grids live only in the store's LRU.
+     */
+    private var pagedStore: GribPagedStore? = null
+
+    /**
+     * EB1-01 (E43b): wave-data presence for surfaces that previously read
+     * gridData's arrays (NauticalSailingSettings) - under paging the arrays
+     * are placeholders, so presence is tracked at load time from the index
+     * (edition 2) or the decoded data (edition 1 fallback).
+     */
+    var hasWaveData: Boolean = false
+        private set
+
     private var parsingJob: kotlinx.coroutines.Job? = null
 
     fun cleanup() {
         parsingJob?.cancel()
         interpolationEngine = null
+        pagedStore = null
         gridData = null
+        hasWaveData = false
         _status.value = GribStatus.IDLE
         _importReport.value = null
         lastThrottledValueMap.clear()
@@ -107,26 +143,68 @@ class GribRepository {
                 }
                 
                 val edition = bytes[offset + 7].toInt()
-                val outcome: GribParseOutcome? = if (edition == 2) {
-                    net.osmand.plus.plugins.nautical.grib.parser.GribParser().parseWithReport(bytes)
-                } else if (edition == 1) {
-                    net.osmand.plus.plugins.nautical.grib.parser.Grib1Parser().parseWithReport(bytes)
-                } else {
-                    null
-                }
-
-                if (outcome != null) {
-                    _importReport.value = outcome.report
-                }
-                val data = outcome?.data
-
-                if (data != null) {
-                    this@GribRepository.gridData = data
-                    interpolationEngine = GribInterpolationEngine(data)
+                if (edition == 2) {
+                    // EB1-01 (E43b, approved design C): index the file without
+                    // decoding, enforce the single-timestep cap, then serve
+                    // queries through the paged store. gridData holds the
+                    // metadata-only placeholders (timestamps + headers).
+                    val parser = net.osmand.plus.plugins.nautical.grib.parser.GribParser()
+                    val index = parser.buildIndex(bytes)
+                    _importReport.value = index.report
+                    if (index.report.largestStepFootprintBytes > MAX_STEP_FOOTPRINT_BYTES) {
+                        gridData = null
+                        interpolationEngine = null
+                        pagedStore = null
+                        hasWaveData = false
+                        _status.value = GribStatus.TOO_LARGE
+                        log.error("GRIB refused: largest timestep ${index.report.largestStepFootprintBytes} bytes exceeds the $MAX_STEP_FOOTPRINT_BYTES budget")
+                        return@launch
+                    }
+                    val header = index.header
+                    if (header == null || index.groups.isEmpty()) {
+                        gridData = null
+                        interpolationEngine = null
+                        pagedStore = null
+                        hasWaveData = false
+                        _status.value = GribStatus.ERROR
+                        log.error("Failed to parse GRIB file (no decodable grid)")
+                        return@launch
+                    }
+                    val metadata = GribGridData(header, index.placeholderSteps())
+                    val store = GribPagedStore(parser, index)
+                    val engine = GribPagedEngine(metadata, store)
+                    this@GribRepository.gridData = metadata
+                    interpolationEngine = engine
+                    pagedStore = store
+                    hasWaveData = index.waveTimestamps.isNotEmpty()
                     lastThrottledValueMap.clear()
                     _status.value = GribStatus.READY
-                    log.debug("GRIB (v$edition) successfully loaded and parsed")
+                    log.debug("GRIB v2 loaded through the paged store (${index.entries.size} indexed fields, ${index.allTimestamps.size} timesteps)")
+                } else if (edition == 1) {
+                    // GRIB1 stays on the eager path (legacy files are small
+                    // regional sets; the EB1-01 heap bomb is global GRIB2).
+                    val outcome = net.osmand.plus.plugins.nautical.grib.parser.Grib1Parser().parseWithReport(bytes)
+                    _importReport.value = outcome.report
+                    val data = outcome.data
+                    pagedStore = null
+                    if (data != null) {
+                        this@GribRepository.gridData = data
+                        interpolationEngine = GribInterpolationEngine(data)
+                        hasWaveData = data.timeSteps.any { it.waveHeightGrid != null }
+                        lastThrottledValueMap.clear()
+                        _status.value = GribStatus.READY
+                        log.debug("GRIB v1 successfully loaded and parsed (eager path)")
+                    } else {
+                        gridData = null
+                        interpolationEngine = null
+                        hasWaveData = false
+                        _status.value = GribStatus.ERROR
+                        log.error("Failed to parse GRIB file")
+                    }
                 } else {
+                    gridData = null
+                    interpolationEngine = null
+                    hasWaveData = false
                     _status.value = GribStatus.ERROR
                     log.error("Failed to parse GRIB file")
                 }
