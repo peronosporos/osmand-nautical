@@ -146,14 +146,6 @@ internal class NauticalCommsSettings(private val host: NauticalSettingsFragment)
             setThemedIcon(OsmAndR.drawable.ic_action_additional_option)
             isChecked = settings.NAUTICAL_SHOW_DEPTH_PROFILE.get()
         }
-        findPreference<SwitchPreferenceEx>(settings.NAUTICAL_SHOW_RADAR_OVERLAY.id)?.apply {
-            setThemedIcon(OsmAndR.drawable.ic_action_antenna)
-            isChecked = settings.NAUTICAL_SHOW_RADAR_OVERLAY.get()
-        }
-        findPreference<SwitchPreferenceEx>(settings.NAUTICAL_SHOW_CLEARANCE_BADGES.id)?.apply {
-            setThemedIcon(OsmAndR.drawable.ic_action_alert)
-            isChecked = settings.NAUTICAL_SHOW_CLEARANCE_BADGES.get()
-        }
     }
 
     fun setupNmeaDiagnosticsCategory() {

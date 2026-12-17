@@ -814,7 +814,6 @@
     <string name="nautical_autopilot_not_connected">Pilote automatique non connecté : vérifiez les réglages</string>
     <string name="nautical_boat_ai_title">Copilote IA du bateau</string>
     <string name="nautical_breadcrumbs_cleared">Traces de trajectoire effacées</string>
-    <string name="nautical_bridge_clearance_title">Indicateurs de hauteur libre de pont</string>
     <string name="nautical_calculate_weather_route">Calculer la route météo</string>
     <string name="nautical_category">Nautique</string>
     <string name="nautical_chart_overlay_enabled">Superposition de carte activée : %s</string>
@@ -855,7 +854,6 @@
     <string name="nautical_ping_stbd_pin">Marquer à tribord</string>
     <string name="nautical_polar_target_vmg">Rose des polaires &amp; VMG cible</string>
     <string name="nautical_port_pin_set">Marque bâbord définie</string>
-    <string name="nautical_radar_overlay">Superposition radar</string>
     <string name="nautical_replay_title">Moteur de rejeu NMEA</string>
     <string name="nautical_restricted_area">Zone restreinte</string>
     <string name="nautical_route_action_delete">Supprimer du serveur</string>
@@ -1641,8 +1639,8 @@
     <string name="nautical_ais_obj_lost_timeout">Délai de perte d\'objet AIS (min)</string>
     <string name="nautical_ais_own_mmsi">MMSI de votre navire</string>
     <string name="nautical_ais_ship_lost_timeout">Délai de perte de navire AIS (min)</string>
-    <string name="nautical_allow_unchecksummed_nmea">Autoriser les sommes de contrôle corrompues</string>
-    <string name="nautical_allow_unchecksummed_nmea_desc">Ignorer les erreurs de somme de contrôle NMEA (débogage uniquement)</string>
+    <string name="nautical_allow_unchecksummed_nmea">Autoriser les sommes de contrôle manquantes</string>
+    <string name="nautical_allow_unchecksummed_nmea_desc">Accepte les phrases NMEA sans somme de contrôle (les phrases avec somme de contrôle invalide sont toujours rejetées). Débogage uniquement</string>
     <string name="nautical_anchor_accuracy_threshold">Seuil de précision GPS (m)</string>
     <string name="nautical_anchor_clear_watch">Effacer la surveillance d\'ancre</string>
     <string name="nautical_arrival_radius">Rayon d\'arrivée au point de route (m)</string>
@@ -1833,10 +1831,6 @@
     <string name="nautical_show_polar_overlay_desc">Dessine la rose dynamique de performances polaires sur le marqueur du navire</string>
     <string name="nautical_show_depth_profile_title">Bandeau avant de dégagement de profondeur</string>
     <string name="nautical_show_depth_profile_desc">Affiche le profil de profondeur anticipée et de dégagement des obstacles immergés</string>
-    <string name="nautical_show_radar_overlay_title">Couche de balayage radar marin</string>
-    <string name="nautical_show_radar_overlay_desc">Affiche le balayage radar marin en direct avec réglages de clutter mer/pluie</string>
-    <string name="nautical_show_clearance_badges_title">Dégagement dynamique des câbles aériens / ponts</string>
-    <string name="nautical_show_clearance_badges_desc">Affiche les badges de dégagement dynamique (marée, flèche thermique) sur les structures aériennes</string>
     <string name="nautical_nmea_diagnostics_category_title">Diagnostic et repli NMEA</string>
     <string name="nautical_sensor_fallback_timeout_title">Délai du chien de garde de repli télémétrique</string>
     <string name="nautical_sensor_fallback_timeout_desc">Délai avant le repli automatique sur le GNSS/boussole interne d\'Android</string>

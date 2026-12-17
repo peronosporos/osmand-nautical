@@ -814,7 +814,6 @@
     <string name="nautical_autopilot_not_connected">Piloto automático no conectado: compruebe los ajustes</string>
     <string name="nautical_boat_ai_title">Copiloto de IA del barco</string>
     <string name="nautical_breadcrumbs_cleared">Rastro de trayectoria borrado</string>
-    <string name="nautical_bridge_clearance_title">Distintivos de altura libre de puente</string>
     <string name="nautical_calculate_weather_route">Calcular ruta meteorológica</string>
     <string name="nautical_category">Náutica</string>
     <string name="nautical_chart_overlay_enabled">Capa de carta activada: %s</string>
@@ -855,7 +854,6 @@
     <string name="nautical_ping_stbd_pin">Marcar en estribor</string>
     <string name="nautical_polar_target_vmg">Rosa de polares &amp; VMG objetivo</string>
     <string name="nautical_port_pin_set">Marca de babor fijada</string>
-    <string name="nautical_radar_overlay">Superposición de radar</string>
     <string name="nautical_replay_title">Motor de reproducción NMEA</string>
     <string name="nautical_restricted_area">Zona restringida</string>
     <string name="nautical_route_action_delete">Eliminar del servidor</string>
@@ -1641,8 +1639,8 @@
     <string name="nautical_ais_obj_lost_timeout">Tiempo de pérdida de objeto AIS (min)</string>
     <string name="nautical_ais_own_mmsi">MMSI de la propia embarcación</string>
     <string name="nautical_ais_ship_lost_timeout">Tiempo de pérdida de buque AIS (min)</string>
-    <string name="nautical_allow_unchecksummed_nmea">Permitir sumas de verificación corruptas</string>
-    <string name="nautical_allow_unchecksummed_nmea_desc">Ignora errores de suma de verificación NMEA (solo depuración)</string>
+    <string name="nautical_allow_unchecksummed_nmea">Permitir sumas de verificación ausentes</string>
+    <string name="nautical_allow_unchecksummed_nmea_desc">Acepta frases NMEA sin suma de verificación (las frases con suma de verificación no válida siempre se rechazan). Solo depuración</string>
     <string name="nautical_anchor_accuracy_threshold">Umbral de precisión GPS (m)</string>
     <string name="nautical_anchor_clear_watch">Borrar vigilancia del ancla</string>
     <string name="nautical_arrival_radius">Radio de llegada al waypoint (m)</string>
@@ -1833,10 +1831,6 @@
     <string name="nautical_show_polar_overlay_desc">Dibuja la rosa dinámica de rendimiento polar en el marcador de la embarcación</string>
     <string name="nautical_show_depth_profile_title">Franja frontal de clearance de profundidad</string>
     <string name="nautical_show_depth_profile_desc">Muestra el perfil de profundidad anticipada y de clearance de obstáculos sumergidos</string>
-    <string name="nautical_show_radar_overlay_title">Capa de barrido de radar marino</string>
-    <string name="nautical_show_radar_overlay_desc">Muestra el barrido del radar marino en vivo con controles de clutter de mar/lluvia</string>
-    <string name="nautical_show_clearance_badges_title">Clearance dinámico de cables aéreos / puentes</string>
-    <string name="nautical_show_clearance_badges_desc">Muestra insignias de clearance dinámico por marea y flecha térmica en estructuras elevadas</string>
     <string name="nautical_nmea_diagnostics_category_title">Diagnóstico y respaldo NMEA</string>
     <string name="nautical_sensor_fallback_timeout_title">Tiempo de espera del watchdog de respaldo de telemetría</string>
     <string name="nautical_sensor_fallback_timeout_desc">Tiempo de espera antes de la respaldo automático al GNSS/brújula interno de Android</string>
