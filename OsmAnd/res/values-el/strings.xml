@@ -6198,10 +6198,6 @@
     <string name="nautical_show_polar_overlay_desc">Σχεδίαση δυναμικής ρόδας πολικών στόχων στον δείκτη σκάφους</string>
     <string name="nautical_show_depth_profile_title">Μπροστινή Λωρίδα Εκκαθάρισης Βάθους</string>
     <string name="nautical_show_depth_profile_desc">Εμφάνιση εμπρόσθιου βάθους και προφίλ εκκαθάρισης υποβρύχιων εμποδίων</string>
-    <string name="nautical_show_radar_overlay_title">Στρώμα Σάρωσης Ναυτικού Ραντάρ</string>
-    <string name="nautical_show_radar_overlay_desc">Εμφάνιση ζωντανής σάρωσης ναυτικού ραντάρ με ελέγχους θορύβου θάλασσας/βροχής</string>
-    <string name="nautical_show_clearance_badges_title">Δυναμική Εκκαθάριση Εναέρων Καλωδίων / Γεφυρών</string>
-    <string name="nautical_show_clearance_badges_desc">Εμφάνιση διακριτικών δυναμικής εκκαθάρισης (παλίρροια, θερμική βύθιση) σε εναέρες κατασκευές</string>
     <string name="nautical_nmea_diagnostics_category_title">Διαγνωστικά &amp; Εφεδρικότητα NMEA</string>
     <string name="nautical_sensor_fallback_timeout_title">Χρονικό Όριο Εφεδρικού Τηλεμετρίας</string>
     <string name="nautical_sensor_fallback_timeout_desc">Χρονικό όριο πριν την αυτόματη εφεδρική μετάβαση στο εσωτερικό GNSS/πυξίδα του Android</string>
@@ -6568,7 +6564,6 @@
     <string name="nautical_holding_pattern">Μοτίβο Αναμονής</string>
     <string name="nautical_checklists">Ναυτικές Λίστες Ελέγχου</string>
     <string name="layer_tides_title">Σταθμοί Παλίρροιας &amp; Ρεύματα</string>
-    <string name="nautical_bridge_clearance_title">Σήματα Ελεύθερου Ύψους Γέφυρας</string>
     <string name="nautical_ctx_pi_clear">Εκκαθάριση Ενεργών Γραμμών PI</string>
     <string name="nautical_ctx_pi_dialog_title">Γραμμές Παράλληλου Δείκτη (PI)</string>
     <string name="nautical_ctx_pi_line_title">Ορισμός Γραμμής Παράλληλου Δείκτη (PI)</string>
@@ -6577,7 +6572,6 @@
     <string name="nautical_ctx_slew_camera">Στροφή Κάμερας στο Σημείο (PTZ/FLIR)</string>
     <string name="nautical_forward_depth_clearance_title">Ελεύθερο Βάθος Πλώρης</string>
     <string name="nautical_polar_target_vmg">Ρόδα Polars &amp; Στοχευμένο VMG</string>
-    <string name="nautical_radar_overlay">Επικάλυψη Ραντάρ</string>
     <string name="nautical_route_action_delete">Διαγραφή από Διακομιστή</string>
     <string name="nautical_route_action_load">Φόρτωση Διαδρομής</string>
     <string name="nautical_route_action_update">Ενημέρωση με την Ενεργή</string>
@@ -7492,8 +7486,8 @@
     <string name="nautical_bt_device_address">Διεύθυνση Συσκευής Bluetooth (MAC)</string>
     <string name="nautical_usb_device_name">Όνομα Συσκευής USB</string>
     <string name="nautical_nmea_baud_rate">Ρυθμός Baud NMEA</string>
-    <string name="nautical_allow_unchecksummed_nmea">Αποδοχή Μη Έγκυρων Checksum</string>
-    <string name="nautical_allow_unchecksummed_nmea_desc">Παράβλεψη σφαλμάτων checksum NMEA (μόνο για αποσφαλμάτωση)</string>
+    <string name="nautical_allow_unchecksummed_nmea">Αποδοχή Λείποντων Checksum</string>
+    <string name="nautical_allow_unchecksummed_nmea_desc">Αποδοχή προτάσεων NMEA χωρίς checksum (οι προτάσεις με μη έγκυρο checksum απορρίπτονται πάντα). Μόνο για αποσφαλμάτωση</string>
     <string name="nautical_keel_offset_title">Αντιστάθμιση Καρίνας</string>
     <string name="nautical_wind_alignment_title">Ευθυγράμμιση Ανεμοδείκτη Ιστού</string>
     <string name="nautical_gnss_quality">Ποιότητα GNSS</string>
