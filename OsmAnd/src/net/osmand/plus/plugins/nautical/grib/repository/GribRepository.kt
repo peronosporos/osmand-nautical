@@ -41,6 +41,16 @@ class GribRepository {
         const val GRIB_DIR = "nautical/grib"
 
         /**
+         * EB1-04 (E43c, approved pick "wire it"): custom-prop key of the
+         * query-throttle toggle ("true"/"false", default "false"). Persisted
+         * through the custom-render-property channel because registered
+         * preferences live in the read-only OsmandSettings; the GRIB manager
+         * sheet exposes a programmatic switch bound to it, and the
+         * dependency container wires the live value into [isThrottled].
+         */
+        const val GRIB_THROTTLE_PROP = "nauticalGribThrottleQueries"
+
+        /**
          * EB1-01 (E43b, design C): hard ceiling on ONE forecast timestep's
          * decoded footprint. Timestep paging keeps steady-state residency at
          * MAX_DECODED_STEPS timesteps, but a single pathological timestep

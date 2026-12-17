@@ -170,6 +170,9 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
     companion object {
         const val NAUTICAL_ID = "osmand.nautical"
 
+        /** EB1-03 (E43c): custom-prop key for the routing fallback wind speed (m/s, default "5.0"). */
+        const val GRIB_ROUTING_FALLBACK_WIND_PROP = "nauticalGribRoutingFallbackWindMs"
+
         private val RED_FILTER_MATRIX = ColorMatrix(
             floatArrayOf(
                 0.299f, 0.587f, 0.114f, 0f, 0f,
@@ -748,6 +751,19 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
     val aisOwnMmsi: CommonPreference<Int> get() = app.settings.NAUTICAL_AIS_OWN_MMSI as CommonPreference<Int>
     val aisDisplayOwnPosition: CommonPreference<Boolean> get() = app.settings.NAUTICAL_AIS_DISPLAY_OWN_POSITION
     val aisGuardZoneRadius: CommonPreference<Float> get() = app.settings.NAUTICAL_GUARD_ZONE_RADIUS
+
+    /**
+     * EB1-03 (E43c, approved policy 2): the explicit wind-fallback speed
+     * (m/s) the isochrone router uses when no GRIB wind is available at a
+     * node; every use is counted and surfaced by pilot surfaces. Persisted
+     * through the custom-render-property channel (the in-plugin precedent,
+     * e.g. the mastHeight read) because every REGISTERED preference lives
+     * in the read-only OsmandSettings; default 5.0 keeps the pre-policy
+     * behavior. A proper settings-screen row rides the res batch.
+     */
+    val gribRoutingFallbackWindSpeedMs: Double
+        get() = app.settings.getCustomRenderProperty(GRIB_ROUTING_FALLBACK_WIND_PROP, "5.0")
+            .get().toDoubleOrNull() ?: 5.0
 
     override fun init(app: OsmandApplication, activity: Activity?): Boolean {
         initPlugin()

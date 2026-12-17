@@ -304,6 +304,35 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
             settings.NAUTICAL_GRIB_WAVE_DIRECTION_TO.set(isChecked)
             app.osmandMap?.refreshMap()
         }
+
+        // EB1-04 (E43c, approved pick "wire it"): the GRIB query-throttle
+        // toggle, code-built into the settings section (the layout has no
+        // slot for it and res is approval-gated). Persisted through the
+        // custom-render-property channel because registered preferences live
+        // in the read-only OsmandSettings. Canonical-English label until the
+        // res batch carries the localized string. The dependency container
+        // wires the same preference into repository.isThrottled live.
+        val throttlePref = settings.getCustomRenderProperty(
+            net.osmand.plus.plugins.nautical.grib.repository.GribRepository.GRIB_THROTTLE_PROP, "false"
+        )
+        (waveToSwitch.parent as? ViewGroup)?.let { container ->
+            // Insert directly after the wave switch so the toggle sits in the
+            // settings section instead of at the sheet's very bottom.
+            container.addView(
+                com.google.android.material.switchmaterial.SwitchMaterial(requireContext()).apply {
+                    layoutParams = android.widget.LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
+                    text = "Throttle GRIB lookups (cache repeated queries)"
+                    isChecked = throttlePref.get().toBoolean()
+                    setOnCheckedChangeListener { _, checked ->
+                        throttlePref.set(checked.toString())
+                        SailingDependencyContainer.gribRepository?.isThrottled = checked
+                    }
+                },
+                container.indexOfChild(waveToSwitch) + 1
+            )
+        }
     }
 
     private fun observeStatus() {

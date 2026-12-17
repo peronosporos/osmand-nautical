@@ -20,7 +20,17 @@ class IsochroneRoutingEngine(
     private val s57Index: S57SpatialIndex,
     private val safetyChecker: net.osmand.plus.plugins.nautical.hazard.engine.SafetyCorridorChecker,
     private val capabilityManager: CapabilityManager? = null,
-    private val vesselDraft: Double = 2.0
+    private val vesselDraft: Double = 2.0,
+    /**
+     * EB1-03 (E43c, approved policy 2): the EXPLICIT fallback wind speed
+     * (m/s, direction due east, matching the old hardcoded value) used when
+     * no GRIB wind is available at a node. Defaulted so existing callers
+     * and the routing test keep the pre-policy behavior; production call
+     * sites pass the configured preference, and every use is counted and
+     * surfaced through OptimalRouteResult.gribFallbackUses instead of
+     * fabricating wind silently.
+     */
+    private val fallbackWindSpeedMs: Double = DEFAULT_FALLBACK_WIND_SPEED_MS
 ) {
     private val geometryFactory = GeometryFactory()
     private val reusableCoordinate = Coordinate()
@@ -29,6 +39,9 @@ class IsochroneRoutingEngine(
     private var maskEnvelope: Envelope? = null
     private var maskNi: Int = 0
     private val maskResolution = 1000.0 // 0.001 degree resolution
+
+    /** EB1-03: per-run counter of fallback wind uses, reset on each calculateRoute and reported in the result. */
+    private var gribFallbackUses = 0
 
     private fun precomputeLandMask(envelope: Envelope) {
         val mask = java.util.BitSet()
@@ -77,6 +90,7 @@ class IsochroneRoutingEngine(
         onProgress: ((Int, Int) -> Unit)? = null
     ): OptimalRouteResult? = withContext(Dispatchers.Default) {
         collisionCache.clear() // Item 11: Clear cache on each run
+        gribFallbackUses = 0 // EB1-03: fresh counter per run
         val caps = capabilityManager?.capabilities?.value ?: CapabilityManager.ServerCapabilityMap()
         if (caps.hasWingaRouting || caps.hasRouteIq) {
             val serverResult = tryCalculateOnServer(request, caps)
@@ -133,7 +147,12 @@ class IsochroneRoutingEngine(
                 for (cogDeg in 0 until 360 step 5) {
                     val cogRad = Math.toRadians(cogDeg.toDouble())
                     val timestamp = request.departureTime + (node.cumulativeTimeHours * 3600000).toLong()
-                    val wind = gribEngine.getWindVector(node.latitude, node.longitude, timestamp) ?: WindVector(5.0, 0.0)
+                    // EB1-03 (E43c, policy 2): the old silent fabrication
+                    // (hardcoded 5 m/s due east) is now the explicit
+                    // CONFIGURED fallback, counted per use and surfaced to
+                    // pilot surfaces through OptimalRouteResult.
+                    val wind = gribEngine.getWindVector(node.latitude, node.longitude, timestamp)
+                        ?: WindVector(fallbackWindSpeedMs, 0.0).also { gribFallbackUses++ }
 
                     val current = gribEngine.getCurrentVector(node.latitude, node.longitude, timestamp)
                     val vx = current?.u ?: 0.0
@@ -438,8 +457,13 @@ class IsochroneRoutingEngine(
             totalTimeHours = endNode.cumulativeTimeHours,
             totalDistanceNm = totalDist,
             legs = legs,
-            confidenceFactor = confidence
+            confidenceFactor = confidence,
+            gribFallbackUses = gribFallbackUses
         )
+    }
+
+    companion object {
+        const val DEFAULT_FALLBACK_WIND_SPEED_MS = 5.0
     }
 
     /**

@@ -217,6 +217,18 @@ class WeatherRoutingConfigBottomSheet : BaseNauticalBottomSheet() {
                     RoutingStatus.Done -> {
                         layoutProgress.visibility = View.GONE
                         btnCalculate.isEnabled = true
+                        // EB1-03 (E43c, approved policy 2): the silent wind
+                        // fabrication is now an explicit configured fallback,
+                        // and its use is surfaced instead of hiding behind a
+                        // normal result (canonical English; res batch
+                        // localizes).
+                        val fallbackUses = viewModel.optimalRoute.value?.gribFallbackUses ?: 0
+                        if (fallbackUses > 0) {
+                            val fallbackSpeed = net.osmand.plus.plugins.nautical.NauticalPlugin.getInstance()
+                                ?.gribRoutingFallbackWindSpeedMs
+                                ?: net.osmand.plus.plugins.nautical.routing.algorithm.IsochroneRoutingEngine.DEFAULT_FALLBACK_WIND_SPEED_MS
+                            app.showToastMessage("GRIB wind unavailable at $fallbackUses route point(s); used the $fallbackSpeed m/s fallback")
+                        }
                         if (isAdded && !parentFragmentManager.isStateSaved) {
                             dismissAllowingStateLoss()
                             PassagePlanBottomSheet.show(parentFragmentManager)

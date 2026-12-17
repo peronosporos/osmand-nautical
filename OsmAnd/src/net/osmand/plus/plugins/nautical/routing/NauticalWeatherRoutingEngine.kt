@@ -153,19 +153,38 @@ class NauticalWeatherRoutingEngine(private val app: OsmandApplication) {
             scope.launch(Dispatchers.Default) {
                 try {
                     val safetyChecker = SafetyCorridorChecker(app, index, sm)
-                    val gribEngine = net.osmand.plus.plugins.nautical.grib.parser.GribInterpolationEngine(resolvedGrid)
+                    // E43c (E43b residue fix): under GRIB timestep paging the
+                    // resolved grid may be metadata-only placeholders, so
+                    // route through the repository's live (paged) engine when
+                    // one exists; the eager engine over the resolved grid
+                    // remains the path for synthesized grids (live wind).
+                    val repoEngine = SailingDependencyContainer.gribRepository?.engine
+                    val gribEngine = repoEngine ?: net.osmand.plus.plugins.nautical.grib.parser.GribInterpolationEngine(resolvedGrid)
                     val engine = IsochroneRoutingEngine(
                         gribEngine = gribEngine,
                         s57Index = index,
                         safetyChecker = safetyChecker,
                         capabilityManager = NauticalPlugin.getInstance()?.capabilityManager,
-                        vesselDraft = sm.getVesselDraft()
+                        vesselDraft = sm.getVesselDraft(),
+                        // EB1-03 (E43c, approved policy 2): the explicit
+                        // configured fallback wind speed, counted per use.
+                        fallbackWindSpeedMs = NauticalPlugin.getInstance()?.gribRoutingFallbackWindSpeedMs
+                            ?: IsochroneRoutingEngine.DEFAULT_FALLBACK_WIND_SPEED_MS
                     )
                     val result = engine.calculateRoute(request, liveState?.setTrue, liveState?.drift)
                     withContext(Dispatchers.Main) {
                         if (result != null) {
                             layerController?.setWeatherRoute(result)
                             app.osmandMap?.refreshMap()
+                            // EB1-03 (E43c, policy 2): surface the fallback
+                            // instead of routing silently on fabricated wind
+                            // (canonical English; res batch localizes).
+                            if (result.gribFallbackUses > 0) {
+                                app.showToastMessage(
+                                    "GRIB wind unavailable at ${result.gribFallbackUses} route point(s); used the " +
+                                        "${NauticalPlugin.getInstance()?.gribRoutingFallbackWindSpeedMs ?: IsochroneRoutingEngine.DEFAULT_FALLBACK_WIND_SPEED_MS} m/s fallback"
+                                )
+                            }
                             BaseSettingsFragment.showInstance(mapActivity, SettingsScreenType.NAUTICAL_PASSAGE_PLAN)
                         } else {
                             app.showToastMessage(R.string.nautical_routing_failed)
