@@ -220,18 +220,6 @@
         android:title="@string/nautical_show_depth_profile_title"
         android:summary="@string/nautical_show_depth_profile_desc" />
 
-    <net.osmand.plus.settings.preferences.SwitchPreferenceEx
-        android:key="nautical_show_radar_overlay"
-        android:layout="@layout/preference_with_descr"
-        android:title="@string/nautical_show_radar_overlay_title"
-        android:summary="@string/nautical_show_radar_overlay_desc" />
-
-    <net.osmand.plus.settings.preferences.SwitchPreferenceEx
-        android:key="nautical_show_clearance_badges"
-        android:layout="@layout/preference_with_descr"
-        android:title="@string/nautical_show_clearance_badges_title"
-        android:summary="@string/nautical_show_clearance_badges_desc" />
-
     <!-- Section 10: Cockpit Ergonomics & Wet Screen -->
 
     <PreferenceCategory

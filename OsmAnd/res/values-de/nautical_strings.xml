@@ -814,7 +814,6 @@
     <string name="nautical_autopilot_not_connected">Autopilot nicht verbunden: Einstellungen prüfen</string>
     <string name="nautical_boat_ai_title">KI-Copilot des Bootes</string>
     <string name="nautical_breadcrumbs_cleared">Spur der Trajektorie gelöscht</string>
-    <string name="nautical_bridge_clearance_title">Markierungen der Durchfahrtshöhe</string>
     <string name="nautical_calculate_weather_route">Wetterroute berechnen</string>
     <string name="nautical_category">Nautik</string>
     <string name="nautical_chart_overlay_enabled">Kartenüberlagerung aktiviert: %s</string>
@@ -855,7 +854,6 @@
     <string name="nautical_ping_stbd_pin">Steuerbord-Marke setzen</string>
     <string name="nautical_polar_target_vmg">Polardiagramm &amp; Ziel-VMG</string>
     <string name="nautical_port_pin_set">Backbord-Marke gesetzt</string>
-    <string name="nautical_radar_overlay">Radar-Überlagerung</string>
     <string name="nautical_replay_title">NMEA-Wiedergabe-Engine</string>
     <string name="nautical_restricted_area">Sperrgebiet</string>
     <string name="nautical_route_action_delete">Vom Server löschen</string>
@@ -1641,8 +1639,8 @@
     <string name="nautical_ais_obj_lost_timeout">Timeout für verlorenes AIS-Objekt (min)</string>
     <string name="nautical_ais_own_mmsi">MMSI des eigenen Schiffs</string>
     <string name="nautical_ais_ship_lost_timeout">Timeout für verlorenes AIS-Schiff (min)</string>
-    <string name="nautical_allow_unchecksummed_nmea">Fehlerhafte Prüfsummen zulassen</string>
-    <string name="nautical_allow_unchecksummed_nmea_desc">NMEA-Prüfsummenfehler ignorieren (nur Debugging)</string>
+    <string name="nautical_allow_unchecksummed_nmea">Fehlende Prüfsummen zulassen</string>
+    <string name="nautical_allow_unchecksummed_nmea_desc">NMEA-Sätze ohne Prüfsumme akzeptieren (Sätze mit ungültiger Prüfsumme werden immer abgelehnt). Nur Debugging</string>
     <string name="nautical_anchor_accuracy_threshold">GPS-Genauigkeitsschwelle (m)</string>
     <string name="nautical_anchor_clear_watch">Ankerwache löschen</string>
     <string name="nautical_arrival_radius">Ankunftsradius am Wegpunkt (m)</string>
@@ -1833,10 +1831,6 @@
     <string name="nautical_show_polar_overlay_desc">Dynamische Polziel-Rose auf dem Schiffsmarker darstellen</string>
     <string name="nautical_show_depth_profile_title">Voraus-Tiefenfreistreifen</string>
     <string name="nautical_show_depth_profile_desc">Vorausschauendes Tiefen- und Hindernisfreiprofil anzeigen</string>
-    <string name="nautical_show_radar_overlay_title">Seeradar-Schicht</string>
-    <string name="nautical_show_radar_overlay_desc">Live-Seeradar-Sweep mit See-/Regen-Clutter-Reglern anzeigen</string>
-    <string name="nautical_show_clearance_badges_title">Dynamische Freigabe von Oberleitungen / Brücken</string>
-    <string name="nautical_show_clearance_badges_desc">Dynamische Gezeiten- und Wärmedurchhang-Freigabezeichen an Überbauwerken anzeigen</string>
     <string name="nautical_nmea_diagnostics_category_title">NMEA-Diagnose und Fallback</string>
     <string name="nautical_sensor_fallback_timeout_title">Timeout des Telemetrie-Fallback-Watchdogs</string>
     <string name="nautical_sensor_fallback_timeout_desc">Timeout vor automatischem Fallback auf das interne GNSS/Kompass von Android</string>

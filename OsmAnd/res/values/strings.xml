@@ -1065,7 +1065,6 @@
     <string name="nautical_touch_lock_active">LOCKED: Hold to Unlock</string>
     <string name="nautical_polar_target_vmg">Polar Rose &amp; Target VMG</string>
     <string name="nautical_forward_depth_clearance_title">Forward Depth Clearance</string>
-    <string name="nautical_radar_overlay">Radar Overlay</string>
     <string name="nautical_radar_controls_title">Marine Radar Controls</string>
     <string name="nautical_radar_gain_fmt">Gain: %1$s</string>
     <string name="nautical_radar_gain_auto_fmt">Gain: AUTO (%1$s)</string>
@@ -1397,7 +1396,6 @@
     <string name="nautical_rs_no_plan">No Active Passage Plan</string>
     <string name="nautical_rs_no_plan_desc">Create a marine route to compute courses to steer, tidal current offsets, layline angles, and leg-by-leg passage schedules.</string>
     <string name="nautical_vhf_backend_error_fmt">Backend error: %1$d</string>
-    <string name="nautical_bridge_clearance_title">Bridge Clearance Badges</string>
     <string name="nautical_plugin_name">OsmAnd Nautical</string>
     <string name="grib_file_info_format">%1$s - %2$d KB</string>
     <string name="nautical_heavy_weather_mode_active">Heavy Weather Mode Active: UI Optimized for Safety</string>
@@ -1560,8 +1558,8 @@
     <string name="nautical_bt_device_address">Bluetooth Device Address (MAC)</string>
     <string name="nautical_usb_device_name">USB Device Name</string>
     <string name="nautical_nmea_baud_rate">NMEA Baud Rate</string>
-    <string name="nautical_allow_unchecksummed_nmea">Allow Corrupt Checksums</string>
-    <string name="nautical_allow_unchecksummed_nmea_desc">Ignore NMEA checksum errors (Debugging only)</string>
+    <string name="nautical_allow_unchecksummed_nmea">Allow Missing Checksums</string>
+    <string name="nautical_allow_unchecksummed_nmea_desc">Accept NMEA sentences whose checksum is missing (sentences with an invalid checksum are always rejected). Debugging only</string>
     <string name="nautical_keel_offset_title">Keel Offset</string>
     <string name="nautical_wind_alignment_title">Masthead Wind Alignment</string>
     <string name="nautical_gnss_quality">GNSS Quality</string>
@@ -1761,10 +1759,6 @@
     <string name="nautical_show_polar_overlay_desc">Render dynamic polar target performance rose on vessel marker</string>
     <string name="nautical_show_depth_profile_title">Forward Depth Clearance Strip</string>
     <string name="nautical_show_depth_profile_desc">Display look-ahead depth and underwater obstacle clearance profile</string>
-    <string name="nautical_show_radar_overlay_title">Marine Radar Scan Layer</string>
-    <string name="nautical_show_radar_overlay_desc">Display live marine radar sweep overlay with sea/rain clutter controls</string>
-    <string name="nautical_show_clearance_badges_title">Overhead Cable / Bridge Dynamic Clearance</string>
-    <string name="nautical_show_clearance_badges_desc">Show dynamic tidal and thermal sag clearance badges on overhead structures</string>
     <string name="nautical_nmea_diagnostics_category_title">NMEA Diagnostics &amp; Fallback</string>
     <string name="nautical_sensor_fallback_timeout_title">Telemetry Fallback Watchdog Timeout</string>
     <string name="nautical_sensor_fallback_timeout_desc">Timeout before auto-fallback to Android internal GNSS/compass</string>
