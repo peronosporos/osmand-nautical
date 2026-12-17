@@ -46,5 +46,12 @@ data class OptimalRouteResult(
     val totalTimeHours: Double,
     val totalDistanceNm: Double,
     val legs: List<PassagePlanLeg> = emptyList(),
-    val confidenceFactor: Double = 1.0
+    val confidenceFactor: Double = 1.0,
+    /**
+     * EB1-03 (E43c, approved policy 2): how many isochrone expansions used
+     * the explicit configured fallback wind because no GRIB wind was
+     * available at that node. Pilot surfaces warn when this is > 0 instead
+     * of routing silently on fabricated data.
+     */
+    val gribFallbackUses: Int = 0
 )

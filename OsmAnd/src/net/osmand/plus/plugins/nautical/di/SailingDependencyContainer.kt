@@ -129,7 +129,17 @@ object SailingDependencyContainer {
         } else {
             log.warn("Nautical server IP is not configured, skipping SailingPerformanceRepository initialization")
         }
-        gribRepository = GribRepository()
+        gribRepository = GribRepository().also { repo ->
+            // EB1-04 (E43c, approved pick "wire it"): the query-throttle
+            // toggle now actually drives the repository's isThrottled LRU
+            // (previously set by nobody). Initial sync plus a live settings
+            // listener; the toggle UI lives in the GRIB manager sheet.
+            val throttlePref = app.settings.getCustomRenderProperty(
+                net.osmand.plus.plugins.nautical.grib.repository.GribRepository.GRIB_THROTTLE_PROP, "false"
+            )
+            repo.isThrottled = throttlePref.get().toBoolean()
+            throttlePref.addListener { enabled -> repo.isThrottled = enabled.toBoolean() }
+        }
         tideParser = HarmonicDataParser()
         tideEngine = TideCalculationEngine()
         environmentalFilterService = EnvironmentalFilterService(broker, autopilot)

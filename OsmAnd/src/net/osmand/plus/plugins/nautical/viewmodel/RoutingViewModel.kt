@@ -42,13 +42,23 @@ class RoutingViewModel : ViewModel() {
                     safetyManager = safetyManager
                 )
 
-                val gribEngine = GribInterpolationEngine(gridData)
+                // E43c (E43b residue fix): under GRIB timestep paging the
+                // passed gridData may be METADATA-ONLY placeholders, so
+                // routing must go through the repository's live (paged)
+                // engine whenever one exists; the eager engine over the
+                // passed grid remains the path for synthesized grids built
+                // outside the repository (the live-wind uniform grid).
+                val repoEngine = net.osmand.plus.plugins.nautical.di.SailingDependencyContainer.gribRepository?.engine
+                val gribEngine = repoEngine ?: GribInterpolationEngine(gridData)
+                val plugin = net.osmand.plus.plugins.nautical.NauticalPlugin.getInstance()
                 val routingEngine = IsochroneRoutingEngine(
                     gribEngine,
                     s57Index,
                     safetyChecker,
-                    net.osmand.plus.plugins.nautical.NauticalPlugin.getInstance()?.capabilityManager,
-                    vesselDraft = draft
+                    plugin?.capabilityManager,
+                    vesselDraft = draft,
+                    fallbackWindSpeedMs = plugin?.gribRoutingFallbackWindSpeedMs
+                        ?: IsochroneRoutingEngine.DEFAULT_FALLBACK_WIND_SPEED_MS
                 )
                 
                 val liveState = net.osmand.plus.plugins.nautical.NauticalPlugin.engine?.getCurrentState()
