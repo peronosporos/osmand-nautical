@@ -3,11 +3,11 @@ package net.osmand.plus.plugins.nautical.grib.parser
 import kotlin.math.*
 
 /**
- * The four query methods are OPEN (EB1-01/E43b) so the paged engine can
- * override them with store-backed implementations while every consumer keeps
- * this type; the eager math itself is unchanged.
+ * The class and its four query methods are OPEN (EB1-01/E43b) so the paged
+ * engine can subclass and override them with store-backed implementations
+ * while every consumer keeps this type; the eager math itself is unchanged.
  */
-class GribInterpolationEngine(private val gridData: GribGridData) {
+open class GribInterpolationEngine(private val gridData: GribGridData) {
 
     private val sortedSteps = gridData.timeSteps.sortedBy { it.timestamp }
 
