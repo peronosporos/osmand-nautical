@@ -58,6 +58,14 @@ class GribImportReport {
     var decodedFootprintBytes: Long = 0L
         private set
 
+    /**
+     * Largest single-timestamp decoded footprint (EB1-01/E43b): the residency
+     * a paged store cannot avoid, and the cap signal - a timestep whose grids
+     * exceed the budget cannot be held at all, so the import is refused.
+     */
+    var largestStepFootprintBytes: Long = 0L
+        private set
+
     fun onMessageSeen() {
         messagesSeen++
     }
@@ -95,6 +103,13 @@ class GribImportReport {
     fun onDistinctSteps(count: Int) {
         distinctSteps = count
     }
+
+    fun onLargestStepFootprint(bytes: Long) {
+        if (bytes > largestStepFootprintBytes) largestStepFootprintBytes = bytes
+    }
+
+    /** Largest single-timestep decoded footprint in whole megabytes (floor). */
+    fun largestStepFootprintMegabytes(): Long = largestStepFootprintBytes / (1024L * 1024L)
 
     /** Decoded footprint in whole megabytes (floor), for the summary line. */
     fun footprintMegabytes(): Long = decodedFootprintBytes / (1024L * 1024L)

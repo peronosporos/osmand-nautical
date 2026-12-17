@@ -96,9 +96,11 @@ internal class NauticalSailingSettings(private val host: NauticalSettingsFragmen
             setThemedIcon(OsmAndR.drawable.ic_action_wind)
             isChecked = settings.NAUTICAL_PREDICTIVE_STEERING.get()
             
-            // Item 14 & 15: Enhance summary with status warning
-            val grib = SailingDependencyContainer.gribRepository?.gridData
-            val hasWaves = grib?.timeSteps?.any { it.waveHeightGrid != null } ?: false
+            // Item 14 & 15: Enhance summary with status warning.
+            // EB1-01 (E43b): read wave presence through the repository's
+            // load-time flag; under timestep paging gridData holds
+            // placeholder steps whose arrays are null by design.
+            val hasWaves = SailingDependencyContainer.gribRepository?.hasWaveData ?: false
             
             if (!hasWaves) {
                 summary = "${getString(OsmAndR.string.nautical_predictive_steering_desc)} (${getString(OsmAndR.string.nautical_wave_data_missing)})"

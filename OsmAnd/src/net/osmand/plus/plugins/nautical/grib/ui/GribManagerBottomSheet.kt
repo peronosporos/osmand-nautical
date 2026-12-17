@@ -311,8 +311,8 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             repo.status.collect { status ->
                 progressBar.visibility = if (status == GribStatus.LOADING) View.VISIBLE else View.GONE
-                errorMsg.visibility = if (status == GribStatus.ERROR || status == GribStatus.UNSUPPORTED_EDITION) View.VISIBLE else View.GONE
-                
+                errorMsg.visibility = if (status == GribStatus.ERROR || status == GribStatus.UNSUPPORTED_EDITION || status == GribStatus.TOO_LARGE) View.VISIBLE else View.GONE
+
                 when (status) {
                     GribStatus.ERROR -> {
                         // EB1-02 (E43a): a failed import now explains itself
@@ -324,6 +324,13 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
                         } else {
                             getString(R.string.grib_import_error)
                         }
+                    }
+                    GribStatus.TOO_LARGE -> {
+                        // EB1-01 (E43b, design C): the import-refusal warning.
+                        // Canonical English; localization rides the res batch.
+                        val report = repo.importReport.value
+                        val budgetMb = net.osmand.plus.plugins.nautical.grib.repository.GribRepository.MAX_STEP_FOOTPRINT_BYTES / (1024L * 1024L)
+                        errorMsg.text = "GRIB too large: the largest forecast timestep would use ${report?.largestStepFootprintMegabytes() ?: 0} MB decoded, above the $budgetMb MB budget; import refused"
                     }
                     GribStatus.UNSUPPORTED_EDITION -> errorMsg.text = getString(R.string.nautical_grib_unsupported_edition)
                     GribStatus.READY -> {
