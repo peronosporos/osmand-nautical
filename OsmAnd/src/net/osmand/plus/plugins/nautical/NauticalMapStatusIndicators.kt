@@ -76,7 +76,7 @@ internal class NauticalMapStatusIndicators(
         val oldSize = textPaint.textSize
         textPaint.color = drPaint.color
         textPaint.textSize = 14f * density
-        canvas.drawText("(DR)", x, y + 60f * density, textPaint)
+        canvas.drawText(context.getString(R.string.nautical_dr_badge), x, y + 60f * density, textPaint)
         textPaint.color = oldColor
         textPaint.textSize = oldSize
     }

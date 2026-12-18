@@ -181,8 +181,12 @@ class NauticalWeatherRoutingEngine(private val app: OsmandApplication) {
                             // (canonical English; res batch localizes).
                             if (result.gribFallbackUses > 0) {
                                 app.showToastMessage(
-                                    "GRIB wind unavailable at ${result.gribFallbackUses} route point(s); used the " +
-                                        "${NauticalPlugin.getInstance()?.gribRoutingFallbackWindSpeedMs ?: IsochroneRoutingEngine.DEFAULT_FALLBACK_WIND_SPEED_MS} m/s fallback"
+                                    app.getString(
+                                        R.string.nautical_routing_grib_fallback_warning,
+                                        result.gribFallbackUses,
+                                        NauticalPlugin.getInstance()?.gribRoutingFallbackWindSpeedMs
+                                            ?: IsochroneRoutingEngine.DEFAULT_FALLBACK_WIND_SPEED_MS
+                                    )
                                 )
                             }
                             BaseSettingsFragment.showInstance(mapActivity, SettingsScreenType.NAUTICAL_PASSAGE_PLAN)

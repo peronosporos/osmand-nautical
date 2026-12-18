@@ -24,6 +24,7 @@ import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.di.SailingDependencyContainer
 import net.osmand.plus.plugins.nautical.grib.repository.GribStatus
+import net.osmand.plus.plugins.nautical.grib.parser.GribImportReport
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
@@ -323,7 +324,7 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
                     layoutParams = android.widget.LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                     ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
-                    text = "Throttle GRIB lookups (cache repeated queries)"
+                    text = getString(R.string.nautical_grib_throttle_queries)
                     isChecked = throttlePref.get().toBoolean()
                     setOnCheckedChangeListener { _, checked ->
                         throttlePref.set(checked.toString())
@@ -347,7 +348,11 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
                         // EB1-02 (E43a): a failed import now explains itself
                         // with the parser's skip detail instead of a bare
                         // generic string ("unsupported packing: ... x3").
-                        val detail = repo.importReport.value?.skipDetail().orEmpty()
+                        // res wave 2: the detail is formatted sheet-side from
+                        // the report's STRUCTURED data through localized
+                        // strings; the pure report keeps its canonical
+                        // English for logs and tests.
+                        val detail = repo.importReport.value?.let { localizedSkipDetail(it) }.orEmpty()
                         errorMsg.text = if (detail.isNotEmpty()) {
                             getString(R.string.grib_import_error) + ": " + detail
                         } else {
@@ -355,28 +360,77 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
                         }
                     }
                     GribStatus.TOO_LARGE -> {
-                        // EB1-01 (E43b, design C): the import-refusal warning.
-                        // Canonical English; localization rides the res batch.
+                        // EB1-01 (E43b, design C): the import-refusal warning,
+                        // localized (res wave 2).
                         val report = repo.importReport.value
                         val budgetMb = net.osmand.plus.plugins.nautical.grib.repository.GribRepository.MAX_STEP_FOOTPRINT_BYTES / (1024L * 1024L)
-                        errorMsg.text = "GRIB too large: the largest forecast timestep would use ${report?.largestStepFootprintMegabytes() ?: 0} MB decoded, above the $budgetMb MB budget; import refused"
+                        errorMsg.text = getString(
+                            R.string.nautical_grib_too_large,
+                            report?.largestStepFootprintMegabytes() ?: 0L,
+                            budgetMb
+                        )
                     }
                     GribStatus.UNSUPPORTED_EDITION -> errorMsg.text = getString(R.string.nautical_grib_unsupported_edition)
                     GribStatus.READY -> {
                         refreshList()
                         // EB1-12 (E43a): one-line import summary (steps,
-                        // fields, parameters, footprint, skips), canonical
-                        // English; localization rides the res batch. The
+                        // fields, parameters, footprint, skips), formatted
+                        // sheet-side from the report's structured data
+                        // through localized strings (res wave 2). The
                         // layout's progress bar is indeterminate, so a
                         // determinate parse progress needs the res batch.
                         repo.importReport.value?.let { report ->
-                            (activity?.application as? OsmandApplication)?.showToastMessage(report.summaryLine())
+                            (activity?.application as? OsmandApplication)?.showToastMessage(localizedImportSummary(report))
                         }
                     }
                     else -> {}
                 }
             }
         }
+    }
+
+    // res wave 2 (EB1-12/EB1-02 localization): the GribImportReport object
+    // stays pure (canonical English, no Android dependencies); the sheet
+    // formats its structured data through localized strings. The "key xN"
+    // list notation stays locale-neutral because keys are template names,
+    // grid template numbers and parameter identifiers.
+    private fun localizedImportSummary(report: GribImportReport): String {
+        val params = if (report.parameterSteps.isEmpty()) {
+            getString(R.string.nautical_grib_summary_no_params)
+        } else {
+            report.parameterSteps.keys.joinToString(", ")
+        }
+        val base = getString(R.string.nautical_grib_loaded, report.distinctSteps, report.fieldsDecoded, params)
+        val footprint = if (report.decodedFootprintBytes > 0) {
+            getString(R.string.nautical_grib_summary_footprint, report.footprintMegabytes())
+        } else ""
+        val skipped = if (report.totalSkipped > 0) {
+            getString(R.string.nautical_grib_summary_skipped, report.totalSkipped)
+        } else ""
+        return base + footprint + skipped
+    }
+
+    private fun localizedSkipDetail(report: GribImportReport): String {
+        val parts = mutableListOf<String>()
+        if (report.skippedPacking.isNotEmpty()) {
+            parts += getString(R.string.nautical_grib_skip_packing, report.skippedPacking.entries.joinToString(", ") { "${it.key} x${it.value}" })
+        }
+        if (report.skippedGridTemplates.isNotEmpty()) {
+            parts += getString(R.string.nautical_grib_skip_grid, report.skippedGridTemplates.entries.joinToString(", ") { "${it.key} x${it.value}" })
+        }
+        if (report.skippedLevelTypes.isNotEmpty()) {
+            parts += getString(R.string.nautical_grib_skip_level, report.skippedLevelTypes.entries.joinToString(", ") { "${it.key} x${it.value}" })
+        }
+        if (report.unknownParameters.isNotEmpty()) {
+            parts += getString(R.string.nautical_grib_skip_unknown, report.unknownParameters.entries.joinToString(", ") { "${it.key} x${it.value}" })
+        }
+        if (report.duplicateFields.isNotEmpty()) {
+            parts += getString(R.string.nautical_grib_skip_duplicate, report.duplicateFields.entries.joinToString(", ") { "${it.key} x${it.value}" })
+        }
+        if (report.invalidTimestamps > 0) {
+            parts += getString(R.string.nautical_grib_skip_invalid_ts, report.invalidTimestamps)
+        }
+        return parts.joinToString("; ")
     }
 
     private fun refreshList() {

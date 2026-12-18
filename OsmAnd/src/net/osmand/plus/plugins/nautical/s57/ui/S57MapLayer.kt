@@ -252,16 +252,13 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
         if (expiredCells.isNotEmpty()) {
             lines.add(app.getString(
                 R.string.nautical_s63_error_prefix,
-                "SSE 25: the permit for ENC " + expiredCells.sorted().joinToString() +
-                    " has expired. This cell may be out of date and MUST NOT be used for Primary NAVIGATION"
+                app.getString(R.string.nautical_s63_sse25_banner, expiredCells.sorted().joinToString())
             ))
         }
         if (notUpToDate.isNotEmpty()) {
             lines.add(app.getString(
                 R.string.nautical_s63_error_prefix,
-                "SSE 27: ENC " + notUpToDate.sorted().joinToString() +
-                    " is not up to date. A New Edition, Re-issue or Update for this cell is missing" +
-                    " and therefore MUST NOT be used for Primary NAVIGATION"
+                app.getString(R.string.nautical_s63_sse27_banner, notUpToDate.sorted().joinToString())
             ))
         }
         return lines

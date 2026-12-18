@@ -89,4 +89,26 @@
     <string name="nautical_vhf_status_standby">Κατάσταση: Ετοιμότητα</string>
     <string name="nautical_vhf_stop_audio">Διακοπή Ήχου</string>
     <string name="nautical_vhf_working_ch_fmt">VHF %1$s</string>
+    <string name="nautical_diag_nmea_input">Είσοδος NMEA</string>
+    <string name="nautical_diag_nmea_input_quality">οκ %1$d, απόρριψη checksum %2$d, κακοδιατυπωμένες %3$d (από την εκκίνηση)</string>
+    <string name="nautical_dr_badge">(ΕΚΤ)</string>
+    <string name="nautical_s63_sse25_cell">SSE 25: η άδεια για το %1$s έληξε στις %2$s· όχι για κύρια ναυσιπλοΐα</string>
+    <string name="nautical_s63_sse20_cell">SSE 20: η άδεια για το %1$s λήγει στις %2$s· η συνδρομή θα λήξει σε λιγότερο από 30 ημέρες. Επικοινωνήστε με τον προμηθευτή δεδομένων σας για ανανέωση της άδειας συνδρομής</string>
+    <string name="nautical_s63_sse25_banner">SSE 25: η άδεια για τα ENC %1$s έχει λήξει. Το κελί ενδέχεται να είναι παρωχημένο και ΔΕΝ ΠΡΕΠΕΙ να χρησιμοποιείται για Κύρια ΝΑΥΣΙΠΛΟΪΑ</string>
+    <string name="nautical_s63_sse27_banner">SSE 27: τα ENC %1$s δεν είναι ενημερωμένα. Λείπει Νέα Έκδοση, Επανέκδοση ή Ενημέρωση για το κελί αυτό και επομένως ΔΕΝ ΠΡΕΠΕΙ να χρησιμοποιείται για Κύρια ΝΑΥΣΙΠΛΟΪΑ</string>
+    <string name="nautical_ais_low_position_accuracy">χαμηλή ακρίβεια θέσης</string>
+    <string name="nautical_ais_stale_position">παλιά θέση (&gt;5 δευτ.)</string>
+    <string name="nautical_routing_grib_fallback_warning">Μη διαθέσιμος άνεμος GRIB σε %1$d σημεία διαδρομής· χρησιμοποιήθηκε η εφεδρική τιμή %2$s m/s</string>
+    <string name="nautical_grib_throttle_queries">Περιορισμός αναζητήσεων GRIB (cache επαναλαμβανόμενων ερωτημάτων)</string>
+    <string name="nautical_grib_loaded">Το GRIB φορτώθηκε: %1$d βήματα, %2$d πεδία (%3$s)</string>
+    <string name="nautical_grib_summary_no_params">κανένα γνωστό parameter</string>
+    <string name="nautical_grib_summary_footprint">, %1$d MB</string>
+    <string name="nautical_grib_summary_skipped">· παραλείφθηκαν %1$d πεδία</string>
+    <string name="nautical_grib_skip_packing">μη υποστηριζόμενη συμπίεση: %1$s</string>
+    <string name="nautical_grib_skip_grid">μη υποστηριζόμενο grid template: %1$s</string>
+    <string name="nautical_grib_skip_level">μη επιφανειακό επίπεδο: %1$s</string>
+    <string name="nautical_grib_skip_unknown">άγνωστη παράμετρος: %1$s</string>
+    <string name="nautical_grib_skip_duplicate">διπλότυπο πεδίο: %1$s</string>
+    <string name="nautical_grib_skip_invalid_ts">μη έγκυρες χρονοσημάνσεις: %1$d</string>
+    <string name="nautical_grib_too_large">Πολύ μεγάλο GRIB: το μεγαλύτερο βήμα πρόγνωσης θα χρησιμοποιούσε %1$d MB αποκωδικοποιημένα, πάνω από το όριο των %2$d MB· η εισαγωγή απορρίφθηκε</string>
 </resources>

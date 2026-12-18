@@ -358,11 +358,14 @@ class SignalKDiagnosticsFragment : BaseOsmAndFragment() {
         if (nmeaStats != null && nmeaStats.seen > 0) {
             items.add(
                 DiagnosticItem(
-                    // Canonical English like this fragment's terminal and
-                    // export text; a localized pair belongs to the res batch.
-                    feature = "NMEA input",
+                    // res wave 2: the row is localized (en + el; other
+                    // locales fall back to en).
+                    feature = getString(R.string.nautical_diag_nmea_input),
                     active = nmeaStats.checksumRejected == 0L && nmeaStats.malformed == 0L,
-                    guidance = "ok ${nmeaStats.parsed}, checksum rejected ${nmeaStats.checksumRejected}, malformed ${nmeaStats.malformed} (since start)",
+                    guidance = getString(
+                        R.string.nautical_diag_nmea_input_quality,
+                        nmeaStats.parsed, nmeaStats.checksumRejected, nmeaStats.malformed
+                    ),
                     isTelemetryPath = true
                 )
             )
