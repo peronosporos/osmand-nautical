@@ -181,19 +181,24 @@ class SignalKMetricsCalculator(
         return finalState
     }
 
-    fun calculateDepths(state: MarineState, vesselDraft: Double): MarineState {
-        var updated = state
-        val draft = vesselDraft
-        if (updated.depthBelowKeel == null && updated.depthBelowTransducer != null) {
-            val meta = updated.pathMeta["environment.depth.belowTransducer"]
-            val offset = (meta?.get("offset") as? Number)?.toDouble() ?: 0.0
-            if (offset < 0) {
-                updated = updated.copy(depthBelowKeel = updated.depthBelowTransducer + offset)
-            } else if (draft > 0) {
-                updated = updated.copy(depthBelowKeel = updated.depthBelowTransducer - draft)
-            }
+    fun calculateDepths(state: MarineState): MarineState {
+        // EB3-03: safety net for states that carry a transducer reading but no keel
+        // depth yet (the live flow sets both together through the broker). The
+        // draft-subtraction fallback is gone; derivation is unified with the
+        // broker path through KeelDepthDerivation: server META offset first,
+        // then the plugin's manual keel offset.
+        if (state.depthBelowKeel == null && state.depthBelowTransducer != null) {
+            val keelOffset = NauticalPlugin.getInstance()?.safetyManager?.getKeelOffset()
+                ?: app.settings.NAUTICAL_KEEL_OFFSET.get().toDouble()
+            return state.copy(
+                depthBelowKeel = KeelDepthDerivation.belowKeel(
+                    state.depthBelowTransducer,
+                    KeelDepthDerivation.metaOffset(state.pathMeta),
+                    keelOffset
+                )
+            )
         }
-        return updated
+        return state
     }
 
     fun checkActuatorLoad(
