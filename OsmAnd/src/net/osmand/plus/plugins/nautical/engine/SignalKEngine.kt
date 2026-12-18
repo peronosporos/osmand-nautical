@@ -668,7 +668,7 @@ class SignalKEngine(
         }
 
         val step1 = if (caps.hasSetAndDrift || caps.hasDerivedData) stateWithLeeway else metricsCalculator.calculateSetAndDrift(stateWithLeeway, now, historyManager)
-        val step2 = metricsCalculator.calculateDepths(step1, vesselDraft)
+        val step2 = metricsCalculator.calculateDepths(step1)
         val step3 = metricsCalculator.calculateEfficiencyMetrics(step2)
         val step4 = metricsCalculator.calculateNavigationMetrics(step3, now, routeTracker, capabilityManager, historyManager)
 

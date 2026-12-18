@@ -348,7 +348,11 @@ class SignalKDataBroker(private val settings: OsmandSettings? = null) {
         recordDiagnosticPacket("environment.depth.belowTransducer", String.format(java.util.Locale.US, "%.2f m", value))
         val safetyManager = NauticalPlugin.getInstance()?.safetyManager
         val keelOffset = safetyManager?.getKeelOffset() ?: settings?.NAUTICAL_KEEL_OFFSET?.get()?.toDouble() ?: 0.0
-        val trueDepth = value + keelOffset
+        // EB3-03: one authority chain for every derived keel depth (KeelDepthDerivation):
+        // the server META offset (physical sensor metadata) outranks the plugin's manual
+        // calibration; a server-provided environment.depth.belowKeel (delta parser)
+        // always wins over both and is never overwritten here.
+        val trueDepth = KeelDepthDerivation.belowKeel(value, KeelDepthDerivation.metaOffset(state.pathMeta), keelOffset)
         val smoothed = depthEma.update(trueDepth)
         
         return state.copy(
