@@ -227,7 +227,7 @@ class WeatherRoutingConfigBottomSheet : BaseNauticalBottomSheet() {
                             val fallbackSpeed = net.osmand.plus.plugins.nautical.NauticalPlugin.getInstance()
                                 ?.gribRoutingFallbackWindSpeedMs
                                 ?: net.osmand.plus.plugins.nautical.routing.algorithm.IsochroneRoutingEngine.DEFAULT_FALLBACK_WIND_SPEED_MS
-                            app.showToastMessage("GRIB wind unavailable at $fallbackUses route point(s); used the $fallbackSpeed m/s fallback")
+                            app.showToastMessage(app.getString(R.string.nautical_routing_grib_fallback_warning, fallbackUses, fallbackSpeed))
                         }
                         if (isAdded && !parentFragmentManager.isStateSaved) {
                             dismissAllowingStateLoss()

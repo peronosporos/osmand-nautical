@@ -235,15 +235,15 @@ class NauticalAisDetailsDialog : BaseBottomSheetDialogFragment() {
         // Surface only degraded fixes: low position accuracy (EB2-12) and
         // long-range position latency >5 s (EB2-13) are appended to the
         // position row; high accuracy and fresh latency are the expected
-        // defaults and stay silent. Generic strings are reused because res/
-        // is out of scope for this batch.
+        // defaults and stay silent. res wave 2 gives the markers dedicated
+        // localized strings instead of the generic reuse.
         val posSb = StringBuilder(posStr)
         val extras = aisManager?.getAisExtras(ais.mmsi)
         if (pos != null && extras?.isPositionAccurate == false) {
-            posSb.append(" • ").append(getString(R.string.accuracy)).append(": ").append(getString(R.string.rendering_value_low_name))
+            posSb.append(" • ").append(getString(R.string.nautical_ais_low_position_accuracy))
         }
         if (pos != null && extras?.positionLatencyHigh == true) {
-            posSb.append(" • ").append(getString(R.string.nautical_integrity_stale))
+            posSb.append(" • ").append(getString(R.string.nautical_ais_stale_position))
         }
         view.findViewById<TextView>(R.id.txt_position).text = getString(R.string.nautical_ais_details_position, posSb.toString())
 

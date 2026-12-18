@@ -77,7 +77,7 @@ object S63BridgeStream {
             report(app, "$name|SSE25") {
                 app.getString(
                     R.string.nautical_s63_error_prefix,
-                    "SSE 25: permit for $cellName expired on $expiry; not for primary navigation"
+                    app.getString(R.string.nautical_s63_sse25_cell, cellName, expiry)
                 )
             }
         } else if (expiry != null && net.osmand.plus.plugins.nautical.s63.crypto.S63PermitGenerator.isExpiringSoon(expiry)) {
@@ -88,7 +88,7 @@ object S63BridgeStream {
             report(app, "$name|SSE20") {
                 app.getString(
                     R.string.nautical_s63_error_prefix,
-                    "SSE 20: permit for $cellName expires on $expiry; subscription service will expire in less than 30 days. Please contact your data supplier to renew the subscription licence"
+                    app.getString(R.string.nautical_s63_sse20_cell, cellName, expiry)
                 )
             }
         }
