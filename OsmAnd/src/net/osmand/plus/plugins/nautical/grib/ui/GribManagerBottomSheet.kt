@@ -369,6 +369,7 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
      * (the row keeps its previous value).
      */
     private fun showFallbackWindDialog() {
+        val app = activity?.application as? net.osmand.plus.OsmandApplication ?: return
         val plugin = net.osmand.plus.plugins.nautical.NauticalPlugin.getInstance()
         val current = plugin?.gribRoutingFallbackWindSpeedMs ?: 5.0
         val input = android.widget.EditText(requireContext()).apply {
@@ -383,7 +384,7 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val parsed = input.text.toString().toDoubleOrNull()
                 if (parsed != null && parsed.isFinite() && parsed > 0.0) {
-                    settings.getCustomRenderProperty(
+                    app.settings.getCustomRenderProperty(
                         net.osmand.plus.plugins.nautical.NauticalPlugin.GRIB_ROUTING_FALLBACK_WIND_PROP, "5.0"
                     ).set(parsed.toString())
                     fallbackWindSummary?.text = getString(
