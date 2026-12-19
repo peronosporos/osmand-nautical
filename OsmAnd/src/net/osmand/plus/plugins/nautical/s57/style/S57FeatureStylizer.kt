@@ -45,7 +45,14 @@ object S57FeatureStylizer {
         return Pair(intVal.toString(), fracDigit)
     }
 
-    fun getStyleForFeature(feature: S57Object, safetyContour: Double, shallowContour: Double, context: android.content.Context? = null): S57StyleRule {
+    fun getStyleForFeature(
+        feature: S57Object,
+        safetyContour: Double,
+        shallowContour: Double,
+        context: android.content.Context? = null,
+        s52DisplayCategory: String = "OTHER",
+        s52PointMode: String = "SIMPLIFIED"
+    ): S57StyleRule {
         val rule = when (feature.acronym) {
             "DEPCNT" -> styleDepthContour(feature, safetyContour)
             "DEPARE" -> styleDepthArea(feature, safetyContour, shallowContour)
@@ -72,25 +79,57 @@ object S57FeatureStylizer {
         // symbol names so the layer draws them from the bundled .dai vector
         // data. The legacy rule above stays the fallback for everything the
         // lookup or the procedures do not resolve.
-        return applyS52Presentation(rule, feature, safetyContour, shallowContour, context)
+        return applyS52Presentation(rule, feature, safetyContour, shallowContour, context, s52DisplayCategory, s52PointMode)
     }
 
     /**
-     * EB5-11 Phase 4: the PLIB presentation pass. Point features resolve
-     * against the SIMPLIFIED table (the ECDIS simplified-point mode; the
-     * PAPER_CHART table stays for the future mariners' mode setting), line
-     * features against the LINES table and area features against
-     * PLAIN_BOUNDARIES. Entries delegating to CS(...) procedures now go
-     * through the S52Csp dispatcher (Phase 1 kept them on the legacy
-     * path); the entry's own non-CS instructions remain the base
-     * presentation, and the supplementary procedures (RESTRN01, QUAPOS01,
-     * SYMINS02) append to it. The any-class '######' QUESMRK fallback is
-     * honoured for points (the S-52 unknown-object presentation) but
-     * suppressed for the area centroid stamp, because meta classes like
-     * coverage areas would otherwise stamp question marks over whole
-     * polygons; the display-category filtering (Phase 5) will revisit it.
+     * EB5-11 Phase 5: the mariners' display-category setting, read through
+     * the custom-render-property channel (the precedented channel - the
+     * plugin has no settings UI of its own for these; the user sets them
+     * via OsmAnd's custom rendering properties). Values: BASE, STANDARD,
+     * OTHER (the default never hides anything).
      */
-    private fun applyS52Presentation(rule: S57StyleRule, feature: S57Object, safetyContour: Double, shallowContour: Double, context: android.content.Context?): S57StyleRule {
+    const val S52_DISPLAY_CATEGORY_PROPERTY = "nauticalS52DisplayCategory"
+
+    /**
+     * EB5-11 Phase 5: the mariners' point-symbol mode setting (the S-52
+     * SIMPLIFIED vs PAPER_CHART symbol modes). Values: SIMPLIFIED (the
+     * default, matching the plugin's simplified hand symbols) or
+     * PAPER_CHART (chart-like point symbols, which also activates the
+     * TOPMAR01 topmark procedure).
+     */
+    const val S52_POINT_MODE_PROPERTY = "nauticalS52PointMode"
+
+    /**
+     * EB5-11 Phase 4: the PLIB presentation pass. Point features resolve
+     * against the mariner's selected point-symbol table (SIMPLIFIED, the
+     * ECDIS simplified-point mode, or PAPER_CHART from the Phase 5 mariners'
+     * mode setting), line features against the LINES table and area
+     * features against PLAIN_BOUNDARIES. Entries delegating to CS(...)
+     * procedures go through the S52Csp dispatcher; the entry's own non-CS
+     * instructions remain the base presentation, and the supplementary
+     * procedures (RESTRN01, QUAPOS01, SYMINS02) append to it. The any-class
+     * '######' QUESMRK fallback is honoured for points (the S-52
+     * unknown-object presentation) but suppressed for the area centroid
+     * stamp, because meta classes like coverage areas would otherwise stamp
+     * question marks over whole polygons.
+     *
+     * EB5-11 Phase 5: the display-category filter runs after the lookup -
+     * an entry whose DISC category falls outside the mariner's selection
+     * hides its feature entirely (the layer skips hidden styles). The
+     * safety contour bypasses the filter (S-52 keeps it on the base display
+     * even though the DEPCNT lookup entry itself carries OTHER), and
+     * classes the lookup cannot resolve never hide (no data, no filtering).
+     */
+    private fun applyS52Presentation(
+        rule: S57StyleRule,
+        feature: S57Object,
+        safetyContour: Double,
+        shallowContour: Double,
+        context: android.content.Context?,
+        s52DisplayCategory: String,
+        s52PointMode: String
+    ): S57StyleRule {
         if (context == null) return rule
         val data = net.osmand.plus.plugins.nautical.s52.PresLib.get(context) ?: return rule
         val geometry = when (feature.primitiveType) {
@@ -100,13 +139,20 @@ object S57FeatureStylizer {
             else -> return rule
         }
         val table = when (geometry) {
-            'P' -> "SIMPLIFIED"
+            'P' -> if (s52PointMode == "PAPER_CHART") "PAPER_CHART" else "SIMPLIFIED"
             'L' -> "LINES"
             else -> "PLAIN_BOUNDARIES"
         }
         val entry = net.osmand.plus.plugins.nautical.s52.S52Lookup.findEntry(
             data, table, feature.acronym, feature.attributes, allowAnyClassFallback = geometry != 'A'
         ) ?: return rule
+        // Phase 5: the display-category filter. The safety contour is the
+        // documented exception (it stays on the base display).
+        if (!net.osmand.plus.plugins.nautical.s52.S52Lookup.isCategoryVisible(entry.displayCategory, s52DisplayCategory)) {
+            val isSafetyContour = feature.acronym == "DEPCNT" &&
+                    feature.attributes["VALDCO"]?.toDoubleOrNull() == safetyContour
+            if (!isSafetyContour) return rule.copy(hidden = true)
+        }
         val ctx = net.osmand.plus.plugins.nautical.s52.S52CspContext(
             feature.acronym, geometry, feature.attributes,
             safetyContour, shallowContour,

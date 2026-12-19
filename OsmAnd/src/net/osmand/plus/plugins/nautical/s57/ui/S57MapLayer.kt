@@ -402,6 +402,9 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
             if (!showRestricted && (pf.acronym == "RESARE" || pf.acronym == "CTNARE" || pf.acronym == "MIPARE")) continue
 
             val style = pf.style
+            // EB5-11 Phase 5: the S-52 display-category filter marked this
+            // feature outside the mariner's selected category.
+            if (style.hidden) continue
             val scale = (tileBox.density * (tileBox.zoom / 15f)).coerceAtLeast(1.0f)
             val isOverheadObstruction = pf.acronym in overheadClearanceAcronyms
             
@@ -755,9 +758,15 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
         val features = indexManager.queryFeatures(latMin, latMax, lonMin, lonMax)
         val tolerance = 0.0001 / tileBox.zoom
         val factory = com.vividsolutions.jts.geom.GeometryFactory()
+        // EB5-11 Phase 5: the mariners' S-52 display-category and
+        // point-symbol-mode settings, read through the custom-render-property
+        // channel (the precedented channel; defaults preserve the current
+        // behavior: OTHER never hides, SIMPLIFIED matches the existing mode).
+        val s52DisplayCategory = app.settings.getCustomRenderProperty(S57FeatureStylizer.S52_DISPLAY_CATEGORY_PROPERTY, "OTHER").get()
+        val s52PointMode = app.settings.getCustomRenderProperty(S57FeatureStylizer.S52_POINT_MODE_PROPERTY, "SIMPLIFIED").get()
 
         val prepared = features.map { feature ->
-            val style = S57FeatureStylizer.getStyleForFeature(feature, safetyDepth, shallowDepth, context)
+            val style = S57FeatureStylizer.getStyleForFeature(feature, safetyDepth, shallowDepth, context, s52DisplayCategory, s52PointMode)
             val preparedGeoms = feature.geometries.map { geo ->
                 val optimized = S57GeometryOptimizer.optimize(geo, tolerance, feature.acronym)
                 var path: Path? = null
@@ -849,11 +858,24 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
 
         val scale = (tileBox.density * (tileBox.zoom / 15f)).coerceAtLeast(1.0f)
 
+        // EB5-11 Phase 5: the critical-hazards overlay honours the same S-52
+        // display-category filter and point-symbol mode as the main chart
+        // pass, so a feature the mariner filtered out does not reappear
+        // through the overlay (the overlay's always-on nature is kept for
+        // the features that remain visible).
+        val s52DisplayCategory = app.settings.getCustomRenderProperty(S57FeatureStylizer.S52_DISPLAY_CATEGORY_PROPERTY, "OTHER").get()
+        val s52PointMode = app.settings.getCustomRenderProperty(S57FeatureStylizer.S52_POINT_MODE_PROPERTY, "SIMPLIFIED").get()
+        val styled = features.mapNotNull { feature ->
+            val style = S57FeatureStylizer.getStyleForFeature(feature, 5.0, 2.0, context, s52DisplayCategory, s52PointMode)
+            if (style.hidden) null else feature to style
+        }
+        if (styled.isEmpty()) return
+
         if (tileBox.zoom < 10) {
             val clusterGrid = mutableMapOf<Pair<Int, Int>, Boolean>()
             val bucketSize = 16f * tileBox.density
 
-            for (feature in features) {
+            for ((feature, _) in styled) {
                 for (geo in feature.geometries) {
                     if (geo is S57Geometry.Point) {
                         if (tileBox.containsLatLon(geo.position.latitude, geo.position.longitude)) {
@@ -873,8 +895,7 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
                 S52SymbolManager.drawSymbol(canvas, SymbolId.HAZARD_CLUSTER, cx, cy, isNight, scale)
             }
         } else {
-            for (feature in features) {
-                val style = S57FeatureStylizer.getStyleForFeature(feature, 5.0, 2.0, context)
+            for ((feature, style) in styled) {
                 for (geo in feature.geometries) {
                     if (geo is S57Geometry.Point && tileBox.containsLatLon(geo.position.latitude, geo.position.longitude)) {
                         val x = tileBox.getPixXFromLatLon(geo.position.latitude, geo.position.longitude)

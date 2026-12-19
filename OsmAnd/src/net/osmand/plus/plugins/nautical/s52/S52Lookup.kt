@@ -79,4 +79,28 @@ object S52Lookup {
         }
         return false
     }
+
+    /**
+     * EB5-11 Phase 5: the display-category filter. The mariner selects one
+     * of the three S-52 display categories (BASE / STANDARD / OTHER); an
+     * entry is visible when its DISC category is included:
+     *  - BASE shows only DISPLAYBASE (the essentials for safe navigation);
+     *  - STANDARD adds STANDARD;
+     *  - OTHER (the plugin default) shows everything.
+     * The 'MARINERS ...' DISC tags mark entries that a full ECDIS lets the
+     * mariner switch on individually; this port has no per-object mariner
+     * selection UI, so they are counted as their base category
+     * (documented approximation). An unknown category value never hides
+     * anything (fail-open, preserving the plugin's legacy behavior for
+     * misconfigured settings).
+     */
+    fun isCategoryVisible(entryDisplayCategory: String, selectedCategory: String): Boolean {
+        return when (selectedCategory) {
+            "BASE" -> entryDisplayCategory == "DISPLAYBASE"
+            "STANDARD" -> entryDisplayCategory == "DISPLAYBASE" ||
+                    entryDisplayCategory == "STANDARD" ||
+                    entryDisplayCategory == "MARINERS STANDARD"
+            else -> true
+        }
+    }
 }
