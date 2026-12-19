@@ -7747,9 +7747,6 @@
     <string name="nautical_logbook_interval">Διάστημα καταγραφής ημερολογίου</string>
     <string name="nautical_sail_plan">Ενεργό Σχέδιο Ιστίων</string>
     <string name="nautical_discovery_searching">Αναζήτηση για διακομιστές Signal K...</string>
-    <string name="grib_status_loading">Φόρτωση Μετεωρολογικών Δεδομένων GRIB...</string>
-    <string name="grib_status_ready">Δεδομένα GRIB Έτοιμα</string>
-    <string name="grib_parse_error">Αποτυχία ανάλυσης αρχείου GRIB</string>
     <string name="wizard_polar_title">Διαμόρφωση &amp; Καταγραφή Πολικών Προφίλ</string>
     <string name="pref_configure_polars_title">Διαμόρφωση Πολικών Προφίλ</string>
     <string name="pref_see_polars_title">Προβολή Ενεργού Πολικού &amp; Επιδόσεων</string>
