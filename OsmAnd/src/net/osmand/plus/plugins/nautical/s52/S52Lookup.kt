@@ -92,9 +92,18 @@ object S52Lookup {
      * selection UI, so they are counted as their base category
      * (documented approximation). An unknown category value never hides
      * anything (fail-open, preserving the plugin's legacy behavior for
-     * misconfigured settings).
+     * misconfigured settings), and neither does a blank entry category
+     * (see the E54b verification note at the implementation).
      */
     fun isCategoryVisible(entryDisplayCategory: String, selectedCategory: String): Boolean {
+        // E54b verification fix: the .dai's 23 blank-DISC entries (census:
+        // BRIDGE, DAMCON, GRIDRN, PIPSOL, RAPIDS, ROADWY, RUNWAY, TUNNEL,
+        // WATFAL and TOPMAR point entries, SLOGRD areas, DEPARE/M_SREL
+        // lines) all carry blank ATTC and blank INST too - they are "no
+        // presentation in this mode" placeholders, not category
+        // assignments. Hiding features on them would fabricate category
+        // data the file does not state, so a blank category never hides.
+        if (entryDisplayCategory.isBlank()) return true
         return when (selectedCategory) {
             "BASE" -> entryDisplayCategory == "DISPLAYBASE"
             "STANDARD" -> entryDisplayCategory == "DISPLAYBASE" ||
