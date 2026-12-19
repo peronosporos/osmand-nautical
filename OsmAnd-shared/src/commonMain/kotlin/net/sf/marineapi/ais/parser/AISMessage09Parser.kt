@@ -51,6 +51,17 @@ import net.sf.marineapi.ais.util.*
  * sum 168
 </pre> *
  *
+ * EDITION NOTE (EB2-10, option A, decided 2026-12-19): the five bits
+ * between dte and radio (144-148) are read per ITU-R M.1371-5 as
+ * spare 3 + assigned 1 + raim 1. In the earlier M.1371-2 edition the
+ * same five bits are ALL spare, and an AIS message carries no edition
+ * marker, so assignedModeFlag and rAIMFlag are inherently
+ * edition-dependent diagnostics: an M.1371-2 sender's spare bits
+ * (conventionally zero) read as "not assigned / no RAIM", the common
+ * case. The fields have no consumer beyond the diagnostic toString();
+ * the radio/comm-state block (149-168) is edition-independent in both
+ * editions, so radioStatus is certain.
+ *
  * @author Henri Laurent
  */
 internal class AISMessage09Parser(content: Sixbit) : AISMessageParser(content, 168), AISMessage09 {
@@ -111,6 +122,9 @@ internal class AISMessage09Parser(content: Sixbit) : AISMessageParser(content, 1
         // selector (149) and the final bit (168). Field order corroborated
         // by DMA AisLib AisMessage9 (dte 1, spare 3, assigned 1, raim 1,
         // comm-state selector 1, comm state 19; 168 bits total).
+        // EB2-10 edition caveat (option A, decided 2026-12-19): the two
+        // reads below follow M.1371-5; in M.1371-2 the bits are spare. See
+        // the class KDoc EDITION NOTE.
         assignedModeFlag = content.getBoolean(FROM[ASSIGNEDMODEFLAG])
         rAIMFlag = content.getBoolean(FROM[RAIMFLAG])
         radioStatus = content.getInt(FROM[RADIOSTATUS], TO[RADIOSTATUS])
