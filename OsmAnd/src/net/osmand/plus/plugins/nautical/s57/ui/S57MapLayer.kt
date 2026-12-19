@@ -533,7 +533,10 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
                                     drawClearanceBadge(canvas, x, y - (16f * scale), verclr, tideHeight, mastH, scale, isNight, isCable = (pf.acronym == "CBLOHD"))
                                 }
                             }
-                            if (style.symbolId != null) {
+                            if (style.s52SymbolName != null && S52SymbolManager.drawS52NamedSymbol(canvas, style.s52SymbolName, x, y, isNight, scale, isSunlight, context)) {
+                                // EB5-11: rendered from the S-52 Presentation
+                                // Library .dai vector data.
+                            } else if (style.symbolId != null) {
                                 S52SymbolManager.drawSymbol(canvas, style.symbolId, x, y, isNight, scale, isSunlight)
                             } else if (style.strokeColor != null) {
                                 strokePaint.color = (style.strokeColor.getColor(isNight) or 0xFF000000.toInt())
@@ -697,7 +700,7 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
         val factory = com.vividsolutions.jts.geom.GeometryFactory()
 
         val prepared = features.map { feature ->
-            val style = S57FeatureStylizer.getStyleForFeature(feature, safetyDepth, shallowDepth)
+            val style = S57FeatureStylizer.getStyleForFeature(feature, safetyDepth, shallowDepth, context)
             val preparedGeoms = feature.geometries.map { geo ->
                 val optimized = S57GeometryOptimizer.optimize(geo, tolerance, feature.acronym)
                 var path: Path? = null
@@ -814,12 +817,15 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
             }
         } else {
             for (feature in features) {
-                val style = S57FeatureStylizer.getStyleForFeature(feature, 5.0, 2.0)
+                val style = S57FeatureStylizer.getStyleForFeature(feature, 5.0, 2.0, context)
                 for (geo in feature.geometries) {
                     if (geo is S57Geometry.Point && tileBox.containsLatLon(geo.position.latitude, geo.position.longitude)) {
                         val x = tileBox.getPixXFromLatLon(geo.position.latitude, geo.position.longitude)
                         val y = tileBox.getPixYFromLatLon(geo.position.latitude, geo.position.longitude)
-                        if (style.symbolId != null) {
+                        if (style.s52SymbolName != null && S52SymbolManager.drawS52NamedSymbol(canvas, style.s52SymbolName, x, y, isNight, scale, false, context)) {
+                            // EB5-11: rendered from the S-52 Presentation
+                            // Library .dai vector data.
+                        } else if (style.symbolId != null) {
                             S52SymbolManager.drawSymbol(canvas, style.symbolId, x, y, isNight, scale)
                         }
                     }

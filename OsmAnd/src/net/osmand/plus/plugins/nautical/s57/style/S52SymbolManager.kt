@@ -6,9 +6,56 @@ import android.graphics.Paint
 import android.graphics.Path
 
 /**
- * Renders IHO S-52 standard nautical symbols using vector paths.
+ * The legacy hand-drawn presentation set (EB5-11 honest relabel): these
+ * symbols are S-52-INSPIRED shapes drawn with custom canvas code, NOT the
+ * IHO Presentation Library. The PLIB-driven rendering (the bundled
+ * PresLib .dai vector data, the S-52 lookup and the colour tables) lives in
+ * net.osmand.plus.plugins.nautical.s52 and is reached through
+ * [drawS52NamedSymbol]; this object remains as the fallback for names the
+ * library does not resolve and for the plugin's own markers.
  */
 object S52SymbolManager {
+
+    /**
+     * EB5-11 full PLIB port (Phase 1): renders a named S-52 Presentation
+     * Library symbol from the bundled .dai vector data, with the DAY/NIGHT
+     * colour schemes resolved from the CIE tables. Returns false when the
+     * name is unknown or the library failed to load, so the caller can fall
+     * back to the legacy hand-drawn set.
+     */
+    fun drawS52NamedSymbol(
+        canvas: Canvas,
+        name: String,
+        x: Float,
+        y: Float,
+        isNight: Boolean,
+        scale: Float = 1.0f,
+        isSunlight: Boolean = false,
+        context: android.content.Context?
+    ): Boolean {
+        val data = net.osmand.plus.plugins.nautical.s52.PresLib.get(context) ?: return false
+        val symbol = data.symbols[name] ?: return false
+        val scheme = net.osmand.plus.plugins.nautical.s52.S52Colours.schemeName(isNight)
+        // Symbol units map to pixels through a fixed baseline tuned for
+        // handheld markers (a typical 750-unit PLIB symbol renders at about
+        // 18 px at scale 1.0); true ECDIS mm-scale rendering is impractical
+        // on phone screens (tunable constant).
+        val pxPerUnit = 0.024f * scale * (if (isSunlight) 1.5f else 1f)
+        net.osmand.plus.plugins.nautical.s52.S52VectorRenderer.drawSymbol(
+            canvas, symbol, x, y, pxPerUnit,
+            { letter ->
+                val token = symbol.colourRefs[letter]
+                val argb = if (token != null) {
+                    net.osmand.plus.plugins.nautical.s52.S52Colours.colourOf(data, scheme, token)
+                } else null
+                argb ?: 0xFF000000.toInt()
+            },
+            strokePaint,
+            fillPaint,
+            { wanted -> data.symbols[wanted] }
+        )
+        return true
+    }
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
