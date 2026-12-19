@@ -229,9 +229,12 @@
 
                 <ProgressBar
                     android:id="@+id/grib_loading_progress"
-                    android:layout_width="wrap_content"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
+                    android:max="100"
+                    android:progress="0"
                     android:visibility="gone" />
             </FrameLayout>
 

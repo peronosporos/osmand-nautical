@@ -37,6 +37,9 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
     private lateinit var errorMsg: TextView
     private lateinit var isobarStepSpinner: android.widget.Spinner
     private lateinit var waveToSwitch: com.google.android.material.switchmaterial.SwitchMaterial
+
+    /** Summary line of the code-built fallback-wind row (res wave 3), refreshed after the dialog writes. */
+    private var fallbackWindSummary: TextView? = null
     private val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
 
     // Forecast Playback Controls
@@ -319,25 +322,93 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
         (waveToSwitch.parent as? ViewGroup)?.let { container ->
             // Insert directly after the wave switch so the toggle sits in the
             // settings section instead of at the sheet's very bottom.
-            container.addView(
-                com.google.android.material.switchmaterial.SwitchMaterial(requireContext()).apply {
-                    layoutParams = android.widget.LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
-                    text = getString(R.string.nautical_grib_throttle_queries)
-                    isChecked = throttlePref.get().toBoolean()
-                    setOnCheckedChangeListener { _, checked ->
-                        throttlePref.set(checked.toString())
-                        SailingDependencyContainer.gribRepository?.isThrottled = checked
-                    }
-                },
-                container.indexOfChild(waveToSwitch) + 1
-            )
+            val throttleSwitch = com.google.android.material.switchmaterial.SwitchMaterial(requireContext()).apply {
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
+                text = getString(R.string.nautical_grib_throttle_queries)
+                isChecked = throttlePref.get().toBoolean()
+                setOnCheckedChangeListener { _, checked ->
+                    throttlePref.set(checked.toString())
+                    SailingDependencyContainer.gribRepository?.isThrottled = checked
+                }
+            }
+            container.addView(throttleSwitch, container.indexOfChild(waveToSwitch) + 1)
+
+            // res wave 3 (EB1-03, the recorded E43c residual): a settings row
+            // for the routing fallback wind speed, code-built like the
+            // throttle switch (the layout has no slot for it), persisted
+            // through the same custom-render-property channel; tapping opens
+            // a numeric input dialog. Reading goes through the plugin's
+            // accessor so the default (5.0 m/s) has one semantic everywhere.
+            val fallbackRow = android.widget.LinearLayout(requireContext()).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
+                val title = android.widget.TextView(requireContext()).apply {
+                    text = getString(R.string.nautical_routing_fallback_wind_title)
+                }
+                fallbackWindSummary = android.widget.TextView(requireContext()).apply {
+                    text = getString(
+                        R.string.nautical_routing_fallback_wind_current,
+                        net.osmand.plus.plugins.nautical.NauticalPlugin.getInstance()?.gribRoutingFallbackWindSpeedMs ?: 5.0
+                    )
+                }
+                addView(title)
+                addView(fallbackWindSummary)
+                setOnClickListener { showFallbackWindDialog() }
+            }
+            container.addView(fallbackRow, container.indexOfChild(throttleSwitch) + 1)
         }
+    }
+
+    /**
+     * res wave 3: the fallback-wind-speed input dialog. A positive finite
+     * number is required; everything else is refused with a shake-free no-op
+     * (the row keeps its previous value).
+     */
+    private fun showFallbackWindDialog() {
+        val plugin = net.osmand.plus.plugins.nautical.NauticalPlugin.getInstance()
+        val current = plugin?.gribRoutingFallbackWindSpeedMs ?: 5.0
+        val input = android.widget.EditText(requireContext()).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(current.toString())
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.nautical_routing_fallback_wind_title))
+            .setMessage(getString(R.string.nautical_routing_fallback_wind_desc))
+            .setView(input)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val parsed = input.text.toString().toDoubleOrNull()
+                if (parsed != null && parsed.isFinite() && parsed > 0.0) {
+                    settings.getCustomRenderProperty(
+                        net.osmand.plus.plugins.nautical.NauticalPlugin.GRIB_ROUTING_FALLBACK_WIND_PROP, "5.0"
+                    ).set(parsed.toString())
+                    fallbackWindSummary?.text = getString(
+                        R.string.nautical_routing_fallback_wind_current,
+                        plugin?.gribRoutingFallbackWindSpeedMs ?: 5.0
+                    )
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun observeStatus() {
         val repo = SailingDependencyContainer.gribRepository ?: return
+        // res wave 3 (EB1-12 determinate progress): the repository reports the
+        // scan/parse fraction; negative keeps the bar indeterminate (the
+        // layout now carries the horizontal style + max=100 for this).
+        viewLifecycleOwner.lifecycleScope.launch {
+            repo.parseProgress.collect { fraction ->
+                progressBar.isIndeterminate = fraction < 0f
+                if (fraction >= 0f) {
+                    progressBar.progress = (fraction.coerceAtMost(1f) * 100f).toInt()
+                }
+            }
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             repo.status.collect { status ->
                 progressBar.visibility = if (status == GribStatus.LOADING) View.VISIBLE else View.GONE
