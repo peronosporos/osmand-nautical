@@ -32,7 +32,16 @@ data class S57StyleRule(
      * renderable, the map layer draws it from the bundled .dai vector data;
      * otherwise the legacy fields below apply.
      */
-    val s52SymbolName: String? = null
+    val s52SymbolName: String? = null,
+    /**
+     * EB5-11 Phase 4: a supplementary PLIB symbol stamped at the same
+     * position as [s52SymbolName] (each symbol's own pivot carries its
+     * designed offset), from the conditional symbology procedures - e.g.
+     * the QUAPOS01 position-approximate marker or the RESTRN01
+     * entry-restriction stamp. Drawn whenever renderable; never suppresses
+     * the primary presentation.
+     */
+    val s52SecondarySymbolName: String? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -43,7 +52,8 @@ data class S57StyleRule(
                 dashEffect.contentEquals(other.dashEffect) &&
                 symbolId == other.symbolId &&
                 priority == other.priority &&
-                s52SymbolName == other.s52SymbolName
+                s52SymbolName == other.s52SymbolName &&
+                s52SecondarySymbolName == other.s52SecondarySymbolName
     }
 
     override fun hashCode(): Int {
@@ -54,6 +64,7 @@ data class S57StyleRule(
         result = 31 * result + (symbolId?.hashCode() ?: 0)
         result = 31 * result + priority
         result = 31 * result + (s52SymbolName?.hashCode() ?: 0)
+        result = 31 * result + (s52SecondarySymbolName?.hashCode() ?: 0)
         return result
     }
 }

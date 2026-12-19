@@ -5,29 +5,44 @@ package net.osmand.plus.plugins.nautical.s52
  * object class and its attributes, select the lookup-table entry.
  *
  * Matching per the Presentation Library: entries are tried in file order;
- * an entry matches when every attribute condition is satisfied (equal value,
- * or the "" / "?" condition forms that require the attribute to be present
- * with any value); attribute-less entries are the class defaults and only
- * apply when no conditioned entry matches; the '######' any-class entries
- * carry the QUESMRK fallback. Entries that delegate to conditional
- * symbology procedures (CS(...) instructions) are found like any other -
- * the caller decides whether to act on them (this phase keeps them on the
- * legacy presentation path until their procedures are ported).
+ * an entry matches when every attribute condition is satisfied; the
+ * attribute-less entries are the class defaults and only apply when no
+ * conditioned entry matches; the '######' any-class entries carry the
+ * QUESMRK fallback.
+ *
+ * Condition value semantics (settled in Phase 4 from the .dai's own data,
+ * correcting the Phase 1 approximation that treated both forms as
+ * present-any): an empty value means the attribute must be PRESENT with
+ * any value, while "?" means the attribute must be ABSENT. The evidence:
+ * the only two '?'-conditioned entries in the file are the DEPARE
+ * DRVAL1?/DRVAL2? entries, whose instructions are the no-depth-data
+ * presentation (AC(NODTA);AP(PRTSUR01)...), which can only be intended for
+ * a depth area WITHOUT depth values; conversely the OBSTRN VALSOU ''
+ * condition (present-any) drives the VALSOU-dependent obstruction entries.
+ * The Phase 1 misreading was latent only: no SIMPLIFIED-table entry (the
+ * only consumer of Phases 1-3) carries a '?' condition.
  */
 object S52Lookup {
 
     /**
      * Finds the best lookup entry for [className] in [table]; null when the
      * table or class is absent (the caller falls back to legacy styling).
+     *
+     * [allowAnyClassFallback]: when false, the '######' any-class entry is
+     * not used (Phase 4 area handling suppresses the QUESMRK centroid stamp
+     * for meta classes; points and lines keep the S-52 fallback).
      */
     fun findEntry(
         data: PresLibData,
         table: String,
         className: String,
-        attributes: Map<String, String>?
+        attributes: Map<String, String>?,
+        allowAnyClassFallback: Boolean = true
     ): S52LookupEntry? {
         val byClass = data.lookups[table] ?: return null
-        val entries = byClass[className] ?: byClass["######"] ?: return null
+        val entries = byClass[className]
+            ?: (if (allowAnyClassFallback) byClass["######"] else null)
+            ?: return null
         var defaultEntry: S52LookupEntry? = null
         for (entry in entries) {
             if (entry.attributeConditions.isEmpty()) {
@@ -41,8 +56,15 @@ object S52Lookup {
 
     private fun matches(conditions: Map<String, String>, attributes: Map<String, String>?): Boolean {
         for ((label, expected) in conditions) {
-            val actual = attributes?.get(label) ?: return false
-            if (expected.isEmpty() || expected == "?") continue
+            val actual = attributes?.get(label)
+            if (expected == "?") {
+                // The '?' form: the attribute must be absent (see the KDoc
+                // for the data-internal evidence).
+                if (actual != null) return false
+                continue
+            }
+            if (actual == null) return false
+            if (expected.isEmpty()) continue
             if (!valueMatches(actual, expected)) return false
         }
         return true

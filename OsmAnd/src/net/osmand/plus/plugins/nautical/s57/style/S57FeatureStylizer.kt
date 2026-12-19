@@ -1,6 +1,7 @@
 package net.osmand.plus.plugins.nautical.s57.style
 
 import net.osmand.plus.plugins.nautical.s57.S57Object
+import net.osmand.plus.plugins.nautical.s57.S57PrimitiveType
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -65,30 +66,72 @@ object S57FeatureStylizer {
             "SOUNDG" -> styleSounding(feature, safetyContour)
             else -> S57StyleRule(strokeColor = NauticalColor.DEEP_WATER)
         }
-        // EB5-11 full PLIB port (Phase 1): when the S-52 Presentation
-        // Library lookup resolves this feature to a symbol, carry the PLIB
-        // symbol name so the layer renders it from the bundled .dai vector
-        // data; the legacy rule stays as the fallback for everything the
-        // lookup does not resolve (or while the library is unavailable).
-        val s52Name = s52SymbolName(feature, context)
-        return if (s52Name != null) rule.copy(s52SymbolName = s52Name) else rule
+        // EB5-11 full PLIB port (Phase 4): resolve the Presentation Library
+        // lookup for the feature's geometry, run the conditional symbology
+        // procedures the entry delegates to, and carry the resulting PLIB
+        // symbol names so the layer draws them from the bundled .dai vector
+        // data. The legacy rule above stays the fallback for everything the
+        // lookup or the procedures do not resolve.
+        return applyS52Presentation(rule, feature, safetyContour, shallowContour, context)
     }
 
     /**
-     * EB5-11 Phase 1: the PLIB lookup for a point feature, against the
-     * SIMPLIFIED table (the ECDIS simplified-point display mode, which
-     * matches the plugin's existing simplified hand symbols; the paper-chart
-     * table stays available for the future mariners' mode setting). Only
-     * entries that resolve directly to an SY(...) symbol bypass the legacy
-     * presentation; entries that delegate to a conditional symbology
-     * procedure stay on the legacy path until their procedures are ported.
+     * EB5-11 Phase 4: the PLIB presentation pass. Point features resolve
+     * against the SIMPLIFIED table (the ECDIS simplified-point mode; the
+     * PAPER_CHART table stays for the future mariners' mode setting), line
+     * features against the LINES table and area features against
+     * PLAIN_BOUNDARIES. Entries delegating to CS(...) procedures now go
+     * through the S52Csp dispatcher (Phase 1 kept them on the legacy
+     * path); the entry's own non-CS instructions remain the base
+     * presentation, and the supplementary procedures (RESTRN01, QUAPOS01,
+     * SYMINS02) append to it. The any-class '######' QUESMRK fallback is
+     * honoured for points (the S-52 unknown-object presentation) but
+     * suppressed for the area centroid stamp, because meta classes like
+     * coverage areas would otherwise stamp question marks over whole
+     * polygons; the display-category filtering (Phase 5) will revisit it.
      */
-    private fun s52SymbolName(feature: S57Object, context: android.content.Context?): String? {
-        if (context == null) return null
-        val data = net.osmand.plus.plugins.nautical.s52.PresLib.get(context) ?: return null
-        val entry = net.osmand.plus.plugins.nautical.s52.S52Lookup.findEntry(data, "SIMPLIFIED", feature.acronym, feature.attributes) ?: return null
-        if (entry.hasConditionalSymbology()) return null
-        return entry.symbolName()
+    private fun applyS52Presentation(rule: S57StyleRule, feature: S57Object, safetyContour: Double, shallowContour: Double, context: android.content.Context?): S57StyleRule {
+        if (context == null) return rule
+        val data = net.osmand.plus.plugins.nautical.s52.PresLib.get(context) ?: return rule
+        val geometry = when (feature.primitiveType) {
+            S57PrimitiveType.POINT -> 'P'
+            S57PrimitiveType.LINE -> 'L'
+            S57PrimitiveType.AREA -> 'A'
+            else -> return rule
+        }
+        val table = when (geometry) {
+            'P' -> "SIMPLIFIED"
+            'L' -> "LINES"
+            else -> "PLAIN_BOUNDARIES"
+        }
+        val entry = net.osmand.plus.plugins.nautical.s52.S52Lookup.findEntry(
+            data, table, feature.acronym, feature.attributes, allowAnyClassFallback = geometry != 'A'
+        ) ?: return rule
+        val ctx = net.osmand.plus.plugins.nautical.s52.S52CspContext(
+            feature.acronym, geometry, feature.attributes,
+            safetyContour, shallowContour,
+            net.osmand.plus.plugins.nautical.s52.S52Csp.DEFAULT_DEEP_CONTOUR
+        )
+        val symbols = net.osmand.plus.plugins.nautical.s52.S52Csp.effectiveSymbols(entry, ctx, data)
+        var result = rule
+        if (symbols.first != null || symbols.second != null) {
+            result = if (feature.acronym == "SOUNDG") {
+                // SOUNDG keeps the layer's sounding-text presentation (the
+                // SOUNDG03 port); a procedure-resolved glyph (swept /
+                // low-accuracy) rides along as the secondary stamp.
+                result.copy(s52SecondarySymbolName = symbols.second ?: symbols.first)
+            } else {
+                result.copy(s52SymbolName = symbols.first, s52SecondarySymbolName = symbols.second)
+            }
+        }
+        if (geometry == 'L' &&
+            net.osmand.plus.plugins.nautical.s52.S52Csp.conditionalProcedure(entry) == "QUAPOS01" &&
+            net.osmand.plus.plugins.nautical.s52.S52Csp.quaposUnreliable(feature.attributes)
+        ) {
+            // QUAPOS01 for lines: the inaccurate-position dashed presentation.
+            result = result.copy(dashEffect = floatArrayOf(10f, 6f))
+        }
+        return result
     }
 
     private fun styleDepthContour(feature: S57Object, safetyContour: Double): S57StyleRule {

@@ -509,6 +509,16 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
                                 val dotY = fracY - (subTextSize * 0.25f)
                                 canvas.drawCircle(dotX, dotY, 2f * scale, soundingMainPaint)
                             }
+
+                            if (style.s52SecondarySymbolName != null) {
+                                // EB5-11 Phase 4 (SOUNDG03): the swept-sounding
+                                // or low-accuracy glyph resolved by the
+                                // conditional symbology procedure, stamped at
+                                // the sounding position (the glyph's own pivot
+                                // centers it). The sounding text itself stays
+                                // the plugin's renderer.
+                                S52SymbolManager.drawS52NamedSymbol(canvas, style.s52SecondarySymbolName, x, y, isNight, scale, isSunlight, context)
+                            }
                         } else {
                             if (pf.acronym == "LIGHTS") {
                                 val s1 = pf.attributes["SECTR1"]?.toDoubleOrNull()
@@ -542,6 +552,14 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
                                 strokePaint.color = (style.strokeColor.getColor(isNight) or 0xFF000000.toInt())
                                 strokePaint.alpha = 255
                             }
+                            if (style.s52SecondarySymbolName != null) {
+                                // EB5-11 Phase 4: the conditional symbology
+                                // supplement stamp (e.g. the QUAPOS01
+                                // position-approximate marker); each
+                                // symbol's own pivot carries its designed
+                                // offset from the feature position.
+                                S52SymbolManager.drawS52NamedSymbol(canvas, style.s52SecondarySymbolName, x, y, isNight, scale, isSunlight, context)
+                            }
                         }
                     }
                     is S57Geometry.Line -> {
@@ -554,7 +572,11 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
                                 strokePaint.color = (style.strokeColor.getColor(isNight) or 0xFF000000.toInt())
                                 strokePaint.alpha = 255
                                 strokePaint.strokeWidth = style.strokeWidth * scale * (if (isSunlight) 2.0f else 1.0f)
+                                // EB5-11 Phase 4 (QUAPOS01): the inaccurate-position
+                                // dashed presentation for low-quality lines.
+                                strokePaint.pathEffect = style.dashEffect?.let { android.graphics.DashPathEffect(it, 0f) }
                                 canvas.drawPath(path, strokePaint)
+                                strokePaint.pathEffect = null
                             }
                             if (pf.acronym in overheadClearanceAcronyms) {
                                 val verclr = pf.attributes["VERCLR"]?.toDoubleOrNull()
@@ -659,6 +681,41 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
                                 speedLimitWarningPaint.color = if (isNight) ContextCompat.getColor(context, R.color.nautical_night_vision_primary) else ContextCompat.getColor(context, R.color.nautical_day_amber)
                                 speedLimitWarningPaint.strokeWidth = 3f * scale
                                 canvas.drawPath(path, speedLimitWarningPaint)
+                            }
+
+                            // EB5-11 Phase 4: the PLIB area symbols the lookup
+                            // and conditional symbology resolved (the area
+                            // mark, e.g. ACHARE51, plus a supplement stamp such
+                            // as the RESTRN01 ENTRES61 entry-restriction
+                            // caution) are stamped at the area centroid, the
+                            // S-52 area-symbol convention. The centroid is
+                            // the average of the first boundary ring; an
+                            // approximation that can fall outside a strongly
+                            // concave ring, chosen deliberately over a JTS
+                            // interior-point call per drawn frame.
+                            if (style.s52SymbolName != null || style.s52SecondarySymbolName != null) {
+                                val ring = (geometry as? S57Geometry.Area)?.boundaries?.firstOrNull()
+                                if (!ring.isNullOrEmpty()) {
+                                    var latSum = 0.0
+                                    var lonSum = 0.0
+                                    for (p in ring) {
+                                        latSum += p.latitude
+                                        lonSum += p.longitude
+                                    }
+                                    val cx = latSum / ring.size
+                                    val cy = lonSum / ring.size
+                                    val sx = tileBox.getPixXFromLatLon(cx, cy)
+                                    val sy = tileBox.getPixYFromLatLon(cx, cy)
+                                    if (style.s52SymbolName != null) {
+                                        S52SymbolManager.drawS52NamedSymbol(canvas, style.s52SymbolName, sx, sy, isNight, scale, isSunlight, context)
+                                    }
+                                    if (style.s52SecondarySymbolName != null) {
+                                        // Offset below the area mark so the two
+                                        // stamps do not overlap (each symbol's
+                                        // pivot refines it further).
+                                        S52SymbolManager.drawS52NamedSymbol(canvas, style.s52SecondarySymbolName, sx, sy + (30f * scale), isNight, scale, isSunlight, context)
+                                    }
+                                }
                             }
                         }
                     }
