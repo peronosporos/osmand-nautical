@@ -17,6 +17,10 @@ open class GribInterpolationEngine(private val gridData: GribGridData) {
     private val windSteps = sortedSteps.filter { it.uGrid != null && it.vGrid != null }
     private val pressureSteps = sortedSteps.filter { it.pressureGrid != null }
     private val waveSteps = sortedSteps.filter { it.waveHeightGrid != null && it.waveDirectionGrid != null }
+    // EB1-13 (approved): height-only wave data must render even when the file
+    // carries no direction field, so the height family filters on height
+    // alone (a superset of waveSteps).
+    private val waveHeightSteps = sortedSteps.filter { it.waveHeightGrid != null }
     private val currentSteps = sortedSteps.filter { it.currentUGrid != null && it.currentVGrid != null }
 
     private fun headerOf(step: TimeStepGrid): GribHeader = step.gridHeader ?: gridData.header
@@ -59,6 +63,19 @@ open class GribInterpolationEngine(private val gridData: GribGridData) {
         val d = interpolateShortestArc(dAtLower, dAtUpper, ratio)
 
         return WaveVector(h, d)
+    }
+
+    /**
+     * EB1-13 (approved): height-only wave query. Files without a direction
+     * field still carry significant wave height; this interpolates the
+     * height over the steps that have it, independent of direction.
+     * getWaveData keeps its both-fields contract (the arrow rendering).
+     */
+    open fun getWaveHeight(lat: Double, lon: Double, timestamp: Long): Double? {
+        val (lower, upper, ratio) = getTimeSteps(waveHeightSteps, timestamp) ?: return null
+        val hAtLower = interpolateScalar(lat, lon, lower.waveHeightGrid, headerOf(lower)) ?: return null
+        val hAtUpper = interpolateScalar(lat, lon, upper.waveHeightGrid, headerOf(upper)) ?: return null
+        return hAtLower + ratio * (hAtUpper - hAtLower)
     }
 
     fun interpolateShortestArc(aDeg: Double, bDeg: Double, ratio: Double): Double {
