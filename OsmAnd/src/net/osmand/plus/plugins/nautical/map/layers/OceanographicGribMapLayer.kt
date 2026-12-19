@@ -96,7 +96,9 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         val lat: Double,
         val lon: Double,
         val length: Float,
-        val rotation: Float,
+        // EB1-13 (approved): null when the file carries no direction field -
+        // height-only points render as dots, not arrows.
+        val rotation: Float?,
         val label: String?
     )
 
@@ -401,32 +403,53 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         if (vectors.isEmpty()) return
         val directionTo = (context.applicationContext as OsmandApplication).settings.NAUTICAL_GRIB_WAVE_DIRECTION_TO.get()
         val mapRotate = tileBox.rotate
-        
-        val neededSize = vectors.size * 4
-        if (waveLinesBuffer.size < neededSize) {
+
+        // EB1-13 (approved): only directed entries feed the batched line
+        // buffer; height-only entries draw a dot of the same size scale.
+        val neededSize = vectors.count { it.rotation != null } * 4
+        if (neededSize > 0 && waveLinesBuffer.size < neededSize) {
             waveLinesBuffer = FloatArray(neededSize)
         }
+        var lineIdx = 0
         for (i in vectors.indices) {
             val wv = vectors[i]
             val px = tileBox.getPixXFromLatLon(wv.lat, wv.lon)
             val py = tileBox.getPixYFromLatLon(wv.lat, wv.lon)
-            
-            val finalRotation = Math.toRadians(((if (directionTo) wv.rotation else (wv.rotation + 180f)) - mapRotate).toDouble())
+
+            val rot = wv.rotation
+            if (rot == null) {
+                // Height-only point: a filled dot (wavePaint is stroke-styled
+                // for the arrows, so the fill style is applied for the circle
+                // and restored), label centered above it.
+                val oldStyle = wavePaint.style
+                wavePaint.style = Paint.Style.FILL
+                canvas.drawCircle(px, py, wv.length / 6f, wavePaint)
+                wavePaint.style = oldStyle
+                wv.label?.let {
+                    canvas.drawText(it, px, py - wv.length / 6f - 6f, labelPaint)
+                }
+                continue
+            }
+
+            val finalRotation = Math.toRadians(((if (directionTo) rot else (rot + 180f)) - mapRotate).toDouble())
             val dx = (sin(finalRotation) * wv.length / 2).toFloat()
             val dy = (-cos(finalRotation) * wv.length / 2).toFloat()
-            
-            waveLinesBuffer[i * 4] = px - dx
-            waveLinesBuffer[i * 4 + 1] = py - dy
-            waveLinesBuffer[i * 4 + 2] = px + dx
-            waveLinesBuffer[i * 4 + 3] = py + dy
-            
+
+            waveLinesBuffer[lineIdx * 4] = px - dx
+            waveLinesBuffer[lineIdx * 4 + 1] = py - dy
+            waveLinesBuffer[lineIdx * 4 + 2] = px + dx
+            waveLinesBuffer[lineIdx * 4 + 3] = py + dy
+            lineIdx++
+
             drawArrowHead(canvas, px + dx, py + dy, finalRotation.toFloat(), wv.length / 5)
-            
+
             wv.label?.let {
                 canvas.drawText(it, px + dx * 1.5f, py + dy * 1.5f + 10f, labelPaint)
             }
         }
-        canvas.drawLines(waveLinesBuffer, 0, neededSize, wavePaint)
+        if (neededSize > 0) {
+            canvas.drawLines(waveLinesBuffer, 0, neededSize, wavePaint)
+        }
     }
 
     private fun drawArrowHead(canvas: Canvas, tipX: Float, tipY: Float, angleRad: Float, size: Float) {
@@ -636,13 +659,18 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
 
         for (lat in generateSequence(minLat) { it + step }.takeWhile { it <= maxLat }) {
             for (lon in generateSequence(minLon) { it + step }.takeWhile { it <= maxLon }) {
-                val wave = repository.getWaveData(lat, lon, timestamp) ?: continue
-                if (wave.height < 0.1) continue
+                // EB1-13 (approved): try the full vector first (height +
+                // direction -> arrow); fall back to the height-only query so
+                // wave height is never discarded just because the file has no
+                // direction field.
+                val wave = repository.getWaveData(lat, lon, timestamp)
+                val height = wave?.height ?: repository.getWaveHeight(lat, lon, timestamp) ?: continue
+                if (height < 0.1) continue
 
-                val length = (wave.height * 15.0).toFloat().coerceIn(15f, 80f)
-                val label = if (wave.height > 0.4) getWaveLabel(wave.height) else null
+                val length = (height * 15.0).toFloat().coerceIn(15f, 80f)
+                val label = if (height > 0.4) getWaveLabel(height) else null
 
-                vectors.add(WaveVector(lat, lon, length, wave.direction.toFloat(), label))
+                vectors.add(WaveVector(lat, lon, length, wave?.direction?.toFloat(), label))
             }
         }
     }

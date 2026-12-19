@@ -203,7 +203,10 @@ class GribRepository {
                     this@GribRepository.gridData = metadata
                     interpolationEngine = engine
                     pagedStore = store
-                    hasWaveData = index.waveTimestamps.isNotEmpty()
+                    // EB1-13 (approved): height-only files (no direction
+                    // field) count as wave data too; waveHeightTimestamps is
+                    // a superset of waveTimestamps.
+                    hasWaveData = index.waveHeightTimestamps.isNotEmpty()
                     lastThrottledValueMap.clear()
                     _status.value = GribStatus.READY
                     log.debug("GRIB v2 loaded through the paged store (${index.entries.size} indexed fields, ${index.allTimestamps.size} timesteps)")
@@ -339,5 +342,19 @@ class GribRepository {
             }
         }
         return interpolationEngine?.getWaveData(lat, lon, timestamp)
+    }
+
+    /** EB1-13 (approved): height-only query for files without a direction field. */
+    fun getWaveHeight(lat: Double, lon: Double, timestamp: Long): Double? {
+        if (isThrottled) {
+            val key = getSpatialKey(lat, lon, timestamp, 5)
+            synchronized(lastThrottledValueMap) {
+                lastThrottledValueMap[key]?.let { return it as? Double }
+                val height = interpolationEngine?.getWaveHeight(lat, lon, timestamp) ?: return null
+                lastThrottledValueMap[key] = height
+                return height
+            }
+        }
+        return interpolationEngine?.getWaveHeight(lat, lon, timestamp)
     }
 }

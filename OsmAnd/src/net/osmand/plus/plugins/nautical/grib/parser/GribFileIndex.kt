@@ -75,8 +75,8 @@ fun gribParamSlotOf(discipline: Int, cat: Int, num: Int): GribParamSlot = when {
  * in file order, the (timestamp, header) groups in creation order (mirroring
  * the eager stepFor behavior, including groups that received no mapped field),
  * and the per-family timestamp presence lists that mirror the interpolation
- * engine's step filters (wind/current need BOTH components, waves need height
- * AND direction).
+ * engine's step filters (wind/current need BOTH components; getWaveData needs
+ * height AND direction, while the EB1-13 height-only surface needs height).
  */
 class GribFileIndex(
     /** The raw file bytes (EB1-01: the store decodes from them on demand). */
@@ -99,6 +99,9 @@ class GribFileIndex(
     val currentTimestamps: List<Long>
     val pressureTimestamps: List<Long>
     val waveTimestamps: List<Long>
+
+    /** EB1-13 (approved): timestamps carrying wave HEIGHT (with or without direction); a superset of waveTimestamps. */
+    val waveHeightTimestamps: List<Long>
 
     init {
         // Per-group presence flags merged from the entries in file order,
@@ -129,6 +132,7 @@ class GribFileIndex(
         currentTimestamps = familyTimestamps { sims[it]?.cu == true && sims[it]?.cv == true }
         pressureTimestamps = familyTimestamps { sims[it]?.pressure == true }
         waveTimestamps = familyTimestamps { sims[it]?.wh == true && sims[it]?.wd == true }
+        waveHeightTimestamps = familyTimestamps { sims[it]?.wh == true }
     }
 
     /** Metadata-only steps for consumers that read timestamps/headers (scrubber, layers): arrays are placeholders. */

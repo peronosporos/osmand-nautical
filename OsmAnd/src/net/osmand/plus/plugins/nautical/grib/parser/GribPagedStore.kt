@@ -102,6 +102,12 @@ class GribPagedEngine(
         return engineFor(FAMILY_WAVE, store.index.waveTimestamps, timestamp)?.getWaveData(lat, lon, timestamp)
     }
 
+    // EB1-13 (approved): height-only queries pair steps from the height
+    // presence list; the same cached eager engine serves both wave queries.
+    override fun getWaveHeight(lat: Double, lon: Double, timestamp: Long): Double? {
+        return engineFor(FAMILY_WAVE, store.index.waveHeightTimestamps, timestamp)?.getWaveHeight(lat, lon, timestamp)
+    }
+
     companion object {
         const val FAMILY_WIND = 0
         const val FAMILY_CURRENT = 1
