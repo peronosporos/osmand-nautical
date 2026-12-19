@@ -41,7 +41,15 @@ data class S57StyleRule(
      * entry-restriction stamp. Drawn whenever renderable; never suppresses
      * the primary presentation.
      */
-    val s52SecondarySymbolName: String? = null
+    val s52SecondarySymbolName: String? = null,
+    /**
+     * EB5-11 Phase 5: true when the PLIB display-category filter places
+     * this feature outside the mariner's selected category, so the layer
+     * skips drawing it entirely. Only set when the Presentation Library
+     * lookup resolved an entry for the class (unknown classes never hide;
+     * the safety contour bypasses the filter per the base-display rule).
+     */
+    val hidden: Boolean = false
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -53,7 +61,8 @@ data class S57StyleRule(
                 symbolId == other.symbolId &&
                 priority == other.priority &&
                 s52SymbolName == other.s52SymbolName &&
-                s52SecondarySymbolName == other.s52SecondarySymbolName
+                s52SecondarySymbolName == other.s52SecondarySymbolName &&
+                hidden == other.hidden
     }
 
     override fun hashCode(): Int {
@@ -65,6 +74,7 @@ data class S57StyleRule(
         result = 31 * result + priority
         result = 31 * result + (s52SymbolName?.hashCode() ?: 0)
         result = 31 * result + (s52SecondarySymbolName?.hashCode() ?: 0)
+        result = 31 * result + if (hidden) 1 else 0
         return result
     }
 }
