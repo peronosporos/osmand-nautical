@@ -44,8 +44,8 @@ object S57FeatureStylizer {
         return Pair(intVal.toString(), fracDigit)
     }
 
-    fun getStyleForFeature(feature: S57Object, safetyContour: Double, shallowContour: Double): S57StyleRule {
-        return when (feature.acronym) {
+    fun getStyleForFeature(feature: S57Object, safetyContour: Double, shallowContour: Double, context: android.content.Context? = null): S57StyleRule {
+        val rule = when (feature.acronym) {
             "DEPCNT" -> styleDepthContour(feature, safetyContour)
             "DEPARE" -> styleDepthArea(feature, safetyContour, shallowContour)
             "LNDARE" -> S57StyleRule(fillColor = NauticalColor.LAND_AREA, priority = 10)
@@ -65,6 +65,30 @@ object S57FeatureStylizer {
             "SOUNDG" -> styleSounding(feature, safetyContour)
             else -> S57StyleRule(strokeColor = NauticalColor.DEEP_WATER)
         }
+        // EB5-11 full PLIB port (Phase 1): when the S-52 Presentation
+        // Library lookup resolves this feature to a symbol, carry the PLIB
+        // symbol name so the layer renders it from the bundled .dai vector
+        // data; the legacy rule stays as the fallback for everything the
+        // lookup does not resolve (or while the library is unavailable).
+        val s52Name = s52SymbolName(feature, context)
+        return if (s52Name != null) rule.copy(s52SymbolName = s52Name) else rule
+    }
+
+    /**
+     * EB5-11 Phase 1: the PLIB lookup for a point feature, against the
+     * SIMPLIFIED table (the ECDIS simplified-point display mode, which
+     * matches the plugin's existing simplified hand symbols; the paper-chart
+     * table stays available for the future mariners' mode setting). Only
+     * entries that resolve directly to an SY(...) symbol bypass the legacy
+     * presentation; entries that delegate to a conditional symbology
+     * procedure stay on the legacy path until their procedures are ported.
+     */
+    private fun s52SymbolName(feature: S57Object, context: android.content.Context?): String? {
+        if (context == null) return null
+        val data = net.osmand.plus.plugins.nautical.s52.PresLib.get(context) ?: return null
+        val entry = net.osmand.plus.plugins.nautical.s52.S52Lookup.findEntry(data, "SIMPLIFIED", feature.acronym, feature.attributes) ?: return null
+        if (entry.hasConditionalSymbology()) return null
+        return entry.symbolName()
     }
 
     private fun styleDepthContour(feature: S57Object, safetyContour: Double): S57StyleRule {

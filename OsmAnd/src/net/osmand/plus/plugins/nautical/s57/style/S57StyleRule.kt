@@ -25,7 +25,14 @@ data class S57StyleRule(
     val fillColor: NauticalColor? = null,
     val dashEffect: FloatArray? = null,
     val symbolId: SymbolId? = null,
-    val priority: Int = 0
+    val priority: Int = 0,
+    /**
+     * EB5-11 full PLIB port (Phase 1): the S-52 Presentation Library symbol
+     * name resolved by the lookup (e.g. BOYLAT13). When present and
+     * renderable, the map layer draws it from the bundled .dai vector data;
+     * otherwise the legacy fields below apply.
+     */
+    val s52SymbolName: String? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -35,7 +42,8 @@ data class S57StyleRule(
                 fillColor == other.fillColor &&
                 dashEffect.contentEquals(other.dashEffect) &&
                 symbolId == other.symbolId &&
-                priority == other.priority
+                priority == other.priority &&
+                s52SymbolName == other.s52SymbolName
     }
 
     override fun hashCode(): Int {
@@ -45,6 +53,7 @@ data class S57StyleRule(
         result = 31 * result + (dashEffect?.contentHashCode() ?: 0)
         result = 31 * result + (symbolId?.hashCode() ?: 0)
         result = 31 * result + priority
+        result = 31 * result + (s52SymbolName?.hashCode() ?: 0)
         return result
     }
 }
