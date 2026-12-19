@@ -92,6 +92,15 @@ class GribRepository {
     private val _importReport = MutableStateFlow<GribImportReport?>(null)
     val importReport: StateFlow<GribImportReport?> = _importReport.asStateFlow()
 
+    /**
+     * res wave 3 (EB1-12 determinate progress): the scan/parse fraction 0..1
+     * while LOADING; negative means "not measurable yet" and the sheet keeps
+     * the bar indeterminate. Coarsened to whole percent on the writer side so
+     * the flow does not flood per message.
+     */
+    private val _parseProgress = MutableStateFlow(-1f)
+    val parseProgress: StateFlow<Float> = _parseProgress.asStateFlow()
+
     private var interpolationEngine: GribInterpolationEngine? = null
     val engine: GribInterpolationEngine?
         get() = interpolationEngine
@@ -133,6 +142,7 @@ class GribRepository {
         parsingJob?.cancel()
         _status.value = GribStatus.LOADING
         _importReport.value = null
+        _parseProgress.value = -1f
         
         parsingJob = scope.launch {
             try {
@@ -159,7 +169,14 @@ class GribRepository {
                     // queries through the paged store. gridData holds the
                     // metadata-only placeholders (timestamps + headers).
                     val parser = net.osmand.plus.plugins.nautical.grib.parser.GribParser()
-                    val index = parser.buildIndex(bytes)
+                    var lastPct = -1
+                    val index = parser.buildIndex(bytes) { fraction ->
+                        val pct = (fraction.coerceIn(0f, 1f) * 100f).toInt()
+                        if (pct != lastPct) {
+                            lastPct = pct
+                            _parseProgress.value = pct / 100f
+                        }
+                    }
                     _importReport.value = index.report
                     if (index.report.largestStepFootprintBytes > MAX_STEP_FOOTPRINT_BYTES) {
                         gridData = null
@@ -193,7 +210,14 @@ class GribRepository {
                 } else if (edition == 1) {
                     // GRIB1 stays on the eager path (legacy files are small
                     // regional sets; the EB1-01 heap bomb is global GRIB2).
-                    val outcome = net.osmand.plus.plugins.nautical.grib.parser.Grib1Parser().parseWithReport(bytes)
+                    var lastPct1 = -1
+                    val outcome = net.osmand.plus.plugins.nautical.grib.parser.Grib1Parser().parseWithReport(bytes) { fraction ->
+                        val pct = (fraction.coerceIn(0f, 1f) * 100f).toInt()
+                        if (pct != lastPct1) {
+                            lastPct1 = pct
+                            _parseProgress.value = pct / 100f
+                        }
+                    }
                     _importReport.value = outcome.report
                     val data = outcome.data
                     pagedStore = null

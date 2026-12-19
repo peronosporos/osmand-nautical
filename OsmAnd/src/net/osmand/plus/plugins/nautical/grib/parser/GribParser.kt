@@ -48,7 +48,7 @@ class GribParser {
      * collection site; the decode paths never re-collect).
      */
     @Throws(UnsupportedGribException::class)
-    fun buildIndex(bytes: ByteArray): GribFileIndex {
+    fun buildIndex(bytes: ByteArray, onProgress: ((Float) -> Unit)? = null): GribFileIndex {
         if (bytes.size < 16) return GribFileIndex(bytes, null, emptyList(), emptyList(), GribImportReport())
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
         val report = GribImportReport()
@@ -70,6 +70,14 @@ class GribParser {
                     offset++
                     continue
                 }
+
+                // res wave 3 (EB1-12 determinate progress): report the scan
+                // position at each GRIB message boundary; garbage regions are
+                // rare and byte-level granularity is not worth a callback
+                // per skipped byte. The callback is nullable and defaulted so
+                // every existing call site (and the eager parse() pins) is
+                // unaffected.
+                onProgress?.invoke(offset.toFloat() / bytes.size)
 
                 val discipline = bytes[offset + 6].toInt() and 0xFF
                 val edition = bytes[offset + 7].toInt()

@@ -111,4 +111,7 @@
     <string name="nautical_grib_skip_duplicate">διπλότυπο πεδίο: %1$s</string>
     <string name="nautical_grib_skip_invalid_ts">μη έγκυρες χρονοσημάνσεις: %1$d</string>
     <string name="nautical_grib_too_large">Πολύ μεγάλο GRIB: το μεγαλύτερο βήμα πρόγνωσης θα χρησιμοποιούσε %1$d MB αποκωδικοποιημένα, πάνω από το όριο των %2$d MB· η εισαγωγή απορρίφθηκε</string>
+    <string name="nautical_routing_fallback_wind_title">Εφεδρική ταχύτητα ανέμου GRIB</string>
+    <string name="nautical_routing_fallback_wind_desc">Ταχύτητα ανέμου που χρησιμοποιείται σε σημεία διαδρομής χωρίς δεδομένα GRIB (m/s)</string>
+    <string name="nautical_routing_fallback_wind_current">Τρέχουσα: %1$s m/s</string>
 </resources>

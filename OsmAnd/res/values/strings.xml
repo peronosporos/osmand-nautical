@@ -1582,6 +1582,9 @@
     <string name="nautical_grib_skip_duplicate">duplicate field: %1$s</string>
     <string name="nautical_grib_skip_invalid_ts">invalid timestamps: %1$d</string>
     <string name="nautical_grib_too_large">GRIB too large: the largest forecast timestep would use %1$d MB decoded, above the %2$d MB budget; import refused</string>
+    <string name="nautical_routing_fallback_wind_title">GRIB fallback wind speed</string>
+    <string name="nautical_routing_fallback_wind_desc">Wind speed used at route points with no GRIB data (m/s)</string>
+    <string name="nautical_routing_fallback_wind_current">Current: %1$s m/s</string>
     <string name="nautical_keel_offset_title">Keel Offset</string>
     <string name="nautical_wind_alignment_title">Masthead Wind Alignment</string>
     <string name="nautical_gnss_quality">GNSS Quality</string>

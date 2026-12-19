@@ -19,7 +19,7 @@ class Grib1Parser {
      */
     fun parse(bytes: ByteArray): GribGridData? = parseWithReport(bytes).data
 
-    fun parseWithReport(bytes: ByteArray): GribParseOutcome {
+    fun parseWithReport(bytes: ByteArray, onProgress: ((Float) -> Unit)? = null): GribParseOutcome {
         if (bytes.size < 8) return GribParseOutcome(null, GribImportReport())
         val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
         val report = GribImportReport()
@@ -37,6 +37,11 @@ class Grib1Parser {
                     offset++
                     continue
                 }
+
+                // res wave 3 (EB1-12 determinate progress): the eager GRIB1
+                // decode reports its scan position per message boundary;
+                // the parse() wrapper (and its test pins) is unaffected.
+                onProgress?.invoke(offset.toFloat() / bytes.size)
 
                 val totalLength = ((bytes[offset + 4].toInt() and 0xFF) shl 16) or
                                   ((bytes[offset + 5].toInt() and 0xFF) shl 8) or
