@@ -1398,7 +1398,6 @@
     <string name="plugin_ski_name">Zemljevidi smučišč</string>
     <string name="plugin_nautical_name">Pomorski zemljevid</string>
     <string name="world_ski_missing">Za prikaz zemljevidov smučišč je potrebno prejeti poseben zemljevid.</string>
-    <string name="nautical_maps_missing">Prenesi poseben zemljevid brez povezave za prikaz navtičnih podrobnosti.</string>
     <string name="edit_group">Urejanje skupine</string>
     <string name="shared_string_enable">Omogoči</string>
     <string name="shared_string_disable">Onemogoči</string>

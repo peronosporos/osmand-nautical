@@ -394,7 +394,6 @@
     <string name="osm_editing_plugin_description">Haz contribuciones en OpenStreetMap, un proyecto de mapeo de dominio público, global, libre, abierto e impulsado por la comunidad. \n \nEn nuestro sitio web, puedes encontrar una guía de cómo colaborar en el mapa - %1$s.</string>
     <string name="osmand_development_plugin_description">Incluye funciones de prueba y depuración de OsmAnd: simula rutas de navegación, monitorea el renderizado de la pantalla, revisa el rendimiento, etc. Este complemento no se necesita para el uso normal de la aplicación.</string>
     <string name="world_ski_missing">Descarga el mapa especial sin conexión para mostrar las instalaciones de esquí.</string>
-    <string name="nautical_maps_missing">Descarga el mapa especial sin conexión para mostrar los detalles náuticos.</string>
     <string name="proxy_pref_descr">Indica un servidor proxy.</string>
     <string name="avoid_roads_msg">Obtener una ruta alternativa eligiendo los caminos a evitar</string>
     <string name="rendering_attr_publicTransportMode_name">Rutas de autobús, trolebús y lanzadera</string>

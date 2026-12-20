@@ -1877,7 +1877,6 @@
     <string name="tips_and_tricks_descr">Algengar spurningar, nýlegar breytingar og fleira.</string>
     <string name="osmand_distance_planning_plugin_name">Vegalengdareiknivél og skipulagstól</string>
     <string name="world_ski_missing">Til að birta skíðakort, verður að ná í sérstakt kort til notkunar án nettengingar.</string>
-    <string name="nautical_maps_missing">Til að birta sjókort, verður að ná í sérstakt kort til notkunar án nettengingar.</string>
     <string name="remove_the_tag">FJARLÆGJA MERKIÐ</string>
     <string name="version_settings_descr">Sækja náttfara (nightly builds).</string>
     <string name="version_settings">Útgáfusamsetningar</string>

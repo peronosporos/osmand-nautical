@@ -1321,7 +1321,6 @@
     <string name="enable_proxy_descr">یک پروکسی HTTP برای همهٔ تقاضاهای شبکه تنظیم کنید.</string>
     <string name="proxy_host_title">میزبان پروکسی</string>
     <string name="proxy_port_title">درگاه پروکسی</string>
-    <string name="nautical_maps_missing">برای نمایش جزئیات دریایی نقشهٔ آفلاین آن را بارگیری کنید.</string>
     <string name="version_settings">ساخت‌ها</string>
     <string name="settings_privacy">حریم خصوصی</string>
     <string name="navigation_over_track">ناوبری در امتداد رد شروع شود؟</string>

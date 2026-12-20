@@ -4022,7 +4022,6 @@
     <string name="device_memory">裝置記憶體</string>
     <string name="rendering_attr_pisteGrooming_name">滑雪道修整</string>
     <string name="world_ski_missing">下載特殊的離線地圖以顯示滑雪設施。</string>
-    <string name="nautical_maps_missing">下載特殊的離線海圖以顯示海域詳情。</string>
     <string name="edit_group">編輯群組</string>
     <string name="parking_place">停車場所</string>
     <string name="remove_the_tag">移除旗標</string>

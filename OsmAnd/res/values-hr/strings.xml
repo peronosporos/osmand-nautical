@@ -1200,7 +1200,6 @@
     <string name="free">Slobodno %1$s</string>
     <string name="device_memory">Memorija uređaja</string>
     <string name="world_ski_missing">Preuzmi posebnu offline kartu za prikaz skijaških objekata.</string>
-    <string name="nautical_maps_missing">Preuzmi posebnu offline kartu za prikaz nautičkih detalja.</string>
     <string name="edit_group">Uredi grupu</string>
     <string name="parking_place">Parkirno mjesto</string>
     <string name="remove_the_tag">Ukloniti oznaku</string>

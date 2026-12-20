@@ -1157,7 +1157,6 @@
     <string name="watch">Vaata</string>
     <string name="rendering_attr_pisteGrooming_name">Nõlva hooldus</string>
     <string name="world_ski_missing">Suusakaartide kuvamiseks on vajalik laadida alla spetsiaalne võrguühenduseta kaart.</string>
-    <string name="nautical_maps_missing">Merekaartide kuvamiseks on vajalik laadida alla spetsiaalne võrguühenduseta kaart.</string>
     <string name="remove_the_tag">EEMALDA SILT</string>
     <string name="version_settings_descr">Lae alla öösiti avaldatud versioone.</string>
     <string name="version_settings">Avaldatud versioonid</string>

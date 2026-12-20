@@ -958,7 +958,6 @@
     <string name="device_memory">Սարքի հիշողությունը</string>
     <string name="rendering_attr_pisteGrooming_name">Լեռնադահուկորդ երթուղու տեսակը</string>
     <string name="world_ski_missing">Ներբեռնեք հատուկ քարտեզներ լեռնադահուկային առարկաները ցուցադրման համար։</string>
-    <string name="nautical_maps_missing">Ծովային քարտեզների ցուցադրման համար անհրաժեշտ է ներբեռնել հատուկ քարտեզ։</string>
     <string name="edit_group">Խմբագրել խումբը</string>
     <string name="parking_place">Ավտոկայանատեղ</string>
     <string name="remove_the_tag">ՋՆՋԵԼ TAG-ը</string>

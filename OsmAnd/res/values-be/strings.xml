@@ -1363,7 +1363,6 @@
     <string name="plugin_ski_name">Лыжныя мапы</string>
     <string name="plugin_nautical_name">Марскія мапы</string>
     <string name="world_ski_missing">Спампаваць адмысловыя мапы для адлюстравання лыжных мапаў.</string>
-    <string name="nautical_maps_missing">Спампаваць адмысловыя мапы для адлюстравання марскіх мапаў.</string>
     <string name="rendering_attr_pisteGrooming_name">Дагляд трасы</string>
     <string name="free">Вольна %1$s</string>
     <string name="device_memory">Памяць прылады</string>

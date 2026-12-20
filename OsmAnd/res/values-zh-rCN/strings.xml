@@ -1614,7 +1614,6 @@
     <string name="free">%1$s 可用</string>
     <string name="rendering_attr_pisteGrooming_name">滑雪道修整</string>
     <string name="world_ski_missing">下载专用的离线地图以显示滑雪设施。</string>
-    <string name="nautical_maps_missing">下载专用的离线地图以显示航海细节。</string>
     <string name="edit_group">编辑群组</string>
     <string name="parking_place">停车位</string>
     <string name="remove_the_tag">删除标记</string>

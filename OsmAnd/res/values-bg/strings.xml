@@ -1342,7 +1342,6 @@
     <string name="map_update">Има обновявания за %1$s карти</string>
     <string name="rendering_attr_pisteGrooming_name">Обработена ски писта</string>
     <string name="world_ski_missing">За правилното изобразяване на ски обекти трябва да изтеглите специалната карта за скиори.</string>
-    <string name="nautical_maps_missing">Изтеглете специалната карта за морски подробности.</string>
     <string name="edit_group">Редактиране на група</string>
     <string name="speak_pedestrian">Пешеходни пътеки</string>
     <string name="rendering_value__name">По подразбиране</string>

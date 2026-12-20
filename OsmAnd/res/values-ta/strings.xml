@@ -4201,7 +4201,6 @@
     <string name="plugin_nautical_descr">படகோட்டம் வழிகள், வழிசெலுத்தல் விளக்குகள், கடல் இடர் மண்டலங்கள், படகோட்டம் அல்லது நறுக்குதல் கட்டுப்பாடுகள் கொண்ட மண்டலங்கள் போன்ற தகவல்களுடன் உங்கள் வரைபடத்தை வளப்படுத்துகிறது.\n\n மேலும் வாசிப்பு %1$s.</string>
     <string name="location_on_map">இடம்:\n Lat %1$s\n லோன் %2$s</string>
     <string name="notes">A/v குறிப்புகள்</string>
-    <string name="nautical_maps_missing">கடல் விவரங்களைக் காட்ட சிறப்பு இணைப்பில்லாத வரைபடத்தைப் பதிவிறக்கவும்.</string>
     <string name="dash_download_msg">நீங்கள் %1$s வரைபடங்களை பதிவிறக்கம் செய்துள்ளீர்கள்</string>
     <string name="dash_download_msg_none">இணைப்பில்லாத வரைபடங்களைப் பதிவிறக்கவா?</string>
     <string name="download_tab_downloads">அனைத்து பதிவிறக்கங்களும்</string>

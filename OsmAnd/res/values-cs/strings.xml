@@ -1374,7 +1374,6 @@
     <string name="shared_string_disabled">Zakázán</string>
     <string name="shared_string_enabled">Povolen</string>
     <string name="edit_group">Upravit skupinu</string>
-    <string name="nautical_maps_missing">Stáhněte si speciální offline mapu pro zobrazení námořních detailů.</string>
     <string name="world_ski_missing">Stáhněte si speciální offline mapu pro zobrazení lyžařských objektů.</string>
     <string name="plugin_ski_name">Lyžařský mapový pohled</string>
     <string name="plugin_nautical_name">Plavební mapový pohled</string>

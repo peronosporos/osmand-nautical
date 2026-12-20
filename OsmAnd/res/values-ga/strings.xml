@@ -2433,7 +2433,6 @@
     <string name="available_maps">Léarscáileanna atá ar fáil</string>
     <string name="storage_directory">Stóráil Léarscáileanna</string>
     <string name="record_plugin_name">Taifeadadh turas</string>
-    <string name="nautical_maps_missing">Íoslódáil an léarscáil speisialta as líne chun sonraí farraige a thaispeáint.</string>
     <string name="rendering_value_highContrastRoads_name">Bóithre ardchodarsnachta</string>
     <string name="routing_attr_prefer_motorway_description">Is fearr le mótarbhealaí</string>
     <string name="routing_attr_avoid_toll_name">Gan dola-bhóithre</string>

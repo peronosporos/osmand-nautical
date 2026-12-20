@@ -1323,7 +1323,6 @@
     <string name="plugin_ski_name">Visualizzazione mappa sci</string>
     <string name="plugin_nautical_name">Visualizzazione mappa nautica</string>
     <string name="world_ski_missing">Scarica la speciale mappa offline per visualizzare gli impianti sciistici.</string>
-    <string name="nautical_maps_missing">Scarica la mappa speciale offline per visualizzare i dettagli nautici.</string>
     <string name="rendering_attr_pisteGrooming_name">Piste per sci da fondo</string>
     <string name="free">Libera %1$s</string>
     <string name="device_memory">Memoria dispositivo</string>

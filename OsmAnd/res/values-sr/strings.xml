@@ -318,7 +318,6 @@
     <string name="plugin_ski_name">Преглед скијашке карте</string>
     <string name="plugin_nautical_name">Преглед поморске карте</string>
     <string name="world_ski_missing">Преузмите посебну карту ван мреже ради приказа скијашке карте.</string>
-    <string name="nautical_maps_missing">Преузмите посебну карту ван мреже ради приказа појединости поморја.</string>
     <string name="edit_group">Уреди скуп</string>
     <string name="remove_the_tag">УКЛОНИ ОЗНАКУ</string>
     <string name="gps_status">Стање ГПС-а</string>

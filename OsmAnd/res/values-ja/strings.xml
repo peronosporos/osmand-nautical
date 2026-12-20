@@ -1446,7 +1446,6 @@ POIの更新は利用できません</string>
     <string name="device_memory">本体メモリー</string>
     <string name="rendering_attr_pisteGrooming_name">ゲレンデ圧雪</string>
     <string name="world_ski_missing">スキー関連施設の表示には、専用のオフラインマップをダウンロードする必要があります。</string>
-    <string name="nautical_maps_missing">航路マップを表示するには、専用のオフラインマップをダウンロードする必要があります。</string>
     <string name="edit_group">グループ編集</string>
     <string name="shared_string_release">リリース</string>
     <string name="plugin_install_needs_network">このプラグインのインストールには、オンライン環境が必要です。</string>

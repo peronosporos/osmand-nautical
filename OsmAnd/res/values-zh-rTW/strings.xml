@@ -1294,7 +1294,6 @@
     <string name="plugin_ski_name">滑雪視圖</string>
     <string name="plugin_nautical_name">海圖視圖</string>
     <string name="world_ski_missing">下載特殊的離線地圖以顯示滑雪設施。</string>
-    <string name="nautical_maps_missing">下載特殊的離線地圖以顯示航海細節。</string>
     <string name="rendering_attr_pisteGrooming_name">滑雪道修整</string>
     <string name="free">%1$s 可用</string>
     <string name="device_memory">裝置記憶體</string>

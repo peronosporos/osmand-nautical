@@ -1743,7 +1743,6 @@
     <string name="track_points">Sporpunkter</string>
     <string name="share_note">Del notat</string>
     <string name="notes">Lyd/video-notater</string>
-    <string name="nautical_maps_missing">For å vise sjøkart, må det spesielle frakoblede kartet lastes ned.</string>
     <string name="navigation_over_track">Starte navigering langs spor\?</string>
     <string name="avoid_roads_msg">Utløs en alternativ rute ved å velge veier å unngå</string>
     <string name="routing_attr_no_new_routing_name">Ingen v1.9-regler for ruting</string>

@@ -1161,7 +1161,6 @@
     <string name="device_memory">Laitteen muisti</string>
     <string name="rendering_attr_pisteGrooming_name">Rinnehuolto</string>
     <string name="world_ski_missing">Näyttääksesi hiihtokartat tarvitsee ladata erityinen offline kartta.</string>
-    <string name="nautical_maps_missing">Näyttääksesi merikartat tarvitsee ladata erityinen offline kartta.</string>
     <string name="parking_place">Pysäköintipaikka</string>
     <string name="remove_the_tag">POISTA TAGI</string>
     <string name="gps_status">GPS tila</string>

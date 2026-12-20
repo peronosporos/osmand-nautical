@@ -1612,7 +1612,6 @@
     <string name="plugin_ski_name">Лыжные карты</string>
     <string name="plugin_nautical_name">Морские карты</string>
     <string name="world_ski_missing">Скачайте специальную офлайн-карту для отображения горнолыжных объектов.</string>
-    <string name="nautical_maps_missing">Скачайте специальную офлайн-карту для морской навигации.</string>
     <string name="device_memory">Память устройства</string>
     <string name="free">Свободно %1$s</string>
     <string name="roads_only">Только дороги</string>
