@@ -18,6 +18,14 @@ import kotlin.math.*
  * previous implementation assumed a plain z/x/y route that no real
  * signalk-pmtiles-plugin exposes.
  *
+ * Since E61 the layer honors the user's chart selection from the raster
+ * settings sheet (persisted through the custom-render-property channel
+ * in SK_PMTILES_CHART_PROP, "" = the automatic first-chart fallback of
+ * the pre-E61 behavior): the reader re-resolves when the selection
+ * changes and the tile cache is evicted so the new chart re-fetches; a
+ * selected chart that has vanished from the server falls back to the
+ * first available chart rather than rendering nothing.
+ *
  * Since E59 the layer carries the full shared raster paint chain
  * (opacity, the night-vision filter and the blend modes of the raster
  * settings control sheet: multiply, and overlay on API 29+) and map
@@ -33,8 +41,7 @@ import kotlin.math.*
  * the chart stays visible past the archive's zoom limit; overzoom is
  * an upscaled approximation, never new detail.
  *
- * Honest limitations that remain: only the first PMTiles chart is
- * rendered (no chart picker yet), brotli/zstd-compressed archives
+ * Honest limitations that remain: brotli/zstd-compressed archives
  * fail closed (no render) per the reader's documented scope, and
  * ancestors deeper than MAX_ANCESTOR_LEVELS - or whose quadrant
  * falls below one source pixel - are not drawn.
@@ -47,11 +54,16 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
     
     private val inFlightRequests = mutableSetOf<String>()
 
-    // EB8-01: lazily resolved from the chart metadata (first chart with a
-    // tilemapUrl); null until the server answers. A failed resolution backs
-    // off instead of re-querying the chart list for every missing tile.
+    // EB8-01: lazily resolved from the chart metadata; null until the
+    // server answers. A failed resolution backs off instead of
+    // re-querying the chart list for every missing tile.
     private var archiveReader: PmtilesArchiveReader? = null
     private var archiveResolutionBackoffUntil = 0L
+
+    // E61: the persisted selection the cached reader was built for; when
+    // the user picks a different chart, the reader and its tiles are
+    // dropped so the new archive resolves on the next fetch.
+    private var readerBuiltForSelection: String? = null
     
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         alpha = 255
@@ -65,6 +77,7 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
         scope.cancel()
         tileCache.evictAll()
         archiveReader = null
+        readerBuiltForSelection = null
         super.destroyLayer()
     }
 
@@ -222,19 +235,42 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
     }
 
     /**
-     * Resolves the PMTiles reader once from the Signal K chart metadata:
-     * the tilemapUrl field is the documented client mechanism (EB8-02).
-     * Honest failures (no engine, no server, no chart with a tilemapUrl)
-     * return null and back off for [ARCHIVE_RESOLUTION_RETRY_MS] so the
-     * map does not re-query the chart list for every absent tile.
+     * Resolves the PMTiles reader from the Signal K chart metadata,
+     * honoring the user's persisted chart selection (E61):
+     * a non-blank selection picks the chart whose tilemapUrl matches;
+     * a blank selection keeps the automatic first-chart rule (the
+     * pre-E61 behavior). A selected chart that no longer exists on the
+     * server falls back to the first available chart rather than
+     * rendering nothing. Honest failures (no engine, no server, no
+     * chart with a tilemapUrl) return null and back off for
+     * [ARCHIVE_RESOLUTION_RETRY_MS] so the map does not re-query the
+     * chart list for every absent tile.
      */
     private suspend fun resolveArchiveReader(): PmtilesArchiveReader? {
-        archiveReader?.let { return it }
+        val selection = selectedArchiveUrl()
+        archiveReader?.let { reader ->
+            if (readerBuiltForSelection == selection) return reader
+            // The user picked a different chart (E61): drop the stale
+            // reader and its tiles so the new archive resolves and
+            // re-fetches cleanly.
+            archiveReader = null
+            readerBuiltForSelection = null
+            tileCache.evictAll()
+            archiveResolutionBackoffUntil = 0L
+        }
         if (System.currentTimeMillis() < archiveResolutionBackoffUntil) return null
         val engine = NauticalPlugin.engine ?: return null
         val rest = engine.getRestService()
         val charts = rest?.getCharts()?.body()?.values
-        val chart = charts?.firstOrNull { !it.tilemapUrl.isNullOrBlank() }
+        val chart = if (selection.isBlank()) {
+            charts?.firstOrNull { !it.tilemapUrl.isNullOrBlank() }
+        } else {
+            charts?.firstOrNull { it.tilemapUrl == selection }
+                // Honest fallback: the selected chart vanished from the
+                // server (renamed or unplugged); the pre-E61 first-chart
+                // rule applies rather than rendering nothing.
+                ?: charts?.firstOrNull { !it.tilemapUrl.isNullOrBlank() }
+        }
         if (chart == null) {
             archiveResolutionBackoffUntil = System.currentTimeMillis() + ARCHIVE_RESOLUTION_RETRY_MS
             return null
@@ -242,11 +278,32 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
         val client = NauticalPlugin.getInstance()?.okHttpClient ?: return null
         val reader = PmtilesArchiveReader(client, chart.tilemapUrl!!)
         archiveReader = reader
+        readerBuiltForSelection = selection
         return reader
+    }
+
+    /**
+     * The persisted chart selection (E61): the chosen chart's tilemapUrl,
+     * or "" for the automatic first-chart fallback. Read through the
+     * custom-render-property channel (the in-plugin precedent) because
+     * every registered preference lives in the read-only OsmandSettings.
+     */
+    private fun selectedArchiveUrl(): String = try {
+        app.settings.getCustomRenderProperty(SK_PMTILES_CHART_PROP, "").get()
+    } catch (_: Exception) {
+        ""
     }
 
     companion object {
         private const val ARCHIVE_RESOLUTION_RETRY_MS = 30_000L
+
+        /**
+         * E61: custom-prop key for the user-selected Signal K chart's
+         * tilemapUrl ("" = automatic first-chart fallback, the pre-E61
+         * behavior). Written by the raster settings control sheet's
+         * chart picker; read by [selectedArchiveUrl].
+         */
+        const val SK_PMTILES_CHART_PROP = "nauticalSkPmtilesChartUrl"
 
         /**
          * Deepest ancestor the quadrant fallback consults (E60). Eight

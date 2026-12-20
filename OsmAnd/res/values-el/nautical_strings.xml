@@ -114,4 +114,7 @@
     <string name="nautical_routing_fallback_wind_title">Εφεδρική ταχύτητα ανέμου GRIB</string>
     <string name="nautical_routing_fallback_wind_desc">Ταχύτητα ανέμου που χρησιμοποιείται σε σημεία διαδρομής χωρίς δεδομένα GRIB (m/s)</string>
     <string name="nautical_routing_fallback_wind_current">Τρέχουσα: %1$s m/s</string>
+    <string name="nautical_sk_chart_picker_title">Χάρτης Signal K</string>
+    <string name="nautical_sk_chart_auto">Αυτόματο (πρώτο διαθέσιμο)</string>
+    <string name="nautical_sk_chart_none">Δεν υπάρχουν διαθέσιμοι χάρτες PMTiles στον διακομιστή Signal K</string>
 </resources>
