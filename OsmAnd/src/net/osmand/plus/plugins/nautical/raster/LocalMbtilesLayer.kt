@@ -31,12 +31,17 @@ import kotlin.math.*
  * per-frame SQLite queries; cached parent quadrants still cover
  * overzoom above maxZoom.
  *
+ * Since E59 map rotation is compensated exactly: when
+ * tileBox.rotate != 0 the canvas is rotated around the view center
+ * and tile rects are computed through the NoRot pixel accessors, so
+ * the archive rotates with the map instead of shearing.
+ *
  * Honest limitations, deliberate: no synthesized overzoom above the
  * archive's maxZoom (only cached parent quadrants), viewport
  * selection is per tile (metadata bounds are not consulted, archives
- * simply render their holes), and KAP charts remain
- * listed-but-not-rendered (EB8-04, a native BSB raster engine is a
- * separate decision).
+ * simply render their holes). KAP charts render through the sibling
+ * LocalKapLayer since E25/U103 (this KDoc previously and wrongly said
+ * they remained listed-but-not-rendered; corrected in E59).
  *
  * Registered by SailingMapLayerController at Z 1.10f behind
  * NAUTICAL_SHOW_RASTER_CHARTS, the same toggle the raster settings
@@ -111,12 +116,24 @@ class LocalMbtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
         val right = ceil(bounds.right).toInt()
         val bottom = ceil(bounds.bottom).toInt()
 
+        // Rotate the canvas by the map's rotation so the archive rotates
+        // with the map; drawTile computes its rects through the NoRot
+        // accessors (E59). At rotate == 0 this is a no-op and the drawing
+        // is identical to the pre-E59 behavior.
+        val rotate = tileBox.rotate
+        if (rotate != 0f) {
+            canvas.save()
+            canvas.rotate(rotate, tileBox.centerPixelX.toFloat(), tileBox.centerPixelY.toFloat())
+        }
         for (x in left..right) {
             for (y in top..bottom) {
                 for ((name, source) in sources) {
                     drawTile(canvas, tileBox, name, source, x, y, zoom)
                 }
             }
+        }
+        if (rotate != 0f) {
+            canvas.restore()
         }
     }
 
@@ -175,11 +192,16 @@ class LocalMbtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
         val key = "mbtiles/$name/$zoom/$x/$y"
         val bitmap = tileCache[key]
 
+        // Unrotated map pixels: onDraw has pre-rotated the canvas by
+        // tileBox.rotate (E59), so the tile rect must come from the
+        // NoRot accessors; zoom equals the box zoom here, which makes
+        // these the exact no-rotation counterparts of the previous
+        // getPixXFromTile(x, y, zoom) corner queries.
         drawRect.set(
-            tileBox.getPixXFromTile(x.toDouble(), y.toDouble(), zoom.toFloat()),
-            tileBox.getPixYFromTile(x.toDouble(), y.toDouble(), zoom.toFloat()),
-            tileBox.getPixXFromTile((x + 1).toDouble(), (y + 1).toDouble(), zoom.toFloat()),
-            tileBox.getPixYFromTile((x + 1).toDouble(), (y + 1).toDouble(), zoom.toFloat())
+            tileBox.getPixXFromTileXNoRot(x.toDouble()).toFloat(),
+            tileBox.getPixYFromTileYNoRot(y.toDouble()).toFloat(),
+            tileBox.getPixXFromTileXNoRot((x + 1).toDouble()).toFloat(),
+            tileBox.getPixYFromTileYNoRot((y + 1).toDouble()).toFloat()
         )
 
         if (bitmap != null) {

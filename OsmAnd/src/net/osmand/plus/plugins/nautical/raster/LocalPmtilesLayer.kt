@@ -16,11 +16,16 @@ import kotlin.math.*
  * involved. The drawing follows the proven SignalKPmtilesLayer
  * pattern: async tile fetch on Dispatchers.IO, decoded-bitmap LruCache,
  * parent-tile fallback between zooms, the shared raster opacity
- * setting and the night-vision filter.
+ * setting, the night-vision filter and, since E59, the blend modes
+ * of the raster settings control sheet (multiply, and overlay on
+ * API 29+), exactly like the MBTiles and KAP layers.
  *
- * Honest limitations, deliberate: no blend modes (the Signal K PMTiles
- * layer has none either; MarineRasterMapLayer's blend modes never
- * reached the tile bytes it could not load), no overzoom above the
+ * Since E59 map rotation is compensated exactly: when
+ * tileBox.rotate != 0 the canvas is rotated around the view center
+ * and tile rects are computed through the NoRot pixel accessors, so
+ * the archive rotates with the map instead of shearing.
+ *
+ * Honest limitations, deliberate: no overzoom above the
  * archive's maxZoom (the reader returns null there), viewport
  * selection is per tile through the reader (the PMTiles header has no
  * bounds field, unlike MBTiles metadata), and brotli/zstd-compressed
@@ -77,6 +82,16 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
             lastNightVision = isNightVision
         }
 
+        // Blend mode (normal/multiply/overlay) persisted from the raster
+        // control sheet; overlay requires API 29+ and degrades to normal.
+        paint.xfermode = when (app.settings.NAUTICAL_RASTER_CHARTS_BLEND.get()) {
+            1 -> PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
+            2 -> if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                PorterDuffXfermode(PorterDuff.Mode.OVERLAY)
+            } else null
+            else -> null
+        }
+
         val zoom = tileBox.zoom
         val bounds = tileBox.tileBounds ?: return
 
@@ -85,12 +100,24 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
         val right = ceil(bounds.right).toInt()
         val bottom = ceil(bounds.bottom).toInt()
 
+        // Rotate the canvas by the map's rotation so the archive rotates
+        // with the map; drawTile computes its rects through the NoRot
+        // accessors (E59). At rotate == 0 this is a no-op and the drawing
+        // is identical to the pre-E59 behavior.
+        val rotate = tileBox.rotate
+        if (rotate != 0f) {
+            canvas.save()
+            canvas.rotate(rotate, tileBox.centerPixelX.toFloat(), tileBox.centerPixelY.toFloat())
+        }
         for (x in left..right) {
             for (y in top..bottom) {
                 for ((name, reader) in archives) {
                     drawTile(canvas, tileBox, name, reader, x, y, zoom)
                 }
             }
+        }
+        if (rotate != 0f) {
+            canvas.restore()
         }
     }
 
@@ -131,11 +158,16 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
         val key = "local/$name/$zoom/$x/$y"
         val bitmap = tileCache[key]
 
+        // Unrotated map pixels: onDraw has pre-rotated the canvas by
+        // tileBox.rotate (E59), so the tile rect must come from the
+        // NoRot accessors; zoom equals the box zoom here, which makes
+        // these the exact no-rotation counterparts of the previous
+        // getPixXFromTile(x, y, zoom) corner queries.
         drawRect.set(
-            tileBox.getPixXFromTile(x.toDouble(), y.toDouble(), zoom.toFloat()),
-            tileBox.getPixYFromTile(x.toDouble(), y.toDouble(), zoom.toFloat()),
-            tileBox.getPixXFromTile((x + 1).toDouble(), (y + 1).toDouble(), zoom.toFloat()),
-            tileBox.getPixYFromTile((x + 1).toDouble(), (y + 1).toDouble(), zoom.toFloat())
+            tileBox.getPixXFromTileXNoRot(x.toDouble()).toFloat(),
+            tileBox.getPixYFromTileYNoRot(y.toDouble()).toFloat(),
+            tileBox.getPixXFromTileXNoRot((x + 1).toDouble()).toFloat(),
+            tileBox.getPixYFromTileYNoRot((y + 1).toDouble()).toFloat()
         )
 
         if (bitmap != null) {

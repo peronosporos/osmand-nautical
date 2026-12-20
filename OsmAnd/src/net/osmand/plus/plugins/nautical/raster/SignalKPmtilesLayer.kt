@@ -18,6 +18,14 @@ import kotlin.math.*
  * previous implementation assumed a plain z/x/y route that no real
  * signalk-pmtiles-plugin exposes.
  *
+ * Since E59 the layer carries the full shared raster paint chain
+ * (opacity, the night-vision filter and the blend modes of the raster
+ * settings control sheet: multiply, and overlay on API 29+) and map
+ * rotation is compensated exactly: when tileBox.rotate != 0 the canvas
+ * is rotated around the view center and tile rects are computed
+ * through the NoRot pixel accessors, so the chart rotates with the
+ * map instead of shearing.
+ *
  * Honest limitations that remain: only the first PMTiles chart is
  * rendered (no chart picker yet), and brotli/zstd-compressed archives
  * fail closed (no render) per the reader's documented scope.
@@ -69,6 +77,16 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
             lastNightVision = isNightVision
         }
 
+        // Blend mode (normal/multiply/overlay) persisted from the raster
+        // control sheet; overlay requires API 29+ and degrades to normal.
+        paint.xfermode = when (app.settings.NAUTICAL_RASTER_CHARTS_BLEND.get()) {
+            1 -> PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
+            2 -> if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                PorterDuffXfermode(PorterDuff.Mode.OVERLAY)
+            } else null
+            else -> null
+        }
+
         val zoom = tileBox.zoom
         val bounds = tileBox.tileBounds ?: return
         
@@ -77,10 +95,22 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
         val right = ceil(bounds.right).toInt()
         val bottom = ceil(bounds.bottom).toInt()
 
+        // Rotate the canvas by the map's rotation so the chart rotates
+        // with the map; drawTile computes its rects through the NoRot
+        // accessors (E59). At rotate == 0 this is a no-op and the drawing
+        // is identical to the pre-E59 behavior.
+        val rotate = tileBox.rotate
+        if (rotate != 0f) {
+            canvas.save()
+            canvas.rotate(rotate, tileBox.centerPixelX.toFloat(), tileBox.centerPixelY.toFloat())
+        }
         for (x in left..right) {
             for (y in top..bottom) {
                 drawTile(canvas, tileBox, x, y, zoom)
             }
+        }
+        if (rotate != 0f) {
+            canvas.restore()
         }
     }
 
@@ -88,11 +118,16 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
         val key = "pmtiles/$zoom/$x/$y"
         val bitmap = tileCache[key]
         
+        // Unrotated map pixels: onDraw has pre-rotated the canvas by
+        // tileBox.rotate (E59), so the tile rect must come from the
+        // NoRot accessors; zoom equals the box zoom here, which makes
+        // these the exact no-rotation counterparts of the previous
+        // getPixXFromTile(x, y, zoom) corner queries.
         drawRect.set(
-            tileBox.getPixXFromTile(x.toDouble(), y.toDouble(), zoom.toFloat()),
-            tileBox.getPixYFromTile(x.toDouble(), y.toDouble(), zoom.toFloat()),
-            tileBox.getPixXFromTile((x + 1).toDouble(), (y + 1).toDouble(), zoom.toFloat()),
-            tileBox.getPixYFromTile((x + 1).toDouble(), (y + 1).toDouble(), zoom.toFloat())
+            tileBox.getPixXFromTileXNoRot(x.toDouble()).toFloat(),
+            tileBox.getPixYFromTileYNoRot(y.toDouble()).toFloat(),
+            tileBox.getPixXFromTileXNoRot((x + 1).toDouble()).toFloat(),
+            tileBox.getPixYFromTileYNoRot((y + 1).toDouble()).toFloat()
         )
 
         if (bitmap != null) {
