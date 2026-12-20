@@ -44,6 +44,13 @@ import kotlin.math.*
  * charts stay visible past the archive's zoom limit; overzoom is an
  * upscaled approximation, never new detail.
  *
+ * Since E65 missing tiles stop re-requesting every frame: a fetch
+ * that returns no tile (a hole in the archive), fails to decode, or
+ * throws is remembered per key and retried at most once every 15 s
+ * per visible hole instead of once per draw frame (see
+ * TileHoleThrottle); the throttle is cleared whenever the source set
+ * changes, because a replaced archive may fill old holes.
+ *
  * Honest limitations, deliberate: viewport
  * selection is per tile (metadata bounds are not consulted, archives
  * simply render their holes), and ancestors deeper than
@@ -62,6 +69,9 @@ class LocalMbtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val tileCache = TileBitmapCache(TileBitmapCache.defaultBudgetBytes())
     private val inFlightRequests = mutableSetOf<String>()
+
+    // E65: per-tile negative-result throttle; see TileHoleThrottle.
+    private val holeThrottle = TileHoleThrottle()
 
     // Chart file name -> tile source; rebuilt by updateSources() after
     // every import or delete, and once lazily on the first draw so
@@ -84,6 +94,7 @@ class LocalMbtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
     override fun destroyLayer() {
         scope.cancel()
         tileCache.evictAll()
+        holeThrottle.clear()
         sources.values.forEach { it.close() }
         sources = emptyMap()
         super.destroyLayer()
@@ -168,6 +179,8 @@ class LocalMbtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
         synchronized(inFlightRequests) {
             tileCache.evictAll()
         }
+        // A replaced or re-imported archive may fill old holes (E65).
+        holeThrottle.clear()
         val newSources = mutableMapOf<String, MBTilesTileSource>()
         val helper = MBTilesHelper(app)
         for (file in files) {
@@ -258,6 +271,9 @@ class LocalMbtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
         val key = "mbtiles/$name/$zoom/$x/$y"
         synchronized(inFlightRequests) {
             if (tileCache[key] != null || inFlightRequests.contains(key)) return
+            // E65: a recently failed tile (archive hole, failed
+            // decode) is not re-requested every frame.
+            if (holeThrottle.isThrottled(key)) return
             inFlightRequests.add(key)
         }
 
@@ -267,15 +283,24 @@ class LocalMbtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
                 // inside getBytes); null = hole in the archive, nothing
                 // to render. IO errors (e.g. the file was deleted) are
                 // swallowed here; updateSources() rebuilds the set.
-                val bytes = source.getBytes(x, y, zoom, null) ?: return@launch
+                val bytes = source.getBytes(x, y, zoom, null)
+                if (bytes == null) {
+                    // Hole in the archive: throttle the refetch (E65).
+                    holeThrottle.mark(key)
+                    return@launch
+                }
                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 if (bitmap != null) {
                     tileCache.put(key, bitmap)
                     withContext(Dispatchers.Main) {
                         mapActivity.mapView.refreshMap()
                     }
+                } else {
+                    // Undecodable tile: throttle the refetch (E65).
+                    holeThrottle.mark(key)
                 }
             } catch (_: Exception) {
+                holeThrottle.mark(key)
             } finally {
                 synchronized(inFlightRequests) {
                     inFlightRequests.remove(key)

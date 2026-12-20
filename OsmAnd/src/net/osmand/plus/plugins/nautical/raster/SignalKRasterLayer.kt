@@ -10,6 +10,14 @@ import kotlin.math.*
 
 /**
  * Renders Signal K raster overlays (Radar, Rain Radar, Cloud Charts).
+ *
+ * Since E65 missing tiles stop re-requesting every frame: a fetch
+ * that answers non-2xx, fails to decode, or throws is remembered per
+ * key and retried at most once every 15 s per visible hole instead of
+ * one HTTP request per hole per draw frame (see TileHoleThrottle).
+ * The active chart is part of the key, so a chart switch naturally
+ * leaves stale holes behind and they age out; the throttle is cleared
+ * at teardown.
  */
 class SignalKRasterLayer(private val mapActivity: MapActivity) : OsmandMapLayer(mapActivity) {
 
@@ -18,6 +26,9 @@ class SignalKRasterLayer(private val mapActivity: MapActivity) : OsmandMapLayer(
     private val tileCache = TileBitmapCache(TileBitmapCache.defaultBudgetBytes())
     
     private val inFlightRequests = mutableSetOf<String>()
+
+    // E65: per-tile negative-result throttle; see TileHoleThrottle.
+    private val holeThrottle = TileHoleThrottle()
     
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         alpha = 255
@@ -52,6 +63,7 @@ class SignalKRasterLayer(private val mapActivity: MapActivity) : OsmandMapLayer(
     override fun destroyLayer() {
         scope.cancel()
         tileCache.evictAll()
+        holeThrottle.clear()
         super.destroyLayer()
     }
 
@@ -158,6 +170,11 @@ class SignalKRasterLayer(private val mapActivity: MapActivity) : OsmandMapLayer(
         val key = "$type/$zoom/$x/$y"
         synchronized(inFlightRequests) {
             if (tileCache[key] != null || inFlightRequests.contains(key)) return
+            // E65: a tile the server does not have (non-2xx or
+            // undecodable) is not re-requested every frame; without
+            // this throttle each visible hole fired one HTTP request
+            // per draw frame.
+            if (holeThrottle.isThrottled(key)) return
             inFlightRequests.add(key)
         }
         
@@ -171,7 +188,12 @@ class SignalKRasterLayer(private val mapActivity: MapActivity) : OsmandMapLayer(
                 val url = "$protocol://$ip:$port/$path/$zoom/$x/$y"
                 
                 val plugin = NauticalPlugin.getInstance()
-                val client = plugin?.okHttpClient ?: return@launch
+                val client = plugin?.okHttpClient
+                if (client == null) {
+                    // No client: nothing can be fetched; throttle (E65).
+                    holeThrottle.mark(key)
+                    return@launch
+                }
                 val request = okhttp3.Request.Builder().url(url).build()
                 // The response must be closed or the connection leaks
                 // (especially non-2xx answers whose body is never read).
@@ -185,11 +207,21 @@ class SignalKRasterLayer(private val mapActivity: MapActivity) : OsmandMapLayer(
                                 withContext(Dispatchers.Main) {
                                     mapActivity.mapView.refreshMap()
                                 }
+                            } else {
+                                // Undecodable body: throttle the refetch (E65).
+                                holeThrottle.mark(key)
                             }
+                        } else {
+                            holeThrottle.mark(key)
                         }
+                    } else {
+                        // No tile on the server (non-2xx): throttle the
+                        // per-frame refetch storm (E65).
+                        holeThrottle.mark(key)
                     }
                 }
             } catch (_: Exception) {
+                holeThrottle.mark(key)
             } finally {
                 synchronized(inFlightRequests) {
                     inFlightRequests.remove(key)
