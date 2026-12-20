@@ -19,6 +19,8 @@ import net.osmand.plus.plugins.nautical.map.controller.SailingMapLayerController
 import net.osmand.plus.plugins.nautical.mob.viewmodel.MobTriggerSource
 import net.osmand.plus.plugins.nautical.mob.viewmodel.MobViewModel
 import net.osmand.plus.plugins.nautical.poi.ui.VhfPoiSearchLayer
+import net.osmand.plus.plugins.nautical.s52.S52MarinerOverrides
+import net.osmand.plus.plugins.nautical.s57.S57Object
 import net.osmand.plus.plugins.nautical.s57.S57SpatialIndex
 import net.osmand.plus.plugins.nautical.ui.NauticalAisDetailsDialog
 import net.osmand.plus.plugins.nautical.ui.widgets.NauticalElectricalDashboardBottomSheet
@@ -786,6 +788,29 @@ internal class NauticalMapContextMenuRegistrar(private val host: NauticalContext
                     applyNauticalStyle()
                     setListener { _, _, _, _ ->
                         NauticalAisDetailsDialog.show(mapActivity.supportFragmentManager, obj.mmsi)
+                        true
+                    }
+                }
+            )
+        }
+
+        // E66: E62's named follow-up - one-tap "Hide this class" for a
+        // tapped S-57 feature, persisted through the same per-object-class
+        // override machinery the mariner objects sheet drives (the sheet
+        // remains the review/revert surface).
+        if (obj is S57Object) {
+            adapter.addItem(
+                ContextMenuItem("nautical_hide_mariner_object_class").apply {
+                    setTitleId(R.string.nautical_hide_mariner_class, mapActivity)
+                    icon = R.drawable.ic_action_layers
+                    applyNauticalStyle()
+                    setListener { _, _, _, _ ->
+                        val overrides = S52MarinerOverrides.read(app).toMutableMap()
+                        overrides[obj.acronym] = S52MarinerOverrides.Override.HIDE
+                        S52MarinerOverrides.write(app, overrides)
+                        app.showToastMessage(R.string.nautical_mariner_class_hidden, obj.acronym)
+                        onRequestRefresh()
+                        app.osmandMap?.refreshMap()
                         true
                     }
                 }
