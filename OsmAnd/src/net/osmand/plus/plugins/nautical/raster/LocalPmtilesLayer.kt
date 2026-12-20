@@ -25,11 +25,20 @@ import kotlin.math.*
  * and tile rects are computed through the NoRot pixel accessors, so
  * the archive rotates with the map instead of shearing.
  *
- * Honest limitations, deliberate: no overzoom above the
- * archive's maxZoom (the reader returns null there), viewport
+ * Since E60 overzoom is synthesized: above the archive's maxZoom the
+ * fetch path retries at the archive's deepest tile covering the tile
+ * position, and the draw path renders the matching quadrant of the
+ * nearest cached ancestor (up to MAX_ANCESTOR_LEVELS levels up),
+ * so charts stay visible past the archive's zoom limit instead of
+ * disappearing.
+ *
+ * Honest limitations, deliberate: viewport
  * selection is per tile through the reader (the PMTiles header has no
- * bounds field, unlike MBTiles metadata), and brotli/zstd-compressed
- * archives fail closed exactly like the server-backed reader.
+ * bounds field, unlike MBTiles metadata), brotli/zstd-compressed
+ * archives fail closed exactly like the server-backed reader, and
+ * ancestors deeper than MAX_ANCESTOR_LEVELS - or whose quadrant
+ * falls below one source pixel - are not drawn; overzoom is an
+ * upscaled approximation, never new detail.
  *
  * Registered by SailingMapLayerController behind the same
  * NAUTICAL_SHOW_PMTILES display toggle as the Signal K PMTiles
@@ -172,25 +181,37 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
 
         if (bitmap != null) {
             canvas.drawBitmap(bitmap, null, drawRect, paint)
-        } else {
-            fetchTile(name, reader, zoom, x, y)
-            // Fallback to parent tile (zoom - 1, x / 2, y / 2) to
-            // eliminate zoom flicker, like the Signal K PMTiles layer.
-            if (zoom > 0) {
-                val parentZoom = zoom - 1
-                val parentX = x shr 1
-                val parentY = y shr 1
-                val parentKey = "local/$name/$parentZoom/$parentX/$parentY"
-                val parentBitmap = tileCache[parentKey]
-                if (parentBitmap != null) {
-                    val halfW = parentBitmap.width / 2
-                    val halfH = parentBitmap.height / 2
-                    val srcLeft = if ((x and 1) != 0) halfW else 0
-                    val srcTop = if ((y and 1) != 0) halfH else 0
-                    parentSrcRect.set(srcLeft, srcTop, srcLeft + halfW, srcTop + halfH)
+            return
+        }
+
+        // Missing: launch the fetch. At zooms above the archive's
+        // maxZoom the IO path retries at the deepest covering tile
+        // (see fetchTile); the quadrant chain below renders it.
+        fetchTile(name, reader, zoom, x, y)
+
+        // Nearest-cached-ancestor quadrant (E60): k == 1 keeps the
+        // zoom-flicker fallback of the previous implementation, k > 1
+        // renders synthesized overzoom once the ancestor fetch lands.
+        // Quadrants that fall below one source pixel are not drawn.
+        var k = 1
+        while (zoom - k >= 0 && k <= MAX_ANCESTOR_LEVELS) {
+            val az = zoom - k
+            val ax = x shr k
+            val ay = y shr k
+            val parentBitmap = tileCache["local/$name/$az/$ax/$ay"]
+            if (parentBitmap != null) {
+                val scale = 1 shl k
+                val srcW = parentBitmap.width / scale
+                val srcH = parentBitmap.height / scale
+                if (srcW >= 1 && srcH >= 1) {
+                    val srcLeft = (x and (scale - 1)) * srcW
+                    val srcTop = (y and (scale - 1)) * srcH
+                    parentSrcRect.set(srcLeft, srcTop, srcLeft + srcW, srcTop + srcH)
                     canvas.drawBitmap(parentBitmap, parentSrcRect, drawRect, paint)
                 }
+                return
             }
+            k++
         }
     }
 
@@ -204,15 +225,31 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
         scope.launch(Dispatchers.IO) {
             try {
                 // Null means the tile is absent from the archive (a
-                // hole) or uses an unsupported compression: nothing to
-                // render. IO errors (e.g. the file was deleted) are
+                // hole), out of the archive's zoom range, or uses an
+                // unsupported compression: nothing to render at this
+                // zoom. IO errors (e.g. the file was deleted) are
                 // swallowed here; updateSources() rebuilds the set.
-                val bytes = reader.getTileBytes(zoom, x, y) ?: return@launch
-                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                if (bitmap != null) {
-                    tileCache.put(key, bitmap)
-                    withContext(Dispatchers.Main) {
-                        mapActivity.mapView.refreshMap()
+                val bytes = reader.getTileBytes(zoom, x, y)
+                if (bytes != null) {
+                    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    if (bitmap != null) {
+                        tileCache.put(key, bitmap)
+                        withContext(Dispatchers.Main) {
+                            mapActivity.mapView.refreshMap()
+                        }
+                    }
+                } else {
+                    // Synthesized overzoom (E60): zoomed above the
+                    // archive's maxZoom, so fetch the deepest tile
+                    // covering this position instead; the draw-path
+                    // ancestor chain renders its quadrant next frame.
+                    // headerOrNull is cheap here - the header is cached
+                    // after the call above - and null only for an
+                    // unreadable archive, where nothing can be done.
+                    val h = reader.headerOrNull() ?: return@launch
+                    if (zoom > h.maxZoom) {
+                        val oz = zoom - h.maxZoom
+                        fetchTile(name, reader, h.maxZoom, x shr oz, y shr oz)
                     }
                 }
             } catch (_: Exception) {
@@ -222,5 +259,15 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
                 }
             }
         }
+    }
+
+    companion object {
+        /**
+         * Deepest ancestor the quadrant fallback consults (E60). Eight
+         * levels is past the useful-blur horizon for 256px tiles (the
+         * quadrant is 1 source pixel there); deeper ancestors are
+         * skipped rather than drawn.
+         */
+        private const val MAX_ANCESTOR_LEVELS = 8
     }
 }
