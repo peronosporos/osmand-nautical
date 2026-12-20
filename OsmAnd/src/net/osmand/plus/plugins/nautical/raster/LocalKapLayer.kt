@@ -27,13 +27,15 @@ import kotlin.math.tan
  *
  * The overview is drawn with the shared raster paint chain: opacity,
  * the night-vision filter and the blend modes of the raster settings
- * control sheet, exactly like the MBTiles layer.
+ * control sheet, exactly like the MBTiles layer. Since E59 map
+ * rotation is compensated exactly: when tileBox.rotate != 0 the
+ * canvas is rotated around the view center and the overlay anchors
+ * through the NoRot pixel accessors, so the chart rotates with the
+ * map instead of shearing.
  *
  * Honest limitations, deliberate: overview quality only (a single
  * sampled image per chart, no per-zoom tiles; zooming in shows
- * upscaled pixels); no map-rotation compensation (the overlay is
- * drawn as a screen-space rectangle recomputed every frame, so on a
- * rotated map it shears instead of rotating); spherical Mercator
+ * upscaled pixels); spherical Mercator
  * assumed (charts on other projections or with a non-zero latitude
  * of origin are approximated); no datum shift (charts render in
  * their header datum as if WGS84); charts without at least two REF
@@ -139,8 +141,20 @@ class LocalKapLayer(private val mapActivity: MapActivity) : OsmandMapLayer(mapAc
         }
 
         val view = tileBox.latLonBounds ?: return
+        // Rotate the canvas by the map's rotation so the overlays rotate
+        // with the map; drawChart anchors through the NoRot pixel
+        // accessors (E59). At rotate == 0 this is a no-op and the drawing
+        // is identical to the pre-E59 behavior.
+        val rotate = tileBox.rotate
+        if (rotate != 0f) {
+            canvas.save()
+            canvas.rotate(rotate, tileBox.centerPixelX.toFloat(), tileBox.centerPixelY.toFloat())
+        }
         for ((name, chart) in sources) {
             drawChart(canvas, tileBox, view, name, chart)
+        }
+        if (rotate != 0f) {
+            canvas.restore()
         }
     }
 
@@ -205,16 +219,17 @@ class LocalKapLayer(private val mapActivity: MapActivity) : OsmandMapLayer(mapAc
         }
 
         // Anchor the overview between the pixel (0,0) and (w,h)
-        // corners through the REF fit; no map-rotation compensation
-        // (honest limitation above).
+        // corners through the REF fit, in unrotated map pixels; the
+        // canvas has been rotated by onDraw, so the overlay rotates
+        // with the map instead of shearing (E59).
         val tlLon = geo.lonAt(0.0)
         val tlLat = geo.latAt(0.0)
         val brLon = geo.lonAt(overview.width.toDouble())
         val brLat = geo.latAt(overview.height.toDouble())
-        val left = tileBox.getPixXFromLatLon(tlLat, tlLon)
-        val top = tileBox.getPixYFromLatLon(tlLat, tlLon)
-        val right = tileBox.getPixXFromLatLon(brLat, brLon)
-        val bottom = tileBox.getPixYFromLatLon(brLat, brLon)
+        val left = tileBox.getPixXFromLonNoRot(tlLon).toFloat()
+        val top = tileBox.getPixYFromLatNoRot(tlLat).toFloat()
+        val right = tileBox.getPixXFromLonNoRot(brLon).toFloat()
+        val bottom = tileBox.getPixYFromLatNoRot(brLat).toFloat()
         if (right <= left || bottom <= top) return
 
         drawRect.set(left, top, right, bottom)
