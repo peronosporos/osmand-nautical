@@ -77,6 +77,33 @@
                         android:layout_height="wrap_content"
                         android:checked="true"
                         android:text="@string/nautical_layer_pressure_isobars" />
+
+                    <!-- E71: the three E63/E64/E69 display toggles surface as
+                         chips (the code-built settings switches were removed -
+                         one surface per toggle, like waves and pressure). -->
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_layer_conditions"
+                        style="@style/Widget.MaterialComponents.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="@string/nautical_layer_conditions" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_layer_sst_heatmap"
+                        style="@style/Widget.MaterialComponents.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="false"
+                        android:text="@string/nautical_layer_sst_heatmap" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_layer_wind_heatmap"
+                        style="@style/Widget.MaterialComponents.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="false"
+                        android:text="@string/nautical_layer_wind_heatmap" />
                 </com.google.android.material.chip.ChipGroup>
             </HorizontalScrollView>
 

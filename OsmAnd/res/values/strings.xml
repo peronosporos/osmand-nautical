@@ -8937,7 +8937,7 @@ Download tile maps directly, or copy them as SQLite database files to OsmAnd\'s 
     <string name="nautical_s52_mariner_empty">No S-57 objects indexed yet</string>
     <string name="nautical_hide_mariner_class">Hide this class</string>
     <string name="nautical_mariner_class_hidden">Class %1$s set to Never (undo in Mariner\'s object display)</string>
-    <string name="nautical_grib_conditions_labels">Sea / air temperature and precipitation labels</string>
-    <string name="nautical_grib_sst_heatmap">Sea temperature heatmap</string>
-    <string name="nautical_grib_wind_heatmap">Wind speed heatmap</string>
+    <string name="nautical_layer_conditions">Conditions</string>
+    <string name="nautical_layer_sst_heatmap">Sea temp map</string>
+    <string name="nautical_layer_wind_heatmap">Wind map</string>
 </resources>
