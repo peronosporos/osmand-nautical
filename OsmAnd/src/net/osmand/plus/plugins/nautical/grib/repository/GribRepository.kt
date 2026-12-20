@@ -60,6 +60,14 @@ class GribRepository {
         const val GRIB_CONDITIONS_PROP = "nauticalGribShowConditions"
 
         /**
+         * E64: custom-prop key of the sea-temperature heatmap toggle
+         * ("true"/"false", default "false" - opt-in: the surface paints
+         * over the base map). The GRIB manager sheet exposes a switch
+         * bound to it, like the conditions toggle above.
+         */
+        const val SST_HEATMAP_PROP = "nauticalGribSstHeatmap"
+
+        /**
          * EB1-01 (E43b, design C): hard ceiling on ONE forecast timestep's
          * decoded footprint. Timestep paging keeps steady-state residency at
          * MAX_DECODED_STEPS timesteps, but a single pathological timestep

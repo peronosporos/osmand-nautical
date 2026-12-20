@@ -24,6 +24,11 @@ import androidx.core.graphics.withTranslation
  */
 class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
 
+    private companion object {
+        /** E64: the heatmap cell fill alpha (the base map stays visible beneath). */
+        const val SST_HEATMAP_ALPHA = 120
+    }
+
     private val isobarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ContextCompat.getColor(context, R.color.nautical_day_gray) // Dark gray for isobars
         style = Paint.Style.STROKE
@@ -105,6 +110,14 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
     }
     private val conditionsLabelRect = RectF()
 
+    // E64: the SST heatmap cell fill (per-cell color; the night-vision
+    // filter rides on the colorFilter set in applyThemePaints).
+    private val sstHeatmapPaint = Paint().apply {
+        style = Paint.Style.FILL
+        alpha = SST_HEATMAP_ALPHA
+    }
+    private val sstCellRect = RectF()
+
     private val labelRect = RectF()
 
     private data class WaveVector(
@@ -134,6 +147,15 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         val color: Int
     )
 
+    // E64: one heatmap lattice cell - the southwest corner plus the cell
+    // size in degrees and the ramp-resolved fill color.
+    private data class SstCell(
+        val lat: Double,
+        val lon: Double,
+        val sizeDeg: Double,
+        val color: Int
+    )
+
     private data class GribRenderCache(
         val isobarLatLons: List<Pair<net.osmand.data.LatLon, net.osmand.data.LatLon>> = emptyList(),
         val troughLatLons: List<Pair<net.osmand.data.LatLon, net.osmand.data.LatLon>> = emptyList(),
@@ -145,7 +167,10 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         val timestamp: Long = 0,
         val isExpired: Boolean = false,
         // E63: the sparse sea/air temperature and precipitation labels.
-        val conditionLabels: List<ConditionLabel> = emptyList()
+        val conditionLabels: List<ConditionLabel> = emptyList(),
+        // E64: the sea-temperature heatmap lattice (empty when the toggle
+        // is off or the file carries no sea temperature).
+        val sstCells: List<SstCell> = emptyList()
     )
 
     private var isobarLinesBuffer = FloatArray(2048)
@@ -214,6 +239,32 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
 
         val cache = renderCache
         
+        // 0. (E64) the SST heatmap surface, under everything else GRIB
+        // draws. The raster-charts rotation pattern (E59): the canvas is
+        // pre-rotated by the map rotation and the cells anchor through the
+        // NoRot pixel accessors, so the surface rotates with the map.
+        if (cache.sstCells.isNotEmpty()) {
+            val mapRotate = tileBox.rotate
+            if (mapRotate != 0f) {
+                canvas.save()
+                canvas.rotate(mapRotate, tileBox.centerPixelX.toFloat(), tileBox.centerPixelY.toFloat())
+            }
+            for (cell in cache.sstCells) {
+                val left = tileBox.getPixXFromLonNoRot(cell.lon).toFloat()
+                val top = tileBox.getPixYFromLatNoRot(cell.lat + cell.sizeDeg).toFloat()
+                val right = tileBox.getPixXFromLonNoRot(cell.lon + cell.sizeDeg).toFloat()
+                val bottom = tileBox.getPixYFromLatNoRot(cell.lat).toFloat()
+                sstHeatmapPaint.color = cell.color
+                // Half a pixel of overlap per side so adjacent cells never
+                // leave hairline gaps at fractional zooms.
+                sstCellRect.set(left - 0.5f, top - 0.5f, right + 0.5f, bottom + 0.5f)
+                canvas.drawRect(sstCellRect, sstHeatmapPaint)
+            }
+            if (mapRotate != 0f) {
+                canvas.restore()
+            }
+        }
+
         // 1. Accent highlights along steep pressure gradient troughs
         if (cache.troughLatLons.isNotEmpty()) {
             val neededSize = cache.troughLatLons.size * 4
@@ -293,6 +344,7 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
             warningBgPaint.color = ContextCompat.getColor(context, R.color.nautical_night_vision_bg)
             warningPaint.color = ContextCompat.getColor(context, R.color.nautical_night_vision_primary)
             conditionsLabelBgPaint.color = ContextCompat.getColor(context, R.color.nautical_night_vision_bg)
+            sstHeatmapPaint.colorFilter = NauticalPlugin.NIGHT_VISION_FILTER
         } else {
             isobarPaint.color = ContextCompat.getColor(context, R.color.nautical_day_gray) // Dark gray for isobars
             troughPaint.color = ContextCompat.getColor(context, R.color.nautical_day_coral) // Coral/amber accent for steep pressure gradients
@@ -308,6 +360,7 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
             warningPaint.color = ContextCompat.getColor(context, R.color.nautical_map_icon_alert)
             conditionsLabelBgPaint.color = ContextCompat.getColor(context, R.color.nautical_map_text)
             conditionsLabelBgPaint.alpha = 170
+            sstHeatmapPaint.colorFilter = null
         }
     }
 
@@ -532,12 +585,21 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
                     prepareConditions(tileBox, repository, timestamp, conditionLabels,
                         NauticalPlugin.isNightVision(app))
                 }
+                // E64: the SST heatmap (opt-in toggle; the surface paints
+                // under every other GRIB item).
+                val showSstHeatmap = osmandSettings.getCustomRenderProperty(
+                    net.osmand.plus.plugins.nautical.grib.repository.GribRepository.SST_HEATMAP_PROP, "false"
+                ).get().toBoolean()
+                val sstCells = mutableListOf<SstCell>()
+                if (showSstHeatmap) {
+                    prepareSstHeatmap(tileBox, repository, timestamp, sstCells)
+                }
 
                 val gridData = repository.gridData
                 val latestTime = gridData?.timeSteps?.maxByOrNull { it.timestamp }?.timestamp ?: 0L
                 val isExpired = latestTime > 0 && (timestamp - latestTime) > 86400000L
 
-                GribRenderCache(isobarLatLons, troughLatLons, isobarLabels, waveVectors, tileBox.zoom, center.latitude, center.longitude, timestamp, isExpired, conditionLabels)
+                GribRenderCache(isobarLatLons, troughLatLons, isobarLabels, waveVectors, tileBox.zoom, center.latitude, center.longitude, timestamp, isExpired, conditionLabels, sstCells)
             }
             renderCache = newCache
             app.osmandMap?.refreshMap()
@@ -763,6 +825,72 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
     private fun formatTemp(tempC: Double, imperial: Boolean): String =
         if (imperial) String.format(Locale.US, "%.0f\u00b0F", tempC * 9.0 / 5.0 + 32.0)
         else String.format(Locale.US, "%.0f\u00b0C", tempC)
+
+    /**
+     * E64: the SST heatmap lattice. One interpolated sample at each cell's
+     * CENTER (the repository query already bilinearly interpolates), one
+     * ramp color per cell. Honest limits, deliberate: a lattice of flat
+     * cells, not a per-pixel gradient surface; values outside the plausible
+     * sea-temperature band (-2..40 C) are skipped; and the surface rebuilds
+     * with the render cache, so it follows the same pan-debounce thresholds
+     * as the isobars and waves.
+     */
+    private fun prepareSstHeatmap(
+        tileBox: RotatedTileBox,
+        repository: GribRepository,
+        timestamp: Long,
+        cells: MutableList<SstCell>
+    ) {
+        val bounds = tileBox.latLonBounds
+        val step = if (tileBox.zoom > 10) 0.25 else 0.5
+        val minLat = floor(min(bounds.top, bounds.bottom) / step) * step
+        val maxLat = ceil(max(bounds.top, bounds.bottom) / step) * step
+        val minLon = floor(bounds.left / step) * step
+        val maxLon = ceil(bounds.right / step) * step
+
+        for (lat in generateSequence(minLat) { it + step }.takeWhile { it < maxLat }) {
+            for (lon in generateSequence(minLon) { it + step }.takeWhile { it < maxLon }) {
+                val seaTempK = repository.getSeaTemp(lat + step / 2, lon + step / 2, timestamp) ?: continue
+                val tempC = seaTempK - 273.15
+                if (tempC < -2.0 || tempC > 40.0) continue
+                cells.add(SstCell(lat, lon, step, sstColorOf(tempC)))
+            }
+        }
+    }
+
+    /** E64: the classic SST color ramp (deep blue -> cyan -> green -> yellow -> red), linear between stops. */
+    private fun sstColorOf(tempC: Double): Int {
+        val stops = arrayOf(
+            -2.0 to intArrayOf(30, 60, 120),
+            6.0 to intArrayOf(40, 120, 200),
+            12.0 to intArrayOf(60, 180, 220),
+            18.0 to intArrayOf(120, 210, 120),
+            22.0 to intArrayOf(250, 220, 90),
+            26.0 to intArrayOf(240, 140, 50),
+            32.0 to intArrayOf(200, 40, 40)
+        )
+        if (tempC <= stops.first().first) {
+            val c = stops.first().second
+            return android.graphics.Color.argb(SST_HEATMAP_ALPHA, c[0], c[1], c[2])
+        }
+        if (tempC >= stops.last().first) {
+            val c = stops.last().second
+            return android.graphics.Color.argb(SST_HEATMAP_ALPHA, c[0], c[1], c[2])
+        }
+        for (i in 0 until stops.size - 1) {
+            val (t0, c0) = stops[i]
+            val (t1, c1) = stops[i + 1]
+            if (tempC in t0..t1) {
+                val f = ((tempC - t0) / (t1 - t0)).coerceIn(0.0, 1.0)
+                val r = (c0[0] + f * (c1[0] - c0[0])).toInt()
+                val g = (c0[1] + f * (c1[1] - c0[1])).toInt()
+                val b = (c0[2] + f * (c1[2] - c0[2])).toInt()
+                return android.graphics.Color.argb(SST_HEATMAP_ALPHA, r, g, b)
+            }
+        }
+        val c = stops.last().second
+        return android.graphics.Color.argb(SST_HEATMAP_ALPHA, c[0], c[1], c[2])
+    }
 
     private fun prepareWaves(tileBox: RotatedTileBox, repository: GribRepository, timestamp: Long, vectors: MutableList<WaveVector>) {
         val bounds = tileBox.latLonBounds
