@@ -130,9 +130,13 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
         val map = app.osmandMap
         val plugin = net.osmand.plus.plugins.nautical.NauticalPlugin.getInstance()
 
-        // Note: wind barbs / gusts / temperature chips were REMOVED — the GRIB
-        // map layer only renders pressure isobars and waves, so those toggles
-        // were fake functionality (changed nothing but looked live).
+        // Note: wind barbs / gusts / temperature chips were REMOVED (the
+        // toggles were fake functionality back then: the layer ignored
+        // them). Honest correction since E63/E64: the GRIB map layer now
+        // renders pressure isobars, waves, currents, the E63 conditions
+        // labels (this sheet's own switch) and the E64 SST heatmap, so a
+        // temperature chip would be meaningful again; re-adding chips is
+        // a product decision, not an automatic fix.
         val chipWaves = view.findViewById<com.google.android.material.chip.Chip>(R.id.chip_layer_waves)
         val chipPressure = view.findViewById<com.google.android.material.chip.Chip>(R.id.chip_layer_pressure)
 
