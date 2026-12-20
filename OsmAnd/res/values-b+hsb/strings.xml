@@ -1580,7 +1580,6 @@
     <string name="join_segments">Segmenty zwjazać</string>
     <string name="add_new_profile_q">Nowy profil \'%1$s\' dodać\?</string>
     <string name="world_ski_missing">Wosebita offline-karta ma so sćahnyć, zo bychu so sněhakowanske karty pokazać móhli</string>
-    <string name="nautical_maps_missing">Sćehń sej offline-kartu, zo bychu so nawtiske podaća pokazać móhli</string>
     <string name="osmo_edit_color">Barba</string>
     <string name="use_displayed_track_for_navigation">Pokazanu čaru za nawigaciju wužić\?</string>
     <string name="recording_open_external_player">Eksterny wothrawak wočinić</string>

@@ -3568,7 +3568,6 @@
     <string name="rendering_value_highContrastRoads_name">Drumuri cu contrast ridicat</string>
     <string name="avoid_roads_msg">Declanșarea unui traseu alternativ prin selectarea drumurilor care trebuie evitate</string>
     <string name="remove_the_tag">SCOATEȚI ETICHETA</string>
-    <string name="nautical_maps_missing">Descărcați harta specială offline pentru a afișa detalii nautice.</string>
     <string name="world_ski_missing">Descărcați harta specială offline pentru a afișa facilitățile de schi.</string>
     <string name="rendering_attr_pisteGrooming_name">Amenajare pistă</string>
     <string name="osmand_distance_planning_plugin_description">Creați trasee prin atingerea hărții sau prin utilizarea sau modificarea fișierelor GPX existente, pentru a planifica o călătorie și a măsura distanța dintre puncte. Rezultatul poate fi salvat ca fișier GPX pentru a fi folosit ulterior pentru navigare.</string>

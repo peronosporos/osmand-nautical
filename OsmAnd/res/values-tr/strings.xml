@@ -1679,7 +1679,6 @@
     <string name="free">%1$s boş</string>
     <string name="rendering_attr_pisteGrooming_name">Pist tımar</string>
     <string name="world_ski_missing">Kayak tesislerini görüntülemek için özel çevrim dışı haritayı indirin.</string>
-    <string name="nautical_maps_missing">Deniz ayrıntılarını görüntülemek için özel çevrim dışı haritayı indirin.</string>
     <string name="remove_the_tag">Etiketi Kaldır</string>
     <string name="version_settings_descr">Gecelik derlemeleri indir.</string>
     <string name="version_settings">Derlemeler</string>

@@ -1341,7 +1341,6 @@
     <string name="plugin_ski_name">Лижні мапи</string>
     <string name="plugin_nautical_name">Морські мапи</string>
     <string name="world_ski_missing">Для показу лижних мап, потрібно завантажити спеціалізовані мапи.</string>
-    <string name="nautical_maps_missing">Для показу морських мап, потрібно завантажити спеціалізовані мапи.</string>
     <string name="edit_group">Редагувати групу</string>
     <string name="parking_place">Місце стоянки</string>
     <string name="remove_the_tag">ВИЛУЧИТИ ТЕҐ</string>

@@ -1370,7 +1370,6 @@
     <string name="free">"Brīvi %1$s "</string>
     <string name="device_memory">Ierīces atmiņa</string>
     <string name="world_ski_missing">Lai varētu parādīt slēpošanas kartes, vispirms ir jālejupielādē īpaša karte bezsaistes lietošanai</string>
-    <string name="nautical_maps_missing">Lai attēlotu kuģošanas karti, tā ir atsevišķi jālejupielādē</string>
     <string name="edit_group">Labot grupu</string>
     <string name="parking_place">Stāvvieta</string>
     <string name="remove_the_tag">Dzēst atzīmi</string>

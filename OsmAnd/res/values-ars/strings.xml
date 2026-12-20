@@ -3848,7 +3848,6 @@
     <string name="shared_string_visible_on_map">مرئي على الخريطة</string>
     <string name="apply_preference_to_all_profiles">طبق هذا التغيير على كافة ملفات التعريف أو المحددة منها.</string>
     <string name="index_name_germany">أوروبا - ألمانيا</string>
-    <string name="nautical_maps_missing">لعرض الخرائط البحرية، يجب تحميل خريطة خاصة محلياً.</string>
     <string name="use_native_pt">تطوير النقل العام المحلي</string>
     <string name="poi_action_change">تغيير</string>
     <string name="routing_profile_geocoding">الترميز الجغرافي</string>

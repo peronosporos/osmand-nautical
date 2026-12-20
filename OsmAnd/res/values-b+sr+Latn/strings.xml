@@ -316,7 +316,6 @@
     <string name="plugin_ski_name">Pregled skijaške mape</string>
     <string name="plugin_nautical_name">Pregled nautičke mape</string>
     <string name="world_ski_missing">Preuzmi posebnu mapu bez interneta radi prikaza skijaške mape.</string>
-    <string name="nautical_maps_missing">Za prikaz pomorskih objekata preuzeti posebnu mapu.</string>
     <string name="edit_group">Uredi grupu</string>
     <string name="remove_the_tag">UKLONI OZNAKU</string>
     <string name="gps_status">GPS status</string>

@@ -2365,7 +2365,6 @@
     <string name="gps_status">Estáu del GPS</string>
     <string name="parking_place">Parking spot</string>
     <string name="edit_group">Edit group</string>
-    <string name="nautical_maps_missing">Download the special offline map to display nautical details.</string>
     <string name="world_ski_missing">Download the special offline map to display skiing facilities.</string>
     <string name="rendering_attr_pisteGrooming_name">Piste grooming</string>
     <string name="watch">Watch</string>

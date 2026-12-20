@@ -1393,7 +1393,6 @@
     <string name="free">%1$s livre</string>
     <string name="device_memory">Memória do dispositivo</string>
     <string name="world_ski_missing">Para mostrar mapas de esqui, tem de descarregar o mapa offline especial.</string>
-    <string name="nautical_maps_missing">Para mostrar mapas náuticos, tem de descarregar o mapa offline especial.</string>
     <string name="edit_group">Editar grupo</string>
     <string name="parking_place">Lugar de estacionamento</string>
     <string name="version_settings">Versões de teste</string>

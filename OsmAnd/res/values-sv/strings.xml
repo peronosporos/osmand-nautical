@@ -1335,7 +1335,6 @@
     <string name="plugin_ski_name">Skidkartsvy</string>
     <string name="plugin_nautical_name">Sjökortsvy</string>
     <string name="world_ski_missing">Ladda ner den speciella offline-kartan för att visa skidåkning.</string>
-    <string name="nautical_maps_missing">Ladda ner den speciella offline-kartan för att visa nautiska detaljer.</string>
     <string name="rendering_attr_pisteGrooming_name">Pist- och spårpreparering</string>
     <string name="free">Ledigt %1$s</string>
     <string name="device_memory">Intern lagring</string>

@@ -1331,7 +1331,6 @@
     <string name="plugin_ski_name">Skikort</string>
     <string name="plugin_nautical_name">Søkortsvisning</string>
     <string name="world_ski_missing">Hent det særlige offlinekort for at få vist skifaciliteter.</string>
-    <string name="nautical_maps_missing">Hent det særlige offlinekort for at få vist nautiske detaljer.</string>
     <string name="rendering_attr_pisteGrooming_name">Pistepreparering</string>
     <string name="free">Ledig %1$s</string>
     <string name="device_memory">Lagerplads</string>

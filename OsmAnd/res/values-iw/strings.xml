@@ -2096,7 +2096,6 @@
     <string name="plugin_ski_name">תצוגת מפת סקי</string>
     <string name="share_note">שיתוף פתק</string>
     <string name="world_ski_missing">הורדת המפה הבלתי מקוונת המיוחדת כדי להציג תכונות סקי.</string>
-    <string name="nautical_maps_missing">הורדת המפה הבלתי מקוונת המיוחדת כדי להציג פרטים ימיים.</string>
     <string name="avoid_roads_msg">ניתן לבקש נתיב חלופי על ידי בחירת דרכים בלתי רצויות</string>
     <string name="routing_attr_no_new_routing_name">כללי ניתוב גרסה 1.9</string>
     <string name="routing_attr_no_new_routing_description">לא להשתמש בכללי הניתוב שנוספו ב־1.9.</string>

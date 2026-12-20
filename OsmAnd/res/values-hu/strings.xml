@@ -1353,7 +1353,6 @@
     <string name="plugin_ski_name">Sítérképnézet</string>
     <string name="plugin_nautical_name">Hajózási térképnézet</string>
     <string name="world_ski_missing">Töltse le a speciális offline térképet a sílétesítmények megjelenítéséhez.</string>
-    <string name="nautical_maps_missing">Töltse le a speciális offline térképet a hajózási adatok megjelenítéséhez.</string>
     <string name="device_memory">Eszköz memóriája</string>
     <string name="free">%1$s szabad</string>
     <string name="roads_only">Csak utak</string>

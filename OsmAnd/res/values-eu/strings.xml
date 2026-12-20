@@ -1682,7 +1682,6 @@
     <string name="free">%1$s libre</string>
     <string name="device_memory">Gailuaren memoria</string>
     <string name="world_ski_missing">Deskargatu ski pistak ikusteko lineaz kanpoko mapa berezia.</string>
-    <string name="nautical_maps_missing">Deskargatu mapa nautikoak bistaratzeko lineaz kanpoko mapa berezia.</string>
     <string name="edit_group">Editatu taldea</string>
     <string name="parking_place">Aparkalekua</string>
     <string name="remove_the_tag">KENDU ETIKETA</string>

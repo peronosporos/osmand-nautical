@@ -3696,7 +3696,6 @@
 \nNid oes angen lawrlwytho map arbennig, mae\'r olygfa\'n cael ei chreu o\'n mapiau safonol.
 \n
 \nGellir dychwelyd y wedd hon trwy naill ai ei dad-ysgogi eto yma, neu trwy newid yr \'Arddull Map\' o dan \'Ffurfweddu map\' fel y dymunir.</string>
-    <string name="nautical_maps_missing">Llwythwch i lawr y map all-lein arbennig i ddangos y nodweddion sgïo.</string>
     <string name="proxy_pref_descr">Nodwch weinydd dirprwyol.</string>
     <string name="rendering_value_germanRoadAtlas_name">Atlas ffordd yr Almaen</string>
     <string name="rendering_value_highContrastRoads_name">Ffyrdd cyferbyniad uchel</string>
