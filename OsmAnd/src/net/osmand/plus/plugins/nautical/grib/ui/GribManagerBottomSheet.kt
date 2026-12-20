@@ -130,19 +130,33 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
         val map = app.osmandMap
         val plugin = net.osmand.plus.plugins.nautical.NauticalPlugin.getInstance()
 
-        // Note: wind barbs / gusts / temperature chips were REMOVED (the
-        // toggles were fake functionality back then: the layer ignored
-        // them). Honest correction since E63/E64: the GRIB map layer now
-        // renders pressure isobars, waves, currents, the E63 conditions
-        // labels (this sheet's own switch) and the E64 SST heatmap, so a
-        // temperature chip would be meaningful again; re-adding chips is
-        // a product decision, not an automatic fix.
+        // E71: the wind-barbs / gusts / temperature chips that were
+        // removed as fake functionality became meaningful again once
+        // E63/E64/E69 made the layer render conditions labels and the
+        // SST/wind heatmaps - the chips below surface those three
+        // toggles (the product decision the E67 comment deferred), and
+        // the code-built settings-section switches were removed so each
+        // toggle has exactly one surface, like waves and pressure.
         val chipWaves = view.findViewById<com.google.android.material.chip.Chip>(R.id.chip_layer_waves)
         val chipPressure = view.findViewById<com.google.android.material.chip.Chip>(R.id.chip_layer_pressure)
+        val chipConditions = view.findViewById<com.google.android.material.chip.Chip>(R.id.chip_layer_conditions)
+        val chipSstHeatmap = view.findViewById<com.google.android.material.chip.Chip>(R.id.chip_layer_sst_heatmap)
+        val chipWindHeatmap = view.findViewById<com.google.android.material.chip.Chip>(R.id.chip_layer_wind_heatmap)
 
         // Restore the real persisted layer states.
         chipWaves?.isChecked = app.settings.NAUTICAL_SHOW_GRIB_WAVES.get()
         chipPressure?.isChecked = app.settings.NAUTICAL_SHOW_GRIB_PRESSURE.get()
+        // E71: the three E63/E64/E69 display toggles, restored from their
+        // persisted custom-render-property values.
+        chipConditions?.isChecked = app.settings.getCustomRenderProperty(
+            net.osmand.plus.plugins.nautical.grib.repository.GribRepository.GRIB_CONDITIONS_PROP, "true"
+        ).get().toBoolean()
+        chipSstHeatmap?.isChecked = app.settings.getCustomRenderProperty(
+            net.osmand.plus.plugins.nautical.grib.repository.GribRepository.SST_HEATMAP_PROP, "false"
+        ).get().toBoolean()
+        chipWindHeatmap?.isChecked = app.settings.getCustomRenderProperty(
+            net.osmand.plus.plugins.nautical.grib.repository.GribRepository.WIND_HEATMAP_PROP, "false"
+        ).get().toBoolean()
 
         // Toggles write the persisted prefs AND force an immediate render-cache
         // rebuild (previously the pref only took effect after a pan debounce).
@@ -154,6 +168,27 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
         }
         chipPressure?.setOnCheckedChangeListener { _, checked ->
             app.settings.NAUTICAL_SHOW_GRIB_PRESSURE.set(checked)
+            gribLayer?.invalidateRenderCache()
+            map?.refreshMap()
+        }
+        chipConditions?.setOnCheckedChangeListener { _, checked ->
+            app.settings.getCustomRenderProperty(
+                net.osmand.plus.plugins.nautical.grib.repository.GribRepository.GRIB_CONDITIONS_PROP, "true"
+            ).set(checked.toString())
+            gribLayer?.invalidateRenderCache()
+            map?.refreshMap()
+        }
+        chipSstHeatmap?.setOnCheckedChangeListener { _, checked ->
+            app.settings.getCustomRenderProperty(
+                net.osmand.plus.plugins.nautical.grib.repository.GribRepository.SST_HEATMAP_PROP, "false"
+            ).set(checked.toString())
+            gribLayer?.invalidateRenderCache()
+            map?.refreshMap()
+        }
+        chipWindHeatmap?.setOnCheckedChangeListener { _, checked ->
+            app.settings.getCustomRenderProperty(
+                net.osmand.plus.plugins.nautical.grib.repository.GribRepository.WIND_HEATMAP_PROP, "false"
+            ).set(checked.toString())
             gribLayer?.invalidateRenderCache()
             map?.refreshMap()
         }
@@ -338,62 +373,6 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
                 }
             }
             container.addView(throttleSwitch, container.indexOfChild(waveToSwitch) + 1)
-
-            // E63: the conditions-labels toggle (the sparse sea/air
-            // temperature and precipitation labels on the GRIB overlay),
-            // code-built and persisted like the throttle switch above.
-            val conditionsPref = settings.getCustomRenderProperty(
-                net.osmand.plus.plugins.nautical.grib.repository.GribRepository.GRIB_CONDITIONS_PROP, "true"
-            )
-            val conditionsSwitch = com.google.android.material.switchmaterial.SwitchMaterial(requireContext()).apply {
-                layoutParams = android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
-                text = getString(R.string.nautical_grib_conditions_labels)
-                isChecked = conditionsPref.get().toBoolean()
-                setOnCheckedChangeListener { _, checked ->
-                    conditionsPref.set(checked.toString())
-                    app.osmandMap?.refreshMap()
-                }
-            }
-            container.addView(conditionsSwitch, container.indexOfChild(throttleSwitch) + 1)
-
-            // E64: the sea-temperature heatmap toggle (the color surface
-            // on the GRIB overlay), code-built and persisted like the
-            // switches above; opt-in (default off).
-            val sstHeatmapPref = settings.getCustomRenderProperty(
-                net.osmand.plus.plugins.nautical.grib.repository.GribRepository.SST_HEATMAP_PROP, "false"
-            )
-            val sstHeatmapSwitch = com.google.android.material.switchmaterial.SwitchMaterial(requireContext()).apply {
-                layoutParams = android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
-                text = getString(R.string.nautical_grib_sst_heatmap)
-                isChecked = sstHeatmapPref.get().toBoolean()
-                setOnCheckedChangeListener { _, checked ->
-                    sstHeatmapPref.set(checked.toString())
-                    app.osmandMap?.refreshMap()
-                }
-            }
-            container.addView(sstHeatmapSwitch, container.indexOfChild(conditionsSwitch) + 1)
-
-            // E69: the wind-speed heatmap toggle, code-built and persisted
-            // like the switches above; opt-in (default off).
-            val windHeatmapPref = settings.getCustomRenderProperty(
-                net.osmand.plus.plugins.nautical.grib.repository.GribRepository.WIND_HEATMAP_PROP, "false"
-            )
-            val windHeatmapSwitch = com.google.android.material.switchmaterial.SwitchMaterial(requireContext()).apply {
-                layoutParams = android.widget.LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
-                text = getString(R.string.nautical_grib_wind_heatmap)
-                isChecked = windHeatmapPref.get().toBoolean()
-                setOnCheckedChangeListener { _, checked ->
-                    windHeatmapPref.set(checked.toString())
-                    app.osmandMap?.refreshMap()
-                }
-            }
-            container.addView(windHeatmapSwitch, container.indexOfChild(sstHeatmapSwitch) + 1)
 
             // res wave 3 (EB1-03, the recorded E43c residual): a settings row
             // for the routing fallback wind speed, code-built like the
