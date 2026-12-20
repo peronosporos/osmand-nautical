@@ -128,4 +128,5 @@
     <string name="nautical_mariner_class_hidden">Η κατηγορία %1$s ορίστηκε σε Ποτέ (αναίρεση στην Απεικόνιση αντικειμένων ναυτίλου)</string>
     <string name="nautical_grib_conditions_labels">Ετικέτες θερμοκρασίας θάλασσας/αέρα και βροχόπτωσης</string>
     <string name="nautical_grib_sst_heatmap">Χάρτης θερμοκρασίας θάλασσας</string>
+    <string name="nautical_grib_wind_heatmap">Χάρτης ταχύτητας ανέμου</string>
 </resources>

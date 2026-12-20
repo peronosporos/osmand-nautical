@@ -21,12 +21,18 @@ import androidx.core.graphics.withTranslation
 /**
  * Custom OsmAnd map layer for oceanographic GRIB data: 
  * Surface Pressure Isobars, Wave Height/Direction vectors, and Tidal/Ocean Current vectors.
+ *
+ * Since E69 an opt-in wind-speed heatmap surface joins the E64 SST
+ * surface (the same lattice / rotation / toggle machinery).
  */
 class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
 
     private companion object {
         /** E64: the heatmap cell fill alpha (the base map stays visible beneath). */
         const val SST_HEATMAP_ALPHA = 120
+
+        /** E69: the wind heatmap cell fill alpha (same visibility contract). */
+        const val WIND_HEATMAP_ALPHA = 120
     }
 
     private val isobarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -118,6 +124,14 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
     }
     private val sstCellRect = RectF()
 
+    // E69: the wind-speed heatmap cell fill (per-cell color; the night
+    // filter rides on the colorFilter set in applyThemePaints).
+    private val windHeatmapPaint = Paint().apply {
+        style = Paint.Style.FILL
+        alpha = WIND_HEATMAP_ALPHA
+    }
+    private val windCellRect = RectF()
+
     private val labelRect = RectF()
 
     private data class WaveVector(
@@ -156,6 +170,14 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         val color: Int
     )
 
+    // E69: one wind-heatmap lattice cell, the same shape as SstCell.
+    private data class WindCell(
+        val lat: Double,
+        val lon: Double,
+        val sizeDeg: Double,
+        val color: Int
+    )
+
     private data class GribRenderCache(
         val isobarLatLons: List<Pair<net.osmand.data.LatLon, net.osmand.data.LatLon>> = emptyList(),
         val troughLatLons: List<Pair<net.osmand.data.LatLon, net.osmand.data.LatLon>> = emptyList(),
@@ -170,7 +192,10 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         val conditionLabels: List<ConditionLabel> = emptyList(),
         // E64: the sea-temperature heatmap lattice (empty when the toggle
         // is off or the file carries no sea temperature).
-        val sstCells: List<SstCell> = emptyList()
+        val sstCells: List<SstCell> = emptyList(),
+        // E69: the wind-speed heatmap lattice (empty when the toggle is
+        // off or the file carries no wind fields).
+        val windCells: List<WindCell> = emptyList()
     )
 
     private var isobarLinesBuffer = FloatArray(2048)
@@ -265,6 +290,29 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
             }
         }
 
+        // 0.5 (E69) the wind-speed heatmap surface, above the SST surface
+        // and under every other GRIB item; the same E59 rotation pattern.
+        // Both surfaces on = stacked translucency (documented honestly).
+        if (cache.windCells.isNotEmpty()) {
+            val mapRotate = tileBox.rotate
+            if (mapRotate != 0f) {
+                canvas.save()
+                canvas.rotate(mapRotate, tileBox.centerPixelX.toFloat(), tileBox.centerPixelY.toFloat())
+            }
+            for (cell in cache.windCells) {
+                val left = tileBox.getPixXFromLonNoRot(cell.lon).toFloat()
+                val top = tileBox.getPixYFromLatNoRot(cell.lat + cell.sizeDeg).toFloat()
+                val right = tileBox.getPixXFromLonNoRot(cell.lon + cell.sizeDeg).toFloat()
+                val bottom = tileBox.getPixYFromLatNoRot(cell.lat).toFloat()
+                windHeatmapPaint.color = cell.color
+                windCellRect.set(left - 0.5f, top - 0.5f, right + 0.5f, bottom + 0.5f)
+                canvas.drawRect(windCellRect, windHeatmapPaint)
+            }
+            if (mapRotate != 0f) {
+                canvas.restore()
+            }
+        }
+
         // 1. Accent highlights along steep pressure gradient troughs
         if (cache.troughLatLons.isNotEmpty()) {
             val neededSize = cache.troughLatLons.size * 4
@@ -345,6 +393,7 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
             warningPaint.color = ContextCompat.getColor(context, R.color.nautical_night_vision_primary)
             conditionsLabelBgPaint.color = ContextCompat.getColor(context, R.color.nautical_night_vision_bg)
             sstHeatmapPaint.colorFilter = NauticalPlugin.NIGHT_VISION_FILTER
+            windHeatmapPaint.colorFilter = NauticalPlugin.NIGHT_VISION_FILTER
         } else {
             isobarPaint.color = ContextCompat.getColor(context, R.color.nautical_day_gray) // Dark gray for isobars
             troughPaint.color = ContextCompat.getColor(context, R.color.nautical_day_coral) // Coral/amber accent for steep pressure gradients
@@ -361,6 +410,7 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
             conditionsLabelBgPaint.color = ContextCompat.getColor(context, R.color.nautical_map_text)
             conditionsLabelBgPaint.alpha = 170
             sstHeatmapPaint.colorFilter = null
+            windHeatmapPaint.colorFilter = null
         }
     }
 
@@ -594,12 +644,21 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
                 if (showSstHeatmap) {
                     prepareSstHeatmap(tileBox, repository, timestamp, sstCells)
                 }
+                // E69: the wind-speed heatmap (opt-in toggle; painted above
+                // the SST surface when both are on).
+                val showWindHeatmap = osmandSettings.getCustomRenderProperty(
+                    net.osmand.plus.plugins.nautical.grib.repository.GribRepository.WIND_HEATMAP_PROP, "false"
+                ).get().toBoolean()
+                val windCells = mutableListOf<WindCell>()
+                if (showWindHeatmap) {
+                    prepareWindHeatmap(tileBox, repository, timestamp, windCells)
+                }
 
                 val gridData = repository.gridData
                 val latestTime = gridData?.timeSteps?.maxByOrNull { it.timestamp }?.timestamp ?: 0L
                 val isExpired = latestTime > 0 && (timestamp - latestTime) > 86400000L
 
-                GribRenderCache(isobarLatLons, troughLatLons, isobarLabels, waveVectors, tileBox.zoom, center.latitude, center.longitude, timestamp, isExpired, conditionLabels, sstCells)
+                GribRenderCache(isobarLatLons, troughLatLons, isobarLabels, waveVectors, tileBox.zoom, center.latitude, center.longitude, timestamp, isExpired, conditionLabels, sstCells, windCells)
             }
             renderCache = newCache
             app.osmandMap?.refreshMap()
@@ -890,6 +949,73 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         }
         val c = stops.last().second
         return android.graphics.Color.argb(SST_HEATMAP_ALPHA, c[0], c[1], c[2])
+    }
+
+    /**
+     * E69: the wind-speed heatmap lattice, the direct mirror of the E64
+     * SST surface. One interpolated sample at each cell's CENTER (the
+     * repository's getWindVector already bilinearly interpolates), one
+     * ramp color per cell. Honest limits, deliberate: speeds above the
+     * ramp's top stop clamp to the top color (no skip guard; there is no
+     * implausible low bound either - calm reads as the bottom color).
+     */
+    private fun prepareWindHeatmap(
+        tileBox: RotatedTileBox,
+        repository: GribRepository,
+        timestamp: Long,
+        cells: MutableList<WindCell>
+    ) {
+        val bounds = tileBox.latLonBounds
+        val step = if (tileBox.zoom > 10) 0.25 else 0.5
+        val minLat = floor(min(bounds.top, bounds.bottom) / step) * step
+        val maxLat = ceil(max(bounds.top, bounds.bottom) / step) * step
+        val minLon = floor(bounds.left / step) * step
+        val maxLon = ceil(bounds.right / step) * step
+
+        for (lat in generateSequence(minLat) { it + step }.takeWhile { it < maxLat }) {
+            for (lon in generateSequence(minLon) { it + step }.takeWhile { it < maxLon }) {
+                val speed = repository.getWindVector(lat + step / 2, lon + step / 2, timestamp)?.speed ?: continue
+                cells.add(WindCell(lat, lon, step, windColorOf(speed)))
+            }
+        }
+    }
+
+    /**
+     * E69: the wind-speed color ramp (soft blue calm -> teal -> green ->
+     * amber -> orange -> red -> violet at 30 m/s), linear between stops;
+     * a planning visual, not a calibrated scale.
+     */
+    private fun windColorOf(speedMs: Double): Int {
+        val stops = arrayOf(
+            0.0 to intArrayOf(120, 160, 210),
+            5.0 to intArrayOf(90, 190, 160),
+            10.0 to intArrayOf(200, 220, 90),
+            15.0 to intArrayOf(245, 180, 60),
+            20.0 to intArrayOf(235, 110, 50),
+            25.0 to intArrayOf(210, 50, 45),
+            30.0 to intArrayOf(170, 40, 140)
+        )
+        if (speedMs <= stops.first().first) {
+            val c = stops.first().second
+            return android.graphics.Color.argb(WIND_HEATMAP_ALPHA, c[0], c[1], c[2])
+        }
+        if (speedMs >= stops.last().first) {
+            val c = stops.last().second
+            return android.graphics.Color.argb(WIND_HEATMAP_ALPHA, c[0], c[1], c[2])
+        }
+        for (i in 0 until stops.size - 1) {
+            val (t0, c0) = stops[i]
+            val (t1, c1) = stops[i + 1]
+            if (speedMs in t0..t1) {
+                val f = ((speedMs - t0) / (t1 - t0)).coerceIn(0.0, 1.0)
+                val r = (c0[0] + f * (c1[0] - c0[0])).toInt()
+                val g = (c0[1] + f * (c1[1] - c0[1])).toInt()
+                val b = (c0[2] + f * (c1[2] - c0[2])).toInt()
+                return android.graphics.Color.argb(WIND_HEATMAP_ALPHA, r, g, b)
+            }
+        }
+        val c = stops.last().second
+        return android.graphics.Color.argb(WIND_HEATMAP_ALPHA, c[0], c[1], c[2])
     }
 
     private fun prepareWaves(tileBox: RotatedTileBox, repository: GribRepository, timestamp: Long, vectors: MutableList<WaveVector>) {
