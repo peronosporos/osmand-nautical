@@ -377,6 +377,24 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
             }
             container.addView(sstHeatmapSwitch, container.indexOfChild(conditionsSwitch) + 1)
 
+            // E69: the wind-speed heatmap toggle, code-built and persisted
+            // like the switches above; opt-in (default off).
+            val windHeatmapPref = settings.getCustomRenderProperty(
+                net.osmand.plus.plugins.nautical.grib.repository.GribRepository.WIND_HEATMAP_PROP, "false"
+            )
+            val windHeatmapSwitch = com.google.android.material.switchmaterial.SwitchMaterial(requireContext()).apply {
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
+                text = getString(R.string.nautical_grib_wind_heatmap)
+                isChecked = windHeatmapPref.get().toBoolean()
+                setOnCheckedChangeListener { _, checked ->
+                    windHeatmapPref.set(checked.toString())
+                    app.osmandMap?.refreshMap()
+                }
+            }
+            container.addView(windHeatmapSwitch, container.indexOfChild(sstHeatmapSwitch) + 1)
+
             // res wave 3 (EB1-03, the recorded E43c residual): a settings row
             // for the routing fallback wind speed, code-built like the
             // throttle switch (the layout has no slot for it), persisted
