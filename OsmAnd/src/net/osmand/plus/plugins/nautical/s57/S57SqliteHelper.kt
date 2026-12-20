@@ -127,6 +127,26 @@ class S57SqliteHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAM
         return bounds
     }
 
+    /**
+     * E62: the object-class census for the mariner's object-display sheet:
+     * acronym -> instance count over the whole feature store (all indexed
+     * cells), alphabetically. Read on a background dispatcher by the
+     * sheet; GROUP BY over the acronym column (indexed since v1).
+     */
+    fun getObjectClassCensus(): List<Pair<String, Int>> {
+        val db = readableDatabase
+        val out = mutableListOf<Pair<String, Int>>()
+        db.rawQuery(
+            "SELECT $COLUMN_ACRONYM, COUNT(*) FROM $TABLE_FEATURES GROUP BY $COLUMN_ACRONYM ORDER BY $COLUMN_ACRONYM",
+            null
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                out.add(cursor.getString(0) to cursor.getInt(1))
+            }
+        }
+        return out
+    }
+
     private fun getCellNameFromPath(path: String): String {
         return path.substringAfterLast('/').substringBeforeLast('.')
     }

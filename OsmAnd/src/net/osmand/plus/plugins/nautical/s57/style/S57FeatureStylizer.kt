@@ -51,7 +51,8 @@ object S57FeatureStylizer {
         shallowContour: Double,
         context: android.content.Context? = null,
         s52DisplayCategory: String = "OTHER",
-        s52PointMode: String = "SIMPLIFIED"
+        s52PointMode: String = "SIMPLIFIED",
+        marinerOverrides: Map<String, net.osmand.plus.plugins.nautical.s52.S52MarinerOverrides.Override> = emptyMap()
     ): S57StyleRule {
         val rule = when (feature.acronym) {
             "DEPCNT" -> styleDepthContour(feature, safetyContour)
@@ -79,7 +80,7 @@ object S57FeatureStylizer {
         // symbol names so the layer draws them from the bundled .dai vector
         // data. The legacy rule above stays the fallback for everything the
         // lookup or the procedures do not resolve.
-        return applyS52Presentation(rule, feature, safetyContour, shallowContour, context, s52DisplayCategory, s52PointMode)
+        return applyS52Presentation(rule, feature, safetyContour, shallowContour, context, s52DisplayCategory, s52PointMode, marinerOverrides)
     }
 
     /**
@@ -114,6 +115,14 @@ object S57FeatureStylizer {
      * stamp, because meta classes like coverage areas would otherwise stamp
      * question marks over whole polygons.
      *
+     * E62: the mariner's per-object-class overrides are consulted
+     * before the category filter - a forced HIDE hides the class under
+     * every display-category selection (even when the PLIB pass itself
+     * is skipped), a forced SHOW bypasses the category filter, AUTO
+     * leaves the Phase 5 rules untouched (the overrides come from the
+     * ENC manager's mariner-objects sheet through the custom-render-
+     * property channel).
+     *
      * EB5-11 Phase 5: the display-category filter runs after the lookup -
      * an entry whose DISC category falls outside the mariner's selection
      * hides its feature entirely (the layer skips hidden styles). The
@@ -128,8 +137,16 @@ object S57FeatureStylizer {
         shallowContour: Double,
         context: android.content.Context?,
         s52DisplayCategory: String,
-        s52PointMode: String
+        s52PointMode: String,
+        marinerOverrides: Map<String, net.osmand.plus.plugins.nautical.s52.S52MarinerOverrides.Override> = emptyMap()
     ): S57StyleRule {
+        // E62: the forced HIDE needs neither the presentation library
+        // nor the category filter, so it applies before both.
+        if (marinerOverrides[feature.acronym] ==
+            net.osmand.plus.plugins.nautical.s52.S52MarinerOverrides.Override.HIDE
+        ) {
+            return rule.copy(hidden = true)
+        }
         if (context == null) return rule
         val data = net.osmand.plus.plugins.nautical.s52.PresLib.get(context) ?: return rule
         val geometry = when (feature.primitiveType) {
@@ -147,8 +164,12 @@ object S57FeatureStylizer {
             data, table, feature.acronym, feature.attributes, allowAnyClassFallback = geometry != 'A'
         ) ?: return rule
         // Phase 5: the display-category filter. The safety contour is the
-        // documented exception (it stays on the base display).
-        if (!net.osmand.plus.plugins.nautical.s52.S52Lookup.isCategoryVisible(entry.displayCategory, s52DisplayCategory)) {
+        // documented exception (it stays on the base display). A forced
+        // SHOW override (E62) bypasses the filter entirely.
+        if (marinerOverrides[feature.acronym] !=
+            net.osmand.plus.plugins.nautical.s52.S52MarinerOverrides.Override.SHOW &&
+            !net.osmand.plus.plugins.nautical.s52.S52Lookup.isCategoryVisible(entry.displayCategory, s52DisplayCategory)
+        ) {
             val isSafetyContour = feature.acronym == "DEPCNT" &&
                     feature.attributes["VALDCO"]?.toDoubleOrNull() == safetyContour
             if (!isSafetyContour) return rule.copy(hidden = true)

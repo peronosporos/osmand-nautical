@@ -49,6 +49,14 @@ class S57ChartManagerFragment : BaseOsmAndFragment() {
             net.osmand.plus.settings.fragments.BaseSettingsFragment.showInstance(requireActivity(), SettingsScreenType.S63_PERMIT_MANAGER)
         }
 
+        // E62: the mariner's per-object-class display sheet (Always /
+        // Never / Auto per object class, persisted through the
+        // custom-render-property channel the stylizer consults before
+        // the display-category filter).
+        root.findViewById<View>(R.id.btn_mariner_objects)?.setOnClickListener {
+            S52MarinerObjectsSheet.show(requireActivity().supportFragmentManager)
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             val plugin = NauticalPlugin.getInstance()
             plugin?.s57SpatialIndex?.indexingStatus?.collect { status ->

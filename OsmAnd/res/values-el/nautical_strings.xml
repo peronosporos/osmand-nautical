@@ -117,4 +117,11 @@
     <string name="nautical_sk_chart_picker_title">Χάρτης Signal K</string>
     <string name="nautical_sk_chart_auto">Αυτόματο (πρώτο διαθέσιμο)</string>
     <string name="nautical_sk_chart_none">Δεν υπάρχουν διαθέσιμοι χάρτες PMTiles στον διακομιστή Signal K</string>
+    <string name="nautical_s52_mariner_objects_title">Απεικόνιση αντικειμένων ναυτίλου</string>
+    <string name="nautical_s52_mariner_state_auto">Αυτόματο</string>
+    <string name="nautical_s52_mariner_state_show">Πάντα</string>
+    <string name="nautical_s52_mariner_state_hide">Ποτέ</string>
+    <string name="nautical_s52_mariner_reset">Επαναφορά όλων σε Αυτόματο</string>
+    <string name="nautical_s52_mariner_objects_count_fmt">%1$d αντικείμενα</string>
+    <string name="nautical_s52_mariner_empty">Δεν έχουν ευρετηριαστεί αντικείμενα S-57 ακόμη</string>
 </resources>

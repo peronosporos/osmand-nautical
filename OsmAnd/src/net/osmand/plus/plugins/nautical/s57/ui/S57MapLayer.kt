@@ -764,9 +764,14 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
         // behavior: OTHER never hides, SIMPLIFIED matches the existing mode).
         val s52DisplayCategory = app.settings.getCustomRenderProperty(S57FeatureStylizer.S52_DISPLAY_CATEGORY_PROPERTY, "OTHER").get()
         val s52PointMode = app.settings.getCustomRenderProperty(S57FeatureStylizer.S52_POINT_MODE_PROPERTY, "SIMPLIFIED").get()
+        // E62: the mariner's per-object-class display overrides (the ENC
+        // manager's mariner-objects sheet writes them); parsed once per
+        // prepare pass and threaded into the stylizer like the two
+        // settings above.
+        val marinerOverrides = net.osmand.plus.plugins.nautical.s52.S52MarinerOverrides.read(app)
 
         val prepared = features.map { feature ->
-            val style = S57FeatureStylizer.getStyleForFeature(feature, safetyDepth, shallowDepth, context, s52DisplayCategory, s52PointMode)
+            val style = S57FeatureStylizer.getStyleForFeature(feature, safetyDepth, shallowDepth, context, s52DisplayCategory, s52PointMode, marinerOverrides)
             val preparedGeoms = feature.geometries.map { geo ->
                 val optimized = S57GeometryOptimizer.optimize(geo, tolerance, feature.acronym)
                 var path: Path? = null
@@ -865,8 +870,11 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
         // the features that remain visible).
         val s52DisplayCategory = app.settings.getCustomRenderProperty(S57FeatureStylizer.S52_DISPLAY_CATEGORY_PROPERTY, "OTHER").get()
         val s52PointMode = app.settings.getCustomRenderProperty(S57FeatureStylizer.S52_POINT_MODE_PROPERTY, "SIMPLIFIED").get()
+        // E62: the same mariner overrides as the main pass, so a class the
+        // mariner hid does not reappear through this overlay either.
+        val marinerOverrides = net.osmand.plus.plugins.nautical.s52.S52MarinerOverrides.read(app)
         val styled = features.mapNotNull { feature ->
-            val style = S57FeatureStylizer.getStyleForFeature(feature, 5.0, 2.0, context, s52DisplayCategory, s52PointMode)
+            val style = S57FeatureStylizer.getStyleForFeature(feature, 5.0, 2.0, context, s52DisplayCategory, s52PointMode, marinerOverrides)
             if (style.hidden) null else feature to style
         }
         if (styled.isEmpty()) return
