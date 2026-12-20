@@ -32,6 +32,13 @@ import kotlin.math.*
  * so charts stay visible past the archive's zoom limit instead of
  * disappearing.
  *
+ * Since E65 missing tiles stop re-requesting every frame: a fetch
+ * that returns no tile (a hole in the archive), fails to decode, or
+ * throws is remembered per key and retried at most once every 15 s
+ * per visible hole instead of once per draw frame (see
+ * TileHoleThrottle); the throttle is cleared whenever the source set
+ * changes, because a replaced archive may fill old holes.
+ *
  * Honest limitations, deliberate: viewport
  * selection is per tile through the reader (the PMTiles header has no
  * bounds field, unlike MBTiles metadata), brotli/zstd-compressed
@@ -51,6 +58,9 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
     private val tileCache = TileBitmapCache(TileBitmapCache.defaultBudgetBytes())
     private val inFlightRequests = mutableSetOf<String>()
 
+    // E65: per-tile negative-result throttle; see TileHoleThrottle.
+    private val holeThrottle = TileHoleThrottle()
+
     // Chart file name -> reader; rebuilt by updateSources() after every
     // import or delete, and once lazily on the first draw so charts
     // imported before this layer existed still render.
@@ -69,6 +79,7 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
     override fun destroyLayer() {
         scope.cancel()
         tileCache.evictAll()
+        holeThrottle.clear()
         archives = emptyMap()
         super.destroyLayer()
     }
@@ -151,6 +162,8 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
         synchronized(inFlightRequests) {
             tileCache.evictAll()
         }
+        // A replaced or re-imported archive may fill old holes (E65).
+        holeThrottle.clear()
         archives = files.associate { it.name to PmtilesArchiveReader(it) }
         mapActivity.mapView.refreshMap()
     }
@@ -219,6 +232,9 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
         val key = "local/$name/$zoom/$x/$y"
         synchronized(inFlightRequests) {
             if (tileCache[key] != null || inFlightRequests.contains(key)) return
+            // E65: a recently failed tile (archive hole, failed
+            // decode) is not re-requested every frame.
+            if (holeThrottle.isThrottled(key)) return
             inFlightRequests.add(key)
         }
 
@@ -237,6 +253,9 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
                         withContext(Dispatchers.Main) {
                             mapActivity.mapView.refreshMap()
                         }
+                    } else {
+                        // Undecodable tile: throttle the refetch (E65).
+                        holeThrottle.mark(key)
                     }
                 } else {
                     // Synthesized overzoom (E60): zoomed above the
@@ -246,13 +265,20 @@ class LocalPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer(m
                     // headerOrNull is cheap here - the header is cached
                     // after the call above - and null only for an
                     // unreadable archive, where nothing can be done.
-                    val h = reader.headerOrNull() ?: return@launch
-                    if (zoom > h.maxZoom) {
-                        val oz = zoom - h.maxZoom
-                        fetchTile(name, reader, h.maxZoom, x shr oz, y shr oz)
+                    // E65: a tile absent at its own zoom (a hole) or an
+                    // unreadable header marks the key so the per-frame
+                    // refetch storm is throttled; the overzoom retry
+                    // goes through the same throttle under its own key.
+                    val h = reader.headerOrNull()
+                    if (h == null || zoom <= h.maxZoom) {
+                        holeThrottle.mark(key)
+                        return@launch
                     }
+                    val oz = zoom - h.maxZoom
+                    fetchTile(name, reader, h.maxZoom, x shr oz, y shr oz)
                 }
             } catch (_: Exception) {
+                holeThrottle.mark(key)
             } finally {
                 synchronized(inFlightRequests) {
                     inFlightRequests.remove(key)

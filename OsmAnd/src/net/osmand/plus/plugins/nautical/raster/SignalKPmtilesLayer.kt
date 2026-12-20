@@ -41,6 +41,13 @@ import kotlin.math.*
  * the chart stays visible past the archive's zoom limit; overzoom is
  * an upscaled approximation, never new detail.
  *
+ * Since E65 missing tiles stop re-requesting every frame: a fetch
+ * that returns no tile (a hole in the archive), fails to decode, or
+ * throws is remembered per key and retried at most once every 15 s
+ * per visible hole instead of one range request per hole per frame
+ * (see TileHoleThrottle); the throttle is cleared on chart-selection
+ * changes, because the newly selected chart may fill old holes.
+ *
  * Honest limitations that remain: brotli/zstd-compressed archives
  * fail closed (no render) per the reader's documented scope, and
  * ancestors deeper than MAX_ANCESTOR_LEVELS - or whose quadrant
@@ -53,6 +60,9 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
     private val tileCache = TileBitmapCache(TileBitmapCache.defaultBudgetBytes())
     
     private val inFlightRequests = mutableSetOf<String>()
+
+    // E65: per-tile negative-result throttle; see TileHoleThrottle.
+    private val holeThrottle = TileHoleThrottle()
 
     // EB8-01: lazily resolved from the chart metadata; null until the
     // server answers. A failed resolution backs off instead of
@@ -76,6 +86,7 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
     override fun destroyLayer() {
         scope.cancel()
         tileCache.evictAll()
+        holeThrottle.clear()
         archiveReader = null
         readerBuiltForSelection = null
         super.destroyLayer()
@@ -192,6 +203,11 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
         val key = "pmtiles/$zoom/$x/$y"
         synchronized(inFlightRequests) {
             if (tileCache[key] != null || inFlightRequests.contains(key)) return
+            // E65: a recently failed tile (archive hole, failed
+            // decode) is not re-requested every frame; this is what
+            // keeps a holed server archive from firing a range
+            // request per hole per frame.
+            if (holeThrottle.isThrottled(key)) return
             inFlightRequests.add(key)
         }
         
@@ -210,6 +226,9 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
                         withContext(Dispatchers.Main) {
                             mapActivity.mapView.refreshMap()
                         }
+                    } else {
+                        // Undecodable tile: throttle the refetch (E65).
+                        holeThrottle.mark(key)
                     }
                 } else {
                     // Synthesized overzoom (E60): zoomed above the
@@ -219,13 +238,21 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
                     // headerOrNull is cheap here - the header is cached
                     // after the call above - and null only for an
                     // unreadable archive, where nothing can be done.
-                    val h = reader.headerOrNull() ?: return@launch
-                    if (zoom > h.maxZoom) {
-                        val oz = zoom - h.maxZoom
-                        fetchTile(h.maxZoom, x shr oz, y shr oz)
+                    // E65: a tile absent at its own zoom (a hole) or an
+                    // unreadable header marks the key so the per-frame
+                    // range-request storm is throttled; the overzoom
+                    // retry goes through the same throttle under its
+                    // own key.
+                    val h = reader.headerOrNull()
+                    if (h == null || zoom <= h.maxZoom) {
+                        holeThrottle.mark(key)
+                        return@launch
                     }
+                    val oz = zoom - h.maxZoom
+                    fetchTile(h.maxZoom, x shr oz, y shr oz)
                 }
             } catch (_: Exception) {
+                holeThrottle.mark(key)
             } finally {
                 synchronized(inFlightRequests) {
                     inFlightRequests.remove(key)
@@ -256,6 +283,8 @@ class SignalKPmtilesLayer(private val mapActivity: MapActivity) : OsmandMapLayer
             archiveReader = null
             readerBuiltForSelection = null
             tileCache.evictAll()
+            // The newly selected chart may fill old holes (E65).
+            holeThrottle.clear()
             archiveResolutionBackoffUntil = 0L
         }
         if (System.currentTimeMillis() < archiveResolutionBackoffUntil) return null
