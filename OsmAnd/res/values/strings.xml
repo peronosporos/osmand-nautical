@@ -8928,4 +8928,11 @@ Download tile maps directly, or copy them as SQLite database files to OsmAnd\'s 
     <string name="nautical_sk_chart_picker_title">Signal K chart</string>
     <string name="nautical_sk_chart_auto">Automatic (first available)</string>
     <string name="nautical_sk_chart_none">No PMTiles charts are available on the Signal K server</string>
+    <string name="nautical_s52_mariner_objects_title">Mariner's object display</string>
+    <string name="nautical_s52_mariner_state_auto">Auto</string>
+    <string name="nautical_s52_mariner_state_show">Always</string>
+    <string name="nautical_s52_mariner_state_hide">Never</string>
+    <string name="nautical_s52_mariner_reset">Reset all to Auto</string>
+    <string name="nautical_s52_mariner_objects_count_fmt">%1$d objects</string>
+    <string name="nautical_s52_mariner_empty">No S-57 objects indexed yet</string>
 </resources>
