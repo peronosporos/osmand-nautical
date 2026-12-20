@@ -8925,4 +8925,7 @@ Download tile maps directly, or copy them as SQLite database files to OsmAnd\'s 
     <string name="nautical_logbook_unavailable">Logbook is not available</string>
     <string name="nautical_buddy_already_exists">%1$s is already an AIS buddy</string>
     <string name="nautical_buddy_own_mmsi">That is your own MMSI</string>
+    <string name="nautical_sk_chart_picker_title">Signal K chart</string>
+    <string name="nautical_sk_chart_auto">Automatic (first available)</string>
+    <string name="nautical_sk_chart_none">No PMTiles charts are available on the Signal K server</string>
 </resources>
