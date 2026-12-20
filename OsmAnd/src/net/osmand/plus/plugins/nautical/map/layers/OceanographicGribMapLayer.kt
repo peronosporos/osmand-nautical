@@ -90,6 +90,21 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         style = Paint.Style.FILL
     }
 
+    // E63: the conditions labels (sea/air temperature, precipitation) and
+    // their backing chips.
+    private val conditionsLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 18f
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        style = Paint.Style.FILL
+    }
+    private val conditionsLabelBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ContextCompat.getColor(context, R.color.nautical_map_text)
+        alpha = 170
+        style = Paint.Style.FILL
+    }
+    private val conditionsLabelRect = RectF()
+
     private val labelRect = RectF()
 
     private data class WaveVector(
@@ -108,6 +123,17 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         val text: String
     )
 
+    // E63: one sparse conditions label per grid point (sea temperature
+    // priority, air temperature where the file has no sea temperature,
+    // precipitation rate appended when >= 0.2 mm/h), with the resolved
+    // color so day/night palettes pick correctly at prepare time.
+    private data class ConditionLabel(
+        val lat: Double,
+        val lon: Double,
+        val text: String,
+        val color: Int
+    )
+
     private data class GribRenderCache(
         val isobarLatLons: List<Pair<net.osmand.data.LatLon, net.osmand.data.LatLon>> = emptyList(),
         val troughLatLons: List<Pair<net.osmand.data.LatLon, net.osmand.data.LatLon>> = emptyList(),
@@ -117,7 +143,9 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         val centerLat: Double = 0.0,
         val centerLon: Double = 0.0,
         val timestamp: Long = 0,
-        val isExpired: Boolean = false
+        val isExpired: Boolean = false,
+        // E63: the sparse sea/air temperature and precipitation labels.
+        val conditionLabels: List<ConditionLabel> = emptyList()
     )
 
     private var isobarLinesBuffer = FloatArray(2048)
@@ -232,6 +260,18 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         // 3. Render Wave Vectors (Batched)
         drawWaveVectorsBatched(canvas, cache.waveVectors, tileBox, isNight)
 
+        // 3.5 (E63): the sparse conditions labels
+        for (label in cache.conditionLabels) {
+            val px = tileBox.getPixXFromLatLon(label.lat, label.lon)
+            val py = tileBox.getPixYFromLatLon(label.lat, label.lon)
+            val textWidth = conditionsLabelPaint.measureText(label.text)
+            val textHeight = conditionsLabelPaint.textSize
+            conditionsLabelRect.set(px - textWidth / 2 - 3, py - textHeight - 3, px + textWidth / 2 + 3, py + 3)
+            canvas.drawRect(conditionsLabelRect, conditionsLabelBgPaint)
+            conditionsLabelPaint.color = label.color
+            canvas.drawText(label.text, px, py - 4f, conditionsLabelPaint)
+        }
+
         // 4. Render Ocean/Tidal Current Vectors
         drawCurrentVectors(canvas, tileBox, repository.engine, isNight)
 
@@ -252,6 +292,7 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
             currentLabelBgPaint.color = ContextCompat.getColor(context, R.color.nautical_night_vision_bg)
             warningBgPaint.color = ContextCompat.getColor(context, R.color.nautical_night_vision_bg)
             warningPaint.color = ContextCompat.getColor(context, R.color.nautical_night_vision_primary)
+            conditionsLabelBgPaint.color = ContextCompat.getColor(context, R.color.nautical_night_vision_bg)
         } else {
             isobarPaint.color = ContextCompat.getColor(context, R.color.nautical_day_gray) // Dark gray for isobars
             troughPaint.color = ContextCompat.getColor(context, R.color.nautical_day_coral) // Coral/amber accent for steep pressure gradients
@@ -265,6 +306,8 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
             warningBgPaint.color = ContextCompat.getColor(context, R.color.nautical_day_yellow)
             warningBgPaint.alpha = 200
             warningPaint.color = ContextCompat.getColor(context, R.color.nautical_map_icon_alert)
+            conditionsLabelBgPaint.color = ContextCompat.getColor(context, R.color.nautical_map_text)
+            conditionsLabelBgPaint.alpha = 170
         }
     }
 
@@ -472,6 +515,7 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
                 val troughLatLons = mutableListOf<Pair<net.osmand.data.LatLon, net.osmand.data.LatLon>>()
                 val isobarLabels = mutableListOf<IsobarLabel>()
                 val waveVectors = mutableListOf<WaveVector>()
+                val conditionLabels = mutableListOf<ConditionLabel>()
 
                 if (osmandSettings.NAUTICAL_SHOW_GRIB_PRESSURE.get()) {
                     prepareIsobars(tileBox, repository, timestamp, isobarLatLons, troughLatLons, isobarLabels, osmandSettings.NAUTICAL_GRIB_ISOBAR_STEP.get())
@@ -479,12 +523,21 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
                 if (osmandSettings.NAUTICAL_SHOW_GRIB_WAVES.get()) {
                     prepareWaves(tileBox, repository, timestamp, waveVectors)
                 }
+                // E63: the conditions labels render only when the toggle (the
+                // GRIB manager sheet's switch, default on) says so.
+                val showConditions = osmandSettings.getCustomRenderProperty(
+                    net.osmand.plus.plugins.nautical.grib.repository.GribRepository.GRIB_CONDITIONS_PROP, "true"
+                ).get().toBoolean()
+                if (showConditions) {
+                    prepareConditions(tileBox, repository, timestamp, conditionLabels,
+                        NauticalPlugin.isNightVision(app))
+                }
 
                 val gridData = repository.gridData
                 val latestTime = gridData?.timeSteps?.maxByOrNull { it.timestamp }?.timestamp ?: 0L
                 val isExpired = latestTime > 0 && (timestamp - latestTime) > 86400000L
 
-                GribRenderCache(isobarLatLons, troughLatLons, isobarLabels, waveVectors, tileBox.zoom, center.latitude, center.longitude, timestamp, isExpired)
+                GribRenderCache(isobarLatLons, troughLatLons, isobarLabels, waveVectors, tileBox.zoom, center.latitude, center.longitude, timestamp, isExpired, conditionLabels)
             }
             renderCache = newCache
             app.osmandMap?.refreshMap()
@@ -633,15 +686,83 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
         }
     }
 
-    private fun getWaveLabel(valMeters: Double): String {
+    private fun getWaveLabel(valMeters: Double, periodSeconds: Double? = null): String {
         val app = context.applicationContext as OsmandApplication
         val metrics = app.settings.METRIC_SYSTEM.get()
-        return if (metrics.shouldUseFeet()) {
+        val heightPart = if (metrics.shouldUseFeet()) {
             String.format(Locale.US, "%.1f'", valMeters * 3.28084)
         } else {
             String.format(Locale.US, "%.1f m", valMeters)
         }
+        // E63: the period suffix (seconds, unit-system independent).
+        return if (periodSeconds != null && periodSeconds > 0) {
+            heightPart + String.format(Locale.US, " / %.0fs", periodSeconds)
+        } else heightPart
     }
+
+    /**
+     * E63: the sparse conditions-labels pass. SST (kelvin) has priority at a
+     * shared grid point; air temperature renders where the file carries no
+     * sea temperature; the precipitation rate (kg m-2 s-1 -> mm/h) appends
+     * when >= 0.2 mm/h. Temperatures follow the metric system (degrees C,
+     * degrees F under the imperial sets); precipitation stays mm/h. Colors
+     * resolve here so the day/night palettes pick correctly.
+     */
+    private fun prepareConditions(
+        tileBox: RotatedTileBox,
+        repository: GribRepository,
+        timestamp: Long,
+        labels: MutableList<ConditionLabel>,
+        isNight: Boolean
+    ) {
+        val bounds = tileBox.latLonBounds
+        val step = when {
+            tileBox.zoom > 11 -> 0.25
+            tileBox.zoom > 8 -> 0.5
+            else -> 1.0
+        }
+        val minLat = floor(min(bounds.top, bounds.bottom) / step) * step
+        val maxLat = ceil(max(bounds.top, bounds.bottom) / step) * step
+        val minLon = floor(bounds.left / step) * step
+        val maxLon = ceil(bounds.right / step) * step
+
+        val imperial = (context.applicationContext as OsmandApplication).settings.METRIC_SYSTEM.get().shouldUseFeet()
+        val sstColor = if (isNight) ContextCompat.getColor(context, R.color.nautical_night_vision_data)
+            else ContextCompat.getColor(context, R.color.nautical_day_blue)
+        val airColor = if (isNight) ContextCompat.getColor(context, R.color.nautical_night_vision_data)
+            else ContextCompat.getColor(context, R.color.nautical_day_gray_dark)
+
+        for (lat in generateSequence(minLat) { it + step }.takeWhile { it <= maxLat }) {
+            for (lon in generateSequence(minLon) { it + step }.takeWhile { it <= maxLon }) {
+                val seaTempK = repository.getSeaTemp(lat, lon, timestamp)
+                val airTempK = repository.getAirTemp(lat, lon, timestamp)
+                val precipMmPerH = repository.getPrecipRate(lat, lon, timestamp)?.let { it * 3600.0 }
+
+                var text: String? = null
+                var color = sstColor
+                when {
+                    seaTempK != null -> {
+                        text = formatTemp(seaTempK - 273.15, imperial)
+                        color = sstColor
+                    }
+                    airTempK != null -> {
+                        text = formatTemp(airTempK - 273.15, imperial)
+                        color = airColor
+                    }
+                }
+                if (precipMmPerH != null && precipMmPerH >= 0.2) {
+                    text = (text?.let { it + " " } ?: "") + String.format(Locale.US, "%.1fmm/h", precipMmPerH)
+                }
+                if (text != null) {
+                    labels.add(ConditionLabel(lat, lon, text!!, color))
+                }
+            }
+        }
+    }
+
+    private fun formatTemp(tempC: Double, imperial: Boolean): String =
+        if (imperial) String.format(Locale.US, "%.0f\u00b0F", tempC * 9.0 / 5.0 + 32.0)
+        else String.format(Locale.US, "%.0f\u00b0C", tempC)
 
     private fun prepareWaves(tileBox: RotatedTileBox, repository: GribRepository, timestamp: Long, vectors: MutableList<WaveVector>) {
         val bounds = tileBox.latLonBounds
@@ -666,9 +787,12 @@ class OceanographicGribMapLayer(context: Context) : OsmandMapLayer(context) {
                 val wave = repository.getWaveData(lat, lon, timestamp)
                 val height = wave?.height ?: repository.getWaveHeight(lat, lon, timestamp) ?: continue
                 if (height < 0.1) continue
+                // E63: the mean wave period (10-0-15) completes the sea-state
+                // readout when the file carries it.
+                val period = repository.getWavePeriod(lat, lon, timestamp)
 
                 val length = (height * 15.0).toFloat().coerceIn(15f, 80f)
-                val label = if (height > 0.4) getWaveLabel(height) else null
+                val label = if (height > 0.4) getWaveLabel(height, period) else null
 
                 vectors.add(WaveVector(lat, lon, length, wave?.direction?.toFloat(), label))
             }

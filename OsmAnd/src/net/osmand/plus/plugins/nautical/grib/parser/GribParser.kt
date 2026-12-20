@@ -202,7 +202,11 @@ class GribParser {
                         // per parameter, so fields at other levels must not feed it.
                         val levelType = bytes[sec4 + 22].toInt() and 0xFF
                         val packingTemplate = buffer.getShort(sec5 + 9).toInt()
-                        val slot = gribParamSlotOf(discipline, cat, num)
+                        // E63: the level type joins the classification so the
+                        // 2 m air temperature (0-0-0 @ 103) is distinguished
+                        // from other 0-0-0 fields; every legacy slot is
+                        // level-agnostic and classifies exactly as before.
+                        val slot = gribParamSlotOf(discipline, cat, num, levelType)
                         var merges = false
 
                         if (levelType != 1 && levelType != 101 && levelType != 103) {
@@ -307,6 +311,12 @@ class GribParser {
             GribParamSlot.CURRENT_V -> step.currentVGrid = data
             GribParamSlot.WAVE_HEIGHT -> step.waveHeightGrid = data
             GribParamSlot.WAVE_DIRECTION -> step.waveDirectionGrid = data
+            // E63: the four new slots merge raw units (s / K / K / kg m-2 s-1);
+            // the display layer converts (period seconds pass through).
+            GribParamSlot.WAVE_PERIOD -> step.wavePeriodGrid = data
+            GribParamSlot.SEA_TEMP -> step.seaTempGrid = data
+            GribParamSlot.AIR_TEMP -> step.airTempGrid = data
+            GribParamSlot.PRECIP_RATE -> step.precipGrid = data
             GribParamSlot.UNKNOWN -> {}
         }
     }
@@ -504,6 +514,11 @@ class GribParser {
         var waveDirectionGrid: FloatArray? = null
         var currentUGrid: FloatArray? = null
         var currentVGrid: FloatArray? = null
+        // E63: the four new parameter grids.
+        var wavePeriodGrid: FloatArray? = null
+        var seaTempGrid: FloatArray? = null
+        var airTempGrid: FloatArray? = null
+        var precipGrid: FloatArray? = null
 
         fun toTimeStepGrid() = TimeStepGrid(
             timestamp,
@@ -514,7 +529,11 @@ class GribParser {
             waveDirectionGrid,
             currentUGrid,
             currentVGrid,
-            header
+            header,
+            wavePeriodGrid,
+            seaTempGrid,
+            airTempGrid,
+            precipGrid
         )
     }
 }

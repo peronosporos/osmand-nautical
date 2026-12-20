@@ -335,6 +335,25 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
             }
             container.addView(throttleSwitch, container.indexOfChild(waveToSwitch) + 1)
 
+            // E63: the conditions-labels toggle (the sparse sea/air
+            // temperature and precipitation labels on the GRIB overlay),
+            // code-built and persisted like the throttle switch above.
+            val conditionsPref = settings.getCustomRenderProperty(
+                net.osmand.plus.plugins.nautical.grib.repository.GribRepository.GRIB_CONDITIONS_PROP, "true"
+            )
+            val conditionsSwitch = com.google.android.material.switchmaterial.SwitchMaterial(requireContext()).apply {
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (8 * resources.displayMetrics.density).toInt() }
+                text = getString(R.string.nautical_grib_conditions_labels)
+                isChecked = conditionsPref.get().toBoolean()
+                setOnCheckedChangeListener { _, checked ->
+                    conditionsPref.set(checked.toString())
+                    app.osmandMap?.refreshMap()
+                }
+            }
+            container.addView(conditionsSwitch, container.indexOfChild(throttleSwitch) + 1)
+
             // res wave 3 (EB1-03, the recorded E43c residual): a settings row
             // for the routing fallback wind speed, code-built like the
             // throttle switch (the layout has no slot for it), persisted

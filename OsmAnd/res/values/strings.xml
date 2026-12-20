@@ -8935,4 +8935,5 @@ Download tile maps directly, or copy them as SQLite database files to OsmAnd\'s 
     <string name="nautical_s52_mariner_reset">Reset all to Auto</string>
     <string name="nautical_s52_mariner_objects_count_fmt">%1$d objects</string>
     <string name="nautical_s52_mariner_empty">No S-57 objects indexed yet</string>
+    <string name="nautical_grib_conditions_labels">Sea / air temperature and precipitation labels</string>
 </resources>

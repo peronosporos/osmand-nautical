@@ -37,7 +37,16 @@ data class TimeStepGrid(
     // Grid geometry this step's arrays were decoded on. Weather files can mix
     // grids per parameter (e.g. wind 0.25 deg, waves 0.5 deg in one file), so
     // each step carries the geometry of the grid that produced its data.
-    val gridHeader: GribHeader? = null
+    val gridHeader: GribHeader? = null,
+    // E63: the four new parameter grids, appended AFTER gridHeader with
+    // defaults so every existing positional construction (including the
+    // read-only test tree) keeps compiling. Raw units: wave period in
+    // seconds, sea temperature in kelvin, air temperature in kelvin,
+    // precipitation rate in kg m-2 s-1 (display layers convert).
+    val wavePeriodGrid: FloatArray? = null,
+    val seaTempGrid: FloatArray? = null,
+    val airTempGrid: FloatArray? = null,
+    val precipGrid: FloatArray? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -81,6 +90,23 @@ data class TimeStepGrid(
 
         if (gridHeader != other.gridHeader) return false
 
+        if (wavePeriodGrid != null) {
+            if (other.wavePeriodGrid == null) return false
+            if (!wavePeriodGrid.contentEquals(other.wavePeriodGrid)) return false
+        } else if (other.wavePeriodGrid != null) return false
+        if (seaTempGrid != null) {
+            if (other.seaTempGrid == null) return false
+            if (!seaTempGrid.contentEquals(other.seaTempGrid)) return false
+        } else if (other.seaTempGrid != null) return false
+        if (airTempGrid != null) {
+            if (other.airTempGrid == null) return false
+            if (!airTempGrid.contentEquals(other.airTempGrid)) return false
+        } else if (other.airTempGrid != null) return false
+        if (precipGrid != null) {
+            if (other.precipGrid == null) return false
+            if (!precipGrid.contentEquals(other.precipGrid)) return false
+        } else if (other.precipGrid != null) return false
+
         return true
     }
 
@@ -94,6 +120,10 @@ data class TimeStepGrid(
         result = 31 * result + (currentUGrid?.contentHashCode() ?: 0)
         result = 31 * result + (currentVGrid?.contentHashCode() ?: 0)
         result = 31 * result + (gridHeader?.hashCode() ?: 0)
+        result = 31 * result + (wavePeriodGrid?.contentHashCode() ?: 0)
+        result = 31 * result + (seaTempGrid?.contentHashCode() ?: 0)
+        result = 31 * result + (airTempGrid?.contentHashCode() ?: 0)
+        result = 31 * result + (precipGrid?.contentHashCode() ?: 0)
         return result
     }
 }

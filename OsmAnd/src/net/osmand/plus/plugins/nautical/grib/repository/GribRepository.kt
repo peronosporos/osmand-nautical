@@ -51,6 +51,15 @@ class GribRepository {
         const val GRIB_THROTTLE_PROP = "nauticalGribThrottleQueries"
 
         /**
+         * E63: custom-prop key of the conditions-labels toggle ("true"/"false",
+         * default "true") - whether the GRIB overlay draws the sparse sea/air
+         * temperature and precipitation labels. Persisted through the same
+         * channel as the throttle toggle; the GRIB manager sheet exposes a
+         * programmatic switch bound to it.
+         */
+        const val GRIB_CONDITIONS_PROP = "nauticalGribShowConditions"
+
+        /**
          * EB1-01 (E43b, design C): hard ceiling on ONE forecast timestep's
          * decoded footprint. Timestep paging keeps steady-state residency at
          * MAX_DECODED_STEPS timesteps, but a single pathological timestep
@@ -356,5 +365,60 @@ class GribRepository {
             }
         }
         return interpolationEngine?.getWaveHeight(lat, lon, timestamp)
+    }
+
+    // E63: the four new parameter queries (10-0-15 s; 10-3-0 K;
+    // 0-0-0@103 K; 0-1-7 kg m-2 s-1 - raw units, display converts),
+    // throttled like the legacy ones with their own spatial-key prefixes.
+    fun getWavePeriod(lat: Double, lon: Double, timestamp: Long): Double? {
+        if (isThrottled) {
+            val key = getSpatialKey(lat, lon, timestamp, 6)
+            synchronized(lastThrottledValueMap) {
+                lastThrottledValueMap[key]?.let { return it as? Double }
+                val period = interpolationEngine?.getWavePeriod(lat, lon, timestamp) ?: return null
+                lastThrottledValueMap[key] = period
+                return period
+            }
+        }
+        return interpolationEngine?.getWavePeriod(lat, lon, timestamp)
+    }
+
+    fun getSeaTemp(lat: Double, lon: Double, timestamp: Long): Double? {
+        if (isThrottled) {
+            val key = getSpatialKey(lat, lon, timestamp, 7)
+            synchronized(lastThrottledValueMap) {
+                lastThrottledValueMap[key]?.let { return it as? Double }
+                val temp = interpolationEngine?.getSeaTemp(lat, lon, timestamp) ?: return null
+                lastThrottledValueMap[key] = temp
+                return temp
+            }
+        }
+        return interpolationEngine?.getSeaTemp(lat, lon, timestamp)
+    }
+
+    fun getAirTemp(lat: Double, lon: Double, timestamp: Long): Double? {
+        if (isThrottled) {
+            val key = getSpatialKey(lat, lon, timestamp, 8)
+            synchronized(lastThrottledValueMap) {
+                lastThrottledValueMap[key]?.let { return it as? Double }
+                val temp = interpolationEngine?.getAirTemp(lat, lon, timestamp) ?: return null
+                lastThrottledValueMap[key] = temp
+                return temp
+            }
+        }
+        return interpolationEngine?.getAirTemp(lat, lon, timestamp)
+    }
+
+    fun getPrecipRate(lat: Double, lon: Double, timestamp: Long): Double? {
+        if (isThrottled) {
+            val key = getSpatialKey(lat, lon, timestamp, 9)
+            synchronized(lastThrottledValueMap) {
+                lastThrottledValueMap[key]?.let { return it as? Double }
+                val rate = interpolationEngine?.getPrecipRate(lat, lon, timestamp) ?: return null
+                lastThrottledValueMap[key] = rate
+                return rate
+            }
+        }
+        return interpolationEngine?.getPrecipRate(lat, lon, timestamp)
     }
 }
