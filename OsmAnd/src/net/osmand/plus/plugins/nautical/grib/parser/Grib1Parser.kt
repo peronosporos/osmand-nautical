@@ -75,6 +75,13 @@ class Grib1Parser {
                 val p1 = bytes[pdsOffset + 18].toInt() and 0xFF
                 val p2 = bytes[pdsOffset + 19].toInt() and 0xFF
                 val timeRange = bytes[pdsOffset + 20].toInt() and 0xFF
+                // E70: the level octets (ON388 Section 2: octet 10 = type of
+                // level, octets 11-12 = the height/pressure value). The 2 m
+                // air temperature is TMP at level type 105 (specified height
+                // level above ground, ON388 table 3) with the 2 m height.
+                val levelType = bytes[pdsOffset + 9].toInt() and 0xFF
+                val levelHeightM = ((bytes[pdsOffset + 10].toInt() and 0xFF) shl 8) or
+                    (bytes[pdsOffset + 11].toInt() and 0xFF)
                 
                 val year = bytes[pdsOffset + 12].toInt() and 0xFF
                 val month = bytes[pdsOffset + 13].toInt() and 0xFF
@@ -178,7 +185,7 @@ class Grib1Parser {
                 if (currentHeader != null) {
                     val data = extractGrib1Data(buffer, bdsOffset, ni, nj, scanMode, bitMap, pdsOffset)
                     val step = stepFor(timeSteps, timestamp, currentHeader)
-                    mapGrib1Parameter(paramId, data, step, report)
+                    mapGrib1Parameter(paramId, levelType, levelHeightM, data, step, report)
                 }
 
                 offset = msgEnd
@@ -297,7 +304,7 @@ class Grib1Parser {
         return grid
     }
 
-    private fun mapGrib1Parameter(id: Int, data: FloatArray, step: MutableTimeStep, report: GribImportReport) {
+    private fun mapGrib1Parameter(id: Int, levelType: Int, levelHeightM: Int, data: FloatArray, step: MutableTimeStep, report: GribImportReport) {
         var mappedName: String? = null
         var duplicate = false
         // ON388 table 2. Pressure (1) and pressure reduced to MSL (2) are in
@@ -312,6 +319,16 @@ class Grib1Parser {
         // old mapping read 102 as the combined height and 103, the mean
         // PERIOD of wind waves in seconds, as a direction; periods
         // (103/106) map nowhere.
+        // E70 (ON388 table 2, verified verbatim at nco.ncep.noaa.gov):
+        // 080 = WTMP (water temperature, K) feeds the sea-temperature grid;
+        // 059 = PRATE (precipitation rate, kg m-2 s-1) feeds the precip
+        // grid; 011 = TMP (temperature, K) feeds the AIR-temperature grid
+        // ONLY at the 2 m level (type 105, ON388 table 3, height value 2 -
+        // the same 2 m semantics as the E63 GRIB2 mapping); any other level
+        // is reported as a level skip rather than mislabeled. The
+        // wind-wave period (103) still maps nowhere by design: the E63
+        // period slot carries the COMBINED wind-wave + swell period, which
+        // the GRIB1 wind-wave-only element is not.
         when (id) {
             33 -> { step.uGrid = data; mappedName = "wind u" }
             34 -> { step.vGrid = data; mappedName = "wind v" }
@@ -325,6 +342,13 @@ class Grib1Parser {
             101 -> { step.waveDirectionGrid = data; mappedName = "wave direction" }
             104 -> if (step.waveDirectionGrid == null) { step.waveDirectionGrid = data; mappedName = "wave direction" } else duplicate = true
             107 -> if (step.waveDirectionGrid == null) { step.waveDirectionGrid = data; mappedName = "wave direction" } else duplicate = true
+            80 -> { step.seaTempGrid = data; mappedName = "sea temperature" }
+            59 -> { step.precipGrid = data; mappedName = "precipitation" }
+            11 -> if (levelType == 105 && levelHeightM == 2) {
+                step.airTempGrid = data; mappedName = "air temperature"
+            } else {
+                report.onSkipLevelType("grib1-11@$levelType/$levelHeightM")
+            }
         }
         // EB1-02: nothing is silently ignored any more - every field is a
         // decode, a duplicate-slot shadow, or an unknown-parameter skip
@@ -390,6 +414,11 @@ class Grib1Parser {
         var waveDirectionGrid: FloatArray? = null
         var currentUGrid: FloatArray? = null
         var currentVGrid: FloatArray? = null
+        // E70: the ON388-verified conditions slots (kelvin, kelvin,
+        // kg m-2 s-1 - the same raw-unit contract as the E63 GRIB2 slots).
+        var seaTempGrid: FloatArray? = null
+        var airTempGrid: FloatArray? = null
+        var precipGrid: FloatArray? = null
 
         fun toTimeStepGrid() = TimeStepGrid(
             timestamp,
@@ -400,7 +429,10 @@ class Grib1Parser {
             waveDirectionGrid,
             currentUGrid,
             currentVGrid,
-            header
+            header,
+            seaTempGrid = seaTempGrid,
+            airTempGrid = airTempGrid,
+            precipGrid = precipGrid
         )
     }
 }
