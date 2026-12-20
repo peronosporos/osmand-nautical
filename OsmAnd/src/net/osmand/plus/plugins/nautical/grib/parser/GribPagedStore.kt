@@ -108,11 +108,36 @@ class GribPagedEngine(
         return engineFor(FAMILY_WAVE, store.index.waveHeightTimestamps, timestamp)?.getWaveHeight(lat, lon, timestamp)
     }
 
+    // E63: the four new parameter families, each with its OWN presence list
+    // (a distinct family id per list, so an engine cached for one list can
+    // never serve another's bracket).
+    override fun getWavePeriod(lat: Double, lon: Double, timestamp: Long): Double? {
+        return engineFor(FAMILY_WAVE_PERIOD, store.index.wavePeriodTimestamps, timestamp)?.getWavePeriod(lat, lon, timestamp)
+    }
+
+    override fun getSeaTemp(lat: Double, lon: Double, timestamp: Long): Double? {
+        return engineFor(FAMILY_SEA_TEMP, store.index.seaTempTimestamps, timestamp)?.getSeaTemp(lat, lon, timestamp)
+    }
+
+    override fun getAirTemp(lat: Double, lon: Double, timestamp: Long): Double? {
+        return engineFor(FAMILY_AIR_TEMP, store.index.airTempTimestamps, timestamp)?.getAirTemp(lat, lon, timestamp)
+    }
+
+    override fun getPrecipRate(lat: Double, lon: Double, timestamp: Long): Double? {
+        return engineFor(FAMILY_PRECIP, store.index.precipTimestamps, timestamp)?.getPrecipRate(lat, lon, timestamp)
+    }
+
     companion object {
         const val FAMILY_WIND = 0
         const val FAMILY_CURRENT = 1
         const val FAMILY_PRESSURE = 2
         const val FAMILY_WAVE = 3
-        const val MAX_CACHED_ENGINES = 4
+        // E63 families: one id per presence list.
+        const val FAMILY_WAVE_PERIOD = 4
+        const val FAMILY_SEA_TEMP = 5
+        const val FAMILY_AIR_TEMP = 6
+        const val FAMILY_PRECIP = 7
+        // E63: the cap now covers all eight families.
+        const val MAX_CACHED_ENGINES = 8
     }
 }

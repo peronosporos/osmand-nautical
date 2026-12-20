@@ -124,4 +124,5 @@
     <string name="nautical_s52_mariner_reset">Επαναφορά όλων σε Αυτόματο</string>
     <string name="nautical_s52_mariner_objects_count_fmt">%1$d αντικείμενα</string>
     <string name="nautical_s52_mariner_empty">Δεν έχουν ευρετηριαστεί αντικείμενα S-57 ακόμη</string>
+    <string name="nautical_grib_conditions_labels">Ετικέτες θερμοκρασίας θάλασσας/αέρα και βροχόπτωσης</string>
 </resources>

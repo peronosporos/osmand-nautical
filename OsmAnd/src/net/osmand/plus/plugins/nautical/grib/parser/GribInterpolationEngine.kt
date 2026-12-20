@@ -22,6 +22,12 @@ open class GribInterpolationEngine(private val gridData: GribGridData) {
     // alone (a superset of waveSteps).
     private val waveHeightSteps = sortedSteps.filter { it.waveHeightGrid != null }
     private val currentSteps = sortedSteps.filter { it.currentUGrid != null && it.currentVGrid != null }
+    // E63: each new parameter interpolates over the steps that carry it,
+    // independently (the mixed-grid rule), mirroring the height-only family.
+    private val wavePeriodSteps = sortedSteps.filter { it.wavePeriodGrid != null }
+    private val seaTempSteps = sortedSteps.filter { it.seaTempGrid != null }
+    private val airTempSteps = sortedSteps.filter { it.airTempGrid != null }
+    private val precipSteps = sortedSteps.filter { it.precipGrid != null }
 
     private fun headerOf(step: TimeStepGrid): GribHeader = step.gridHeader ?: gridData.header
 
@@ -76,6 +82,42 @@ open class GribInterpolationEngine(private val gridData: GribGridData) {
         val hAtLower = interpolateScalar(lat, lon, lower.waveHeightGrid, headerOf(lower)) ?: return null
         val hAtUpper = interpolateScalar(lat, lon, upper.waveHeightGrid, headerOf(upper)) ?: return null
         return hAtLower + ratio * (hAtUpper - hAtLower)
+    }
+
+    /**
+     * E63: the mean wave period (10-0-15, seconds). Independent of the
+     * height/direction family: a file with period but no direction (or vice
+     * versa) still serves this query.
+     */
+    open fun getWavePeriod(lat: Double, lon: Double, timestamp: Long): Double? {
+        val (lower, upper, ratio) = getTimeSteps(wavePeriodSteps, timestamp) ?: return null
+        val pAtLower = interpolateScalar(lat, lon, lower.wavePeriodGrid, headerOf(lower)) ?: return null
+        val pAtUpper = interpolateScalar(lat, lon, upper.wavePeriodGrid, headerOf(upper)) ?: return null
+        return pAtLower + ratio * (pAtUpper - pAtLower)
+    }
+
+    /** E63: sea temperature (10-3-0, kelvin raw; the display layer converts). */
+    open fun getSeaTemp(lat: Double, lon: Double, timestamp: Long): Double? {
+        val (lower, upper, ratio) = getTimeSteps(seaTempSteps, timestamp) ?: return null
+        val tAtLower = interpolateScalar(lat, lon, lower.seaTempGrid, headerOf(lower)) ?: return null
+        val tAtUpper = interpolateScalar(lat, lon, upper.seaTempGrid, headerOf(upper)) ?: return null
+        return tAtLower + ratio * (tAtUpper - tAtLower)
+    }
+
+    /** E63: 2 m air temperature (0-0-0 @ level 103, kelvin raw). */
+    open fun getAirTemp(lat: Double, lon: Double, timestamp: Long): Double? {
+        val (lower, upper, ratio) = getTimeSteps(airTempSteps, timestamp) ?: return null
+        val tAtLower = interpolateScalar(lat, lon, lower.airTempGrid, headerOf(lower)) ?: return null
+        val tAtUpper = interpolateScalar(lat, lon, upper.airTempGrid, headerOf(upper)) ?: return null
+        return tAtLower + ratio * (tAtUpper - tAtLower)
+    }
+
+    /** E63: precipitation rate (0-1-7, kg m-2 s-1 raw; mm/h at display). */
+    open fun getPrecipRate(lat: Double, lon: Double, timestamp: Long): Double? {
+        val (lower, upper, ratio) = getTimeSteps(precipSteps, timestamp) ?: return null
+        val rAtLower = interpolateScalar(lat, lon, lower.precipGrid, headerOf(lower)) ?: return null
+        val rAtUpper = interpolateScalar(lat, lon, upper.precipGrid, headerOf(upper)) ?: return null
+        return rAtLower + ratio * (rAtUpper - rAtLower)
     }
 
     fun interpolateShortestArc(aDeg: Double, bDeg: Double, ratio: Double): Double {

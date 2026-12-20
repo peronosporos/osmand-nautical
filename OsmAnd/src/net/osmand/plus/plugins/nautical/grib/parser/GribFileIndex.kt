@@ -54,10 +54,29 @@ enum class GribParamSlot(val parameterName: String) {
     CURRENT_V("current v"),
     WAVE_HEIGHT("wave height"),
     WAVE_DIRECTION("wave direction"),
+    // E63: the four approved new parameters. Wave period is 10-0-15 (mean
+    // period of combined wind waves and swell, seconds - the same
+    // "combined" semantics as the height slot 10-0-3); sea temperature is
+    // 10-3-0 (WTMP, kelvin); precipitation rate is 0-1-7 (kg m-2 s-1,
+    // displayed as mm/h); air temperature is 0-0-0 at level type 103 only
+    // (the 2 m temperature - the same triple at other levels stays UNKNOWN
+    // because ground/skin temperature is not air temperature).
+    WAVE_PERIOD("wave period"),
+    SEA_TEMP("sea temperature"),
+    AIR_TEMP("air temperature"),
+    PRECIP_RATE("precipitation"),
     UNKNOWN("")
 }
 
-fun gribParamSlotOf(discipline: Int, cat: Int, num: Int): GribParamSlot = when {
+fun gribParamSlotOf(discipline: Int, cat: Int, num: Int, levelType: Int = 0): GribParamSlot = when {
+    // E63: the new parameters. Air temperature is level-conditional; the
+    // other three (and every legacy slot) are level-agnostic, so every
+    // existing call - with or without the defaulted level - classifies
+    // exactly as before.
+    discipline == 0 && cat == 0 && num == 0 && levelType == 103 -> GribParamSlot.AIR_TEMP
+    discipline == 0 && cat == 1 && num == 7 -> GribParamSlot.PRECIP_RATE
+    discipline == 10 && cat == 0 && num == 15 -> GribParamSlot.WAVE_PERIOD
+    discipline == 10 && cat == 3 && num == 0 -> GribParamSlot.SEA_TEMP
     discipline == 0 && cat == 2 && num == 2 -> GribParamSlot.WIND_U
     discipline == 0 && cat == 2 && num == 3 -> GribParamSlot.WIND_V
     discipline == 0 && cat == 3 && num == 0 -> GribParamSlot.PRESSURE_SURFACE
@@ -103,6 +122,12 @@ class GribFileIndex(
     /** EB1-13 (approved): timestamps carrying wave HEIGHT (with or without direction); a superset of waveTimestamps. */
     val waveHeightTimestamps: List<Long>
 
+    /** E63: per-parameter presence for the four new slots (each interpolates independently, like the height-only surface). */
+    val wavePeriodTimestamps: List<Long>
+    val seaTempTimestamps: List<Long>
+    val airTempTimestamps: List<Long>
+    val precipTimestamps: List<Long>
+
     init {
         // Per-group presence flags merged from the entries in file order,
         // mirroring the eager merge: a slot counts as present when an entry
@@ -111,7 +136,10 @@ class GribFileIndex(
         data class Sim(
             var u: Boolean = false, var v: Boolean = false, var pressure: Boolean = false,
             var cu: Boolean = false, var cv: Boolean = false,
-            var wh: Boolean = false, var wd: Boolean = false
+            var wh: Boolean = false, var wd: Boolean = false,
+            // E63 presence flags for the four new slots.
+            var wp: Boolean = false, var st: Boolean = false,
+            var at: Boolean = false, var pr: Boolean = false
         )
         val sims = LinkedHashMap<Pair<Long, GribHeader>, Sim>()
         for (e in entries) {
@@ -125,6 +153,10 @@ class GribFileIndex(
                 GribParamSlot.CURRENT_V -> sim.cv = true
                 GribParamSlot.WAVE_HEIGHT -> sim.wh = true
                 GribParamSlot.WAVE_DIRECTION -> sim.wd = true
+                GribParamSlot.WAVE_PERIOD -> sim.wp = true
+                GribParamSlot.SEA_TEMP -> sim.st = true
+                GribParamSlot.AIR_TEMP -> sim.at = true
+                GribParamSlot.PRECIP_RATE -> sim.pr = true
                 GribParamSlot.UNKNOWN -> {}
             }
         }
@@ -133,6 +165,10 @@ class GribFileIndex(
         pressureTimestamps = familyTimestamps { sims[it]?.pressure == true }
         waveTimestamps = familyTimestamps { sims[it]?.wh == true && sims[it]?.wd == true }
         waveHeightTimestamps = familyTimestamps { sims[it]?.wh == true }
+        wavePeriodTimestamps = familyTimestamps { sims[it]?.wp == true }
+        seaTempTimestamps = familyTimestamps { sims[it]?.st == true }
+        airTempTimestamps = familyTimestamps { sims[it]?.at == true }
+        precipTimestamps = familyTimestamps { sims[it]?.pr == true }
     }
 
     /** Metadata-only steps for consumers that read timestamps/headers (scrubber, layers): arrays are placeholders. */
