@@ -49,7 +49,27 @@ data class S57StyleRule(
      * lookup resolved an entry for the class (unknown classes never hide;
      * the safety contour bypasses the filter per the base-display rule).
      */
-    val hidden: Boolean = false
+    val hidden: Boolean = false,
+    /**
+     * E72: the S-52 area fill colour token resolved by the PLIB lookup or
+     * the conditional symbology procedures (the AC() instruction). When
+     * the token resolves in the bundled colour tables the layer fills the
+     * area with it; the legacy [fillColor] applies otherwise. The AC()
+     * transparency argument is not interpreted (fills render opaque;
+     * Part I not in hand).
+     */
+    val s52FillColourToken: String? = null,
+    /**
+     * E72: the S-52 area pattern name (the AP() instruction) tiled over
+     * the area when the pattern exists in the bundled library.
+     */
+    val s52PatternName: String? = null,
+    /**
+     * E72: the S-52 boundary line-style name (the LC() instruction)
+     * stamped along the area boundary; the legacy [strokeColor] stroke
+     * applies when the style does not resolve.
+     */
+    val s52BoundaryStyleName: String? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -62,6 +82,9 @@ data class S57StyleRule(
                 priority == other.priority &&
                 s52SymbolName == other.s52SymbolName &&
                 s52SecondarySymbolName == other.s52SecondarySymbolName &&
+                s52FillColourToken == other.s52FillColourToken &&
+                s52PatternName == other.s52PatternName &&
+                s52BoundaryStyleName == other.s52BoundaryStyleName &&
                 hidden == other.hidden
     }
 
@@ -74,6 +97,9 @@ data class S57StyleRule(
         result = 31 * result + priority
         result = 31 * result + (s52SymbolName?.hashCode() ?: 0)
         result = 31 * result + (s52SecondarySymbolName?.hashCode() ?: 0)
+        result = 31 * result + (s52FillColourToken?.hashCode() ?: 0)
+        result = 31 * result + (s52PatternName?.hashCode() ?: 0)
+        result = 31 * result + (s52BoundaryStyleName?.hashCode() ?: 0)
         result = 31 * result + if (hidden) 1 else 0
         return result
     }

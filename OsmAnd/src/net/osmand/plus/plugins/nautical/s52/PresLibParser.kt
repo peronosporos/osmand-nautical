@@ -23,6 +23,23 @@ package net.osmand.plus.plugins.nautical.s52
  * SYMD numeric layout (confirmed against the SVCT geometry of many symbols):
  * name(8) + 'V' + pivotX(5) + pivotY(5) + width(5) + height(5) + minX(5) +
  * minY(5), all fixed-width decimal.
+ *
+ * E72 (the area-pattern and line-style placement layouts, decoded the same
+ * way against every entity's own vector coordinates; the model classes
+ * carry the per-field evidence):
+ *  - PATD: name(8) + 'V' + type(6) + eight 5-digit fields: the fallback
+ *    spacings (fields 1-2), the tile repeat distances (3-4) and the
+ *    pattern cell's declared bounding box (5-8). Evidence: DIAMOND1's X
+ *    diagonal is exactly one field-3 period wide; every cell's bbox
+ *    fields match its PVCT extents.
+ *  - LIND: name(8) + six 5-digit fields (a leading '-' tolerated; the two
+ *    chart-curve styles carry one): an uninterpreted leading field, the
+ *    line anchor Y, the repeat period along the line, the stamp height
+ *    and the pivot point. Evidence: every dash style's anchor field
+ *    equals its LVCT baseline Y and its period matches or bounds its
+ *    drawn X extent (ACHARE51's dash spans exactly one 3030-unit
+ *    period). The fields are parsed from the end of the record so the
+ *    variable-width class prefix cannot shift them.
  */
 object PresLibParser {
 
@@ -57,12 +74,17 @@ object PresLibParser {
         // Line style accumulation.
         var lsName: String? = null
         var lsRefs: Map<Char, String> = emptyMap()
+        // E72: the LIND placement fields (see S52LineStyle).
+        var lsAnchorY = 0; var lsPeriod = 0; var lsHeight = 0; var lsPivotX = 0; var lsPivotY = 0
         val lsCmds = mutableListOf<List<String>>()
 
         // Pattern accumulation.
         var patName: String? = null
         var patType = ""
         var patRefs: Map<Char, String> = emptyMap()
+        // E72: the PATD tiling fields (see S52Pattern).
+        var patSpacing1 = 0; var patSpacing2 = 0; var patTileX = 0; var patTileY = 0
+        var patWidth = 0; var patHeight = 0; var patMinX = 0; var patMinY = 0
         val patCmds = mutableListOf<List<String>>()
 
         fun flushLookup() {
@@ -86,7 +108,7 @@ object PresLibParser {
         fun flushLineStyle() {
             val n = lsName
             if (n != null && lsCmds.isNotEmpty()) {
-                lineStyles[n] = S52LineStyle(n, lsRefs, ArrayList(lsCmds))
+                lineStyles[n] = S52LineStyle(n, lsRefs, ArrayList(lsCmds), lsAnchorY, lsPeriod, lsHeight, lsPivotX, lsPivotY)
             }
             lsName = null
             lsCmds.clear()
@@ -95,7 +117,7 @@ object PresLibParser {
         fun flushPattern() {
             val n = patName
             if (n != null && patCmds.isNotEmpty()) {
-                patterns[n] = S52Pattern(n, patType, patRefs, ArrayList(patCmds))
+                patterns[n] = S52Pattern(n, patType, patRefs, ArrayList(patCmds), patSpacing1, patSpacing2, patTileX, patTileY, patWidth, patHeight, patMinX, patMinY)
             }
             patName = null
             patCmds.clear()
@@ -179,7 +201,20 @@ object PresLibParser {
                 }
                 "LIND" -> {
                     val c = content(rawLine)
-                    if (c.length >= 8) lsName = c.substring(0, 8)
+                    if (c.length >= 8) {
+                        lsName = c.substring(0, 8)
+                        // E72: the six 5-digit placement fields close the
+                        // record (all 55 styles carry exactly 30 trailing
+                        // chars; the chart-curve styles carry one negative
+                        // field). Parsed from the end so a leading anomaly
+                        // cannot shift the alignment.
+                        val rest = c.substring(8)
+                        lsAnchorY = trailingInt(rest, 5)
+                        lsPeriod = trailingInt(rest, 4)
+                        lsHeight = trailingInt(rest, 3)
+                        lsPivotX = trailingInt(rest, 2)
+                        lsPivotY = trailingInt(rest, 1)
+                    }
                 }
                 "LCRF" -> {
                     lsRefs = parseColourRefs(content(rawLine))
@@ -196,6 +231,19 @@ object PresLibParser {
                     if (c.length >= 15) {
                         patName = c.substring(0, 8)
                         patType = c.substring(9, 15)
+                        // E72: the trailing eight 5-digit tiling fields
+                        // (every PATD record of the bundled file carries
+                        // exactly 40).
+                        if (c.length >= 55) {
+                            patSpacing1 = c.substring(15, 20).toIntOrNull() ?: 0
+                            patSpacing2 = c.substring(20, 25).toIntOrNull() ?: 0
+                            patTileX = c.substring(25, 30).toIntOrNull() ?: 0
+                            patTileY = c.substring(30, 35).toIntOrNull() ?: 0
+                            patWidth = c.substring(35, 40).toIntOrNull() ?: 0
+                            patHeight = c.substring(40, 45).toIntOrNull() ?: 0
+                            patMinX = c.substring(45, 50).toIntOrNull() ?: 0
+                            patMinY = c.substring(50, 55).toIntOrNull() ?: 0
+                        }
                     }
                 }
                 "PCRF" -> {
@@ -220,6 +268,22 @@ object PresLibParser {
         val frozenColourTables = LinkedHashMap<String, Map<String, S52CieColour>>()
         for ((k, v) in colourTables) frozenColourTables[k] = java.util.Collections.unmodifiableMap(v)
         return PresLibData(edition, frozenColourTables, lookups, symbols, lineStyles, patterns)
+    }
+
+    /**
+     * E72: the n-th 5-digit field counted from the END of [s] (1 = the
+     * last), tolerating a leading '-' (the CHRVID02/CHRVDEL2 chart-curve
+     * styles carry one); 0 when the slice is not a 5-char integer.
+     */
+    private fun trailingInt(s: String, nFromEnd: Int): Int {
+        var end = s.length
+        repeat(nFromEnd - 1) {
+            end -= 5
+            if (end < 0) return 0
+        }
+        val start = end - 5
+        if (start < 0) return 0
+        return s.substring(start, end).toIntOrNull() ?: 0
     }
 
     /** "TTTT<spaces><len><content>" -> "<content>" without a trailing 0x1F. */
