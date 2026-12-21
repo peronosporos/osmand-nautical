@@ -94,6 +94,10 @@ class NauticalVhfBottomSheet : BaseNauticalBottomSheet() {
                             btnLiveAudio.text = getString(R.string.nautical_vhf_stop_audio)
                             txtStatus.text = getString(R.string.nautical_vhf_status_live)
                             txtStatus.setTextColor(NauticalColorResolver.getColor(themedCtx, NauticalSemanticColor.STATUS_OK))
+                            // E75 (the E33 deferred residual): a live-stream
+                            // takeover ends the replay, so the clicked row's
+                            // spinner must clear too.
+                            transmissionAdapter.clearReplaySpinner()
                         }
                         VhfStatus.REPLAYING -> {
                             btnLiveAudio.text = getString(R.string.nautical_vhf_live_stream)
@@ -104,6 +108,11 @@ class NauticalVhfBottomSheet : BaseNauticalBottomSheet() {
                             btnLiveAudio.text = getString(R.string.nautical_vhf_live_stream)
                             txtStatus.text = getString(R.string.nautical_vhf_status_standby)
                             txtStatus.setTextColor(NauticalColorResolver.getColor(themedCtx, NauticalSemanticColor.SECONDARY))
+                            // E75 (the E33 deferred residual): the spinner is
+                            // derived state; when playback ends (the E33
+                            // playback-ended listener returns the status to
+                            // IDLE) the clicked row's spinner now hides.
+                            transmissionAdapter.clearReplaySpinner()
                         }
                     }
                 }
@@ -231,7 +240,38 @@ class NauticalVhfBottomSheet : BaseNauticalBottomSheet() {
         }
 
         override fun onBindViewHolder(holder: TransmissionViewHolder, position: Int) {
-            holder.bind(getItem(position), onPlay)
+            val item = getItem(position)
+            holder.bind(item, { clicked ->
+                markReplaying(clicked.id)
+                onPlay(clicked)
+            }, item.id == replayingId)
+        }
+
+        /**
+         * E75 (the E33 deferred residual): the id of the transmission whose
+         * replay the row spinner reflects. The spinner is DERIVED bind state,
+         * so a recycled row can never keep a stale spinner, and the status
+         * collector clears the id when playback ends or the live stream takes
+         * over (see clearReplaySpinner). Auto-started replays (the manager's
+         * auto-replay path) have no row click, so they intentionally show no
+         * row spinner - their feedback is the status line.
+         */
+        private var replayingId: String? = null
+
+        fun markReplaying(id: String) {
+            if (replyingId == id) return
+            val oldPos = currentList.indexOfFirst { it.id == replayingId }
+            replayingId = id
+            val newPos = currentList.indexOfFirst { it.id == id }
+            if (oldPos >= 0) notifyItemChanged(oldPos)
+            if (newPos >= 0) notifyItemChanged(newPos)
+        }
+
+        fun clearReplaySpinner() {
+            val old = replayingId ?: return
+            replayingId = null
+            val pos = currentList.indexOfFirst { it.id == old }
+            if (pos >= 0) notifyItemChanged(pos)
         }
 
         private class DiffCallback : DiffUtil.ItemCallback<VhfTransmission>() {
@@ -250,7 +290,7 @@ class NauticalVhfBottomSheet : BaseNauticalBottomSheet() {
         private val imgPlay: ImageView = view.findViewById(R.id.img_play_icon)
         private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
-        fun bind(item: VhfTransmission, onPlay: (VhfTransmission) -> Unit) {
+        fun bind(item: VhfTransmission, onPlay: (VhfTransmission) -> Unit, isReplaying: Boolean) {
             val ch = item.channel?.let { "CH $it" } ?: "VHF"
             txtBadge?.text = ch
             val vessel = item.vesselName ?: "Vessel Broadcast"
@@ -282,14 +322,14 @@ class NauticalVhfBottomSheet : BaseNauticalBottomSheet() {
                 txtTranscription?.visibility = View.GONE
             }
 
-            imgPlay.setOnClickListener {
-                progressReplay?.visibility = View.VISIBLE
-                onPlay(item)
-            }
-            itemView.setOnClickListener {
-                progressReplay?.visibility = View.VISIBLE
-                onPlay(item)
-            }
+            // E75 (the E33 deferred residual): the spinner is derived from
+            // the adapter's replayingId instead of set optimistically at
+            // click time, so it always hides when the status collector
+            // clears the replay state - the E33 bug was that no path ever
+            // set it back to GONE.
+            progressReplay?.visibility = if (isReplaying) View.VISIBLE else View.GONE
+            imgPlay.setOnClickListener { onPlay(item) }
+            itemView.setOnClickListener { onPlay(item) }
         }
     }
 }
