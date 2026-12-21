@@ -244,7 +244,7 @@ class NauticalVhfBottomSheet : BaseNauticalBottomSheet() {
             holder.bind(item, { clicked ->
                 markReplaying(clicked.id)
                 onPlay(clicked)
-            }, item.id == replayingId)
+            }, item.id == replyingId)
         }
 
         /**
@@ -256,20 +256,20 @@ class NauticalVhfBottomSheet : BaseNauticalBottomSheet() {
          * auto-replay path) have no row click, so they intentionally show no
          * row spinner - their feedback is the status line.
          */
-        private var replayingId: String? = null
+        private var replyingId: String? = null
 
         fun markReplaying(id: String) {
             if (replyingId == id) return
-            val oldPos = currentList.indexOfFirst { it.id == replayingId }
-            replayingId = id
+            val oldPos = currentList.indexOfFirst { it.id == replyingId }
+            replyingId = id
             val newPos = currentList.indexOfFirst { it.id == id }
             if (oldPos >= 0) notifyItemChanged(oldPos)
             if (newPos >= 0) notifyItemChanged(newPos)
         }
 
         fun clearReplaySpinner() {
-            val old = replayingId ?: return
-            replayingId = null
+            val old = replyingId ?: return
+            replyingId = null
             val pos = currentList.indexOfFirst { it.id == old }
             if (pos >= 0) notifyItemChanged(pos)
         }
@@ -323,7 +323,7 @@ class NauticalVhfBottomSheet : BaseNauticalBottomSheet() {
             }
 
             // E75 (the E33 deferred residual): the spinner is derived from
-            // the adapter's replayingId instead of set optimistically at
+            // the adapter's replyingId instead of set optimistically at
             // click time, so it always hides when the status collector
             // clears the replay state - the E33 bug was that no path ever
             // set it back to GONE.
