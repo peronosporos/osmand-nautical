@@ -11,7 +11,10 @@ import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.NauticalPlugin
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import net.osmand.plus.plugins.nautical.utils.TemporalUtils
 import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.roundToInt
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class VhfTransmission(
@@ -40,8 +43,45 @@ enum class VhfStatus {
  *  - Audio: replay URLs are filename-based, {url}/recordings/{filename}.
  *  - Live stream: the stream host is derived from the same backend URL
  *    (http://{uri.host}:{NAUTICAL_VHF_STREAMING_PORT}).
+ *
+ *  E78 (zph/signalk-vhf-watch interop): when the backend type custom-prop
+ *  selects "vhfwatch", the SAME URL setting carries the Signal K server
+ *  base URL and the manager adapts the plugin's REST API instead (shapes
+ *  verified verbatim from its source):
+ *  - Poll: GET {url}/plugins/signalk-vhf-watch/api/replay -> an object
+ *    with a "segments" array; each segment carries a numeric id, channel,
+ *    ISO "startedAt"/"endedAt", durationSeconds and an optional
+ *    transcription object ({status, text}). vhf-watch has no vessel
+ *    identity, so vesselName maps to null.
+ *  - Audio: {url}/plugins/signalk-vhf-watch/api/replay/{id}.wav.
+ *  - Live stream: {url}/plugins/signalk-vhf-watch/api/live.wav (no
+ *    separate streaming port).
+ *  Honest limit: the segment summary carries no playable flag, so the
+ *  adapter cannot distinguish a voice capture from an RF-only capture -
+ *  every segment is listed and eligible for auto-replay.
+ *
+ *  The two adapters share one poll tail: a failed fetch publishes
+ *  nothing (the history keeps its last state, exactly like the vendor
+ *  path on a non-2xx poll), a successful one feeds the shared
+ *  sorted/history/auto-replay/notification path unchanged.
  */
 class NauticalVhfManager(private val app: OsmandApplication) {
+
+    companion object {
+        /**
+         * E78: custom-prop key of the VHF recording-backend type
+         * ("recording", the default, selects the EB4-02 vendor contract
+         * above; "vhfwatch" selects the signalk-vhf-watch adapter).
+         * Persisted through the custom-render-property channel because
+         * registered preferences live in the read-only OsmandSettings;
+         * the comms settings screen exposes a programmatic type picker
+         * bound to it.
+         */
+        const val VHF_BACKEND_TYPE_PROP = "nauticalVhfBackendType"
+        const val VHF_BACKEND_TYPE_VENDOR = "recording"
+        const val VHF_BACKEND_TYPE_VHFWATCH = "vhfwatch"
+    }
+
     private val log = PlatformUtil.getLog(NauticalVhfManager::class.java)
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val client: OkHttpClient by lazy { NauticalPlugin.getInstance()?.okHttpClient ?: OkHttpClient() }
@@ -126,27 +166,12 @@ class NauticalVhfManager(private val app: OsmandApplication) {
         val url = if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) "http://$rawUrl" else rawUrl
 
         try {
-            val request = Request.Builder().url("${url.trimEnd('/')}/api/recordings").build()
-            client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val body = response.body?.string() ?: return@use
-                    val json = JSONArray(body)
-                    val newList = mutableListOf<VhfTransmission>()
-                    for (i in 0 until json.length()) {
-                        val obj = json.getJSONObject(i)
-                        val duration = obj.optInt("duration", (obj.optDouble("duration", 0.0)).toInt())
-                        val transcript = if (!obj.isNull("transcription")) obj.getString("transcription") else null
-                        newList.add(VhfTransmission(
-                            id = obj.getString("id"),
-                            timestamp = obj.getLong("timestamp"),
-                            vesselName = if (obj.isNull("vessel_name")) null else obj.getString("vessel_name"),
-                            channel = if (obj.isNull("channel")) null else obj.getString("channel"),
-                            audioUrl = "${url.trimEnd('/')}/recordings/${obj.getString("filename")}",
-                            durationSec = duration,
-                            transcription = transcript
-                        ))
-                    }
-                    val sorted = newList.sortedByDescending { it.timestamp }
+            // E78: the backend-type custom-prop selects the adapter; both
+            // return null on a failed poll so the shared tail below never
+            // publishes a stale-or-empty history over a good one.
+            val newList = if (isVhfWatchBackend()) fetchVhfWatchSegments(url) else fetchVendorRecordings(url)
+            if (newList != null) {
+                val sorted = newList.sortedByDescending { it.timestamp }
                     val previousLatestId = _lastTransmission.value?.id
                     _history.value = sorted
                     _errorFlow.value = null
@@ -177,13 +202,96 @@ class NauticalVhfManager(private val app: OsmandApplication) {
                              }
                         }
                     }
-                } else {
-                    _errorFlow.value = app.getString(R.string.nautical_vhf_backend_error_fmt, response.code)
-                }
             }
         } catch (e: Exception) {
             log.error("VHF Backend Poll Failed: ${e.message}")
             _errorFlow.value = e.message
+        }
+    }
+
+    /**
+     * E78: whether the backend-type custom-prop selects the
+     * zph/signalk-vhf-watch adapter (anything else, including the prop's
+     * default, is the EB4-02 recording backend).
+     */
+    private fun isVhfWatchBackend(): Boolean {
+        return app.settings.getCustomRenderProperty(
+            VHF_BACKEND_TYPE_PROP, VHF_BACKEND_TYPE_VENDOR
+        ).get() == VHF_BACKEND_TYPE_VHFWATCH
+    }
+
+    /**
+     * E78: the EB4-02 vendor recording backend fetch, extracted verbatim
+     * from pollBackend. Returns null on a failed poll (a non-2xx sets the
+     * backend-error message; a null body publishes nothing) so the shared
+     * tail never overwrites a good history with a failed one.
+     */
+    private fun fetchVendorRecordings(url: String): List<VhfTransmission>? {
+        val request = Request.Builder().url("${url.trimEnd('/')}/api/recordings").build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                _errorFlow.value = app.getString(R.string.nautical_vhf_backend_error_fmt, response.code)
+                return null
+            }
+            val body = response.body?.string() ?: return null
+            val json = JSONArray(body)
+            val newList = mutableListOf<VhfTransmission>()
+            for (i in 0 until json.length()) {
+                val obj = json.getJSONObject(i)
+                val duration = obj.optInt("duration", (obj.optDouble("duration", 0.0)).toInt())
+                val transcript = if (!obj.isNull("transcription")) obj.getString("transcription") else null
+                newList.add(VhfTransmission(
+                    id = obj.getString("id"),
+                    timestamp = obj.getLong("timestamp"),
+                    vesselName = if (obj.isNull("vessel_name")) null else obj.getString("vessel_name"),
+                    channel = if (obj.isNull("channel")) null else obj.getString("channel"),
+                    audioUrl = "${url.trimEnd('/')}/recordings/${obj.getString("filename")}",
+                    durationSec = duration,
+                    transcription = transcript
+                ))
+            }
+            return newList
+        }
+    }
+
+    /**
+     * E78: the zph/signalk-vhf-watch replay adapter (the backend URL
+     * carries the Signal K server base; every route lives under the
+     * plugin's REST mount). Segment ids are numeric and the ISO startedAt
+     * timestamps map through TemporalUtils; a segment without a parsable
+     * start is skipped rather than sorted at the epoch. vhf-watch has no
+     * vessel identity (vesselName null) and its transcription object
+     * surfaces whenever any text exists. The segment summary carries no
+     * playable flag, so voice and RF-only captures are listed alike.
+     */
+    private fun fetchVhfWatchSegments(base: String): List<VhfTransmission>? {
+        val pluginBase = "${base.trimEnd('/')}/plugins/signalk-vhf-watch"
+        val request = Request.Builder().url("$pluginBase/api/replay").build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                _errorFlow.value = app.getString(R.string.nautical_vhf_backend_error_fmt, response.code)
+                return null
+            }
+            val body = response.body?.string() ?: return null
+            val segments = JSONObject(body).optJSONArray("segments") ?: return emptyList()
+            val newList = mutableListOf<VhfTransmission>()
+            for (i in 0 until segments.length()) {
+                val seg = segments.getJSONObject(i)
+                val startedAt = TemporalUtils.parseIso8601(seg.optString("startedAt"))
+                if (startedAt <= 0) continue
+                val transcript = seg.optJSONObject("transcription")
+                    ?.takeIf { !it.isNull("text") }?.optString("text")?.takeIf { it.isNotEmpty() }
+                newList.add(VhfTransmission(
+                    id = seg.getLong("id").toString(),
+                    timestamp = startedAt,
+                    vesselName = null,
+                    channel = seg.optString("channel").takeIf { it.isNotEmpty() },
+                    audioUrl = "$pluginBase/api/replay/${seg.getLong("id")}.wav",
+                    durationSec = seg.optDouble("durationSeconds", 0.0).roundToInt(),
+                    transcription = transcript
+                ))
+            }
+            return newList
         }
     }
 
@@ -199,9 +307,15 @@ class NauticalVhfManager(private val app: OsmandApplication) {
             // "http:/:8091"), and a scheme-less URL produced a host:port
             // string no player accepts as a stream.
             if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) rawUrl = "http://$rawUrl"
-            val host = rawUrl.toUri().host ?: return
-            val port = app.settings.NAUTICAL_VHF_STREAMING_PORT.get()
-            playStream("http://$host:$port")
+            if (isVhfWatchBackend()) {
+                // E78: vhf-watch serves its live stream from the plugin's
+                // REST mount; there is no separate streaming port.
+                playStream("${rawUrl.trimEnd('/')}/plugins/signalk-vhf-watch/api/live.wav")
+            } else {
+                val host = rawUrl.toUri().host ?: return
+                val port = app.settings.NAUTICAL_VHF_STREAMING_PORT.get()
+                playStream("http://$host:$port")
+            }
         }
     }
 

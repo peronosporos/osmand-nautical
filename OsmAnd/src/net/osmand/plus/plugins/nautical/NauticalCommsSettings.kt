@@ -1,6 +1,8 @@
 package net.osmand.plus.plugins.nautical
 
 import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import net.osmand.plus.R as OsmAndR
 import net.osmand.plus.settings.fragments.BaseSettingsFragment
 import net.osmand.plus.settings.fragments.SettingsScreenType
@@ -64,6 +66,56 @@ internal class NauticalCommsSettings(private val host: NauticalSettingsFragment)
         findPreference<SwitchPreferenceEx>(settings.NAUTICAL_VHF_AUTO_REPLAY.id)?.apply {
             setThemedIcon(OsmAndR.drawable.ic_action_play_dark)
             isChecked = settings.NAUTICAL_VHF_AUTO_REPLAY.get()
+        }
+
+        // E78 (zph/signalk-vhf-watch interop): the recording-backend type
+        // picker. The value persists through the custom-render-property
+        // channel (a registered preference would need the read-only
+        // OsmandSettings), so the row is code-built like the GRIB sheet's
+        // programmatic toggles: tapping it opens a single-choice dialog
+        // bound to NauticalVhfManager.VHF_BACKEND_TYPE_PROP. The SAME
+        // backend URL setting carries either the vendor backend root or
+        // the Signal K server base URL, per the type.
+        findPreference<PreferenceCategory>("vhf_details_group")?.apply {
+            val labels = arrayOf(
+                getString(OsmAndR.string.nautical_vhf_backend_type_vendor),
+                getString(OsmAndR.string.nautical_vhf_backend_type_vhfwatch)
+            )
+            val values = arrayOf(
+                net.osmand.plus.plugins.nautical.network.NauticalVhfManager.VHF_BACKEND_TYPE_VENDOR,
+                net.osmand.plus.plugins.nautical.network.NauticalVhfManager.VHF_BACKEND_TYPE_VHFWATCH
+            )
+            fun currentType(): String =
+                settings.getCustomRenderProperty(
+                    net.osmand.plus.plugins.nautical.network.NauticalVhfManager.VHF_BACKEND_TYPE_PROP,
+                    net.osmand.plus.plugins.nautical.network.NauticalVhfManager.VHF_BACKEND_TYPE_VENDOR
+                ).get()
+            fun labelFor(value: String): String =
+                if (value == net.osmand.plus.plugins.nautical.network.NauticalVhfManager.VHF_BACKEND_TYPE_VHFWATCH) labels[1] else labels[0]
+            val typePref = Preference(host.requireContext())
+            typePref.layoutResource = OsmAndR.layout.preference_with_descr
+            typePref.title = getString(OsmAndR.string.nautical_vhf_backend_type_title)
+            typePref.summary = labelFor(currentType())
+            // NOTE: the class's setThemedIcon extension would target the
+            // CATEGORY inside this apply scope, so the fragment helper is
+            // called explicitly for the row itself.
+            host.setThemedIconFor(typePref, OsmAndR.drawable.ic_action_settings)
+            typePref.setOnPreferenceClickListener {
+                MaterialAlertDialogBuilder(host.requireContext())
+                    .setTitle(getString(OsmAndR.string.nautical_vhf_backend_type_title))
+                    .setSingleChoiceItems(labels, if (currentType() == net.osmand.plus.plugins.nautical.network.NauticalVhfManager.VHF_BACKEND_TYPE_VHFWATCH) 1 else 0) { dialog, which ->
+                        settings.getCustomRenderProperty(
+                            net.osmand.plus.plugins.nautical.network.NauticalVhfManager.VHF_BACKEND_TYPE_PROP,
+                            net.osmand.plus.plugins.nautical.network.NauticalVhfManager.VHF_BACKEND_TYPE_VENDOR
+                        ).set(values[which])
+                        typePref.summary = labels[which]
+                        dialog.dismiss()
+                    }
+                    .setNegativeButton(OsmAndR.string.shared_string_cancel, null)
+                    .show()
+                true
+            }
+            addPreference(typePref)
         }
     }
 
