@@ -122,7 +122,7 @@ class SignalKDeltaParser(
             }
 
             // 3. Route AIS Contexts to AIS Manager
-            if (context.startsWith("vessels.") && !isSelf) {
+            if (isRemoteTargetContext(context) && !isSelf) {
                 val aisManager = NauticalPlugin.getInstance()?.aisManager
                 aisManager?.updateVessel(context, updateObj)
                 aisManager?.resolveMmsiFromContext(context)?.let { mmsi ->
@@ -177,7 +177,7 @@ class SignalKDeltaParser(
         var stateUpdated = false
 
         val aisManager = NauticalPlugin.getInstance()?.aisManager
-        val routeToAis = context.startsWith("vessels.") && !isSelf
+        val routeToAis = isRemoteTargetContext(context) && !isSelf
 
         for (update in updates) {
             val updateTimestamp = update.timestamp?.let { it ->
@@ -337,6 +337,30 @@ class SignalKDeltaParser(
             "settrue", "set_true", "set" -> SignalKPaths.NAV_SET_TRUE
             else -> null
         }
+    }
+
+    /**
+     * E77 (Signal K context-family compatibility): remote-target deltas are
+     * dispatched to the AIS manager for every Signal K remote context family
+     * the manager already knows how to type (NauticalAisManager.updateVessel
+     * maps the context prefix: sar -> 14, aircraft -> 9, atons -> 21, else a
+     * default vessel), not only vessels.*:
+     *  - sar.urn:mrn:imo:mmsi:<caller> - the Search-and-Rescue context DSC
+     *    plugins (sailingnaturali/signalk-dsc) emit for DISTRESS callers,
+     *    so the distress position becomes a chart target instead of
+     *    vanishing and the notification manager's rescue-locate finds the
+     *    caller by MMSI.
+     *  - targets.<source>:<id> - the server's sensor-targets convention
+     *    that detection plugins (SkipperDon/signalk-forward-watch)
+     *    publish; each detected object renders like the fake-AIS vessels
+     *    the same plugin can emit.
+     *  - aircraft.* / atons.* - the remaining Signal K remote context
+     *    families.
+     */
+    private fun isRemoteTargetContext(context: String): Boolean {
+        return context.startsWith("vessels.") || context.startsWith("sar.") ||
+            context.startsWith("aircraft.") || context.startsWith("atons.") ||
+            context.startsWith("targets.")
     }
 
     private fun isContextSelf(context: String, currentState: MarineState): Boolean {
