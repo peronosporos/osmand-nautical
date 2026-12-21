@@ -535,6 +535,9 @@ class GribManagerBottomSheet : BottomSheetDialogFragment() {
         if (report.skippedProductTemplates.isNotEmpty()) {
             parts += getString(R.string.nautical_grib_skip_product, report.skippedProductTemplates.entries.joinToString(", ") { "${it.key} x${it.value}" })
         }
+        if (report.skippedTimeRanges.isNotEmpty()) {
+            parts += getString(R.string.nautical_grib_skip_time_range, report.skippedTimeRanges.entries.joinToString(", ") { "${it.key} x${it.value}" })
+        }
         if (report.unknownParameters.isNotEmpty()) {
             parts += getString(R.string.nautical_grib_skip_unknown, report.unknownParameters.entries.joinToString(", ") { "${it.key} x${it.value}" })
         }

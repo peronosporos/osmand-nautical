@@ -107,6 +107,30 @@ class Grib1Parser {
                     continue
                 }
 
+                // E76 (ON388 table 5, fetched verbatim): time-range
+                // indicator 4 is the accumulation (reference time + P1 to
+                // reference time + P2, product valid at reference time +
+                // P2). Element 061 APCP (ON388 table 2: total
+                // precipitation, kg m-2) is an accumulation, so a
+                // supported message gets its slot timestamp from P2 - the
+                // generic forecastTime above would stamp it at the
+                // interval START P1. The interval is only knowable for the
+                // convertToMillis-verified time units; any other encoding
+                // of 061 is reported and skipped at the mapping site
+                // below instead of silently misdecoded as a rate.
+                val apcpSupported = paramId == 61 && timeRange == 4 && p2 > p1 &&
+                    unitOfTime in verifiedTimeUnits
+                var apcpTimestamp = -1L
+                if (apcpSupported) {
+                    apcpTimestamp = TemporalUtils.validate(refTime + convertToMillis(p2, unitOfTime))
+                    if (apcpTimestamp == 0L) {
+                        log.warn("GRIB1: Skipping APCP message with invalid P2 timestamp")
+                        report.onInvalidTimestamp()
+                        offset = msgEnd
+                        continue
+                    }
+                }
+
                 // Section 2: GDS (Grid Description)
                 var ni = 0
                 var nj = 0
@@ -184,8 +208,35 @@ class Grib1Parser {
                 val bdsOffset = bmsOffset
                 if (currentHeader != null) {
                     val data = extractGrib1Data(buffer, bdsOffset, ni, nj, scanMode, bitMap, pdsOffset)
-                    val step = stepFor(timeSteps, timestamp, currentHeader)
-                    mapGrib1Parameter(paramId, levelType, levelHeightM, data, step, report)
+                    val step = stepFor(timeSteps, if (apcpSupported) apcpTimestamp else timestamp, currentHeader)
+                    if (paramId == 61) {
+                        // E76 (ON388 table 2): element 061 APCP is the
+                        // accumulated total precipitation (kg m-2). Only
+                        // the time-range-4 accumulation has a known
+                        // interval, so it alone converts to the slot's
+                        // precipitation-rate contract (kg m-2 s-1, the
+                        // same contract as element 059 PRATE): the
+                        // accumulated value divided by the P1..P2
+                        // interval. Element 059 stays the direct-rate
+                        // authority - a 061-derived rate only fills an
+                        // empty precip grid, mirroring the wave-height
+                        // convention (100 wins, 102/105 only fill).
+                        if (apcpSupported) {
+                            if (step.precipGrid == null) {
+                                step.precipGrid = accumulatedToRate(
+                                    data,
+                                    convertToMillis(p2, unitOfTime) - convertToMillis(p1, unitOfTime)
+                                )
+                                report.onFieldDecoded("precipitation", data.size * 4L)
+                            } else {
+                                report.onDuplicateField("grib1-61")
+                            }
+                        } else {
+                            report.onSkipTimeRange("grib1-61@$timeRange")
+                        }
+                    } else {
+                        mapGrib1Parameter(paramId, levelType, levelHeightM, data, step, report)
+                    }
                 }
 
                 offset = msgEnd
@@ -220,6 +271,29 @@ class Grib1Parser {
         val sign = if ((b1 and 0x80) != 0) -1 else 1
         val value = ((b1 and 0x7F) shl 16) or ((b2 and 0xFF) shl 8) or (b3 and 0xFF)
         return sign * value / 1000.0
+    }
+
+    // E76: the ON388 table 4 units with a verified linear
+    // convertToMillis mapping (0 minute, 1 hour, 2 day, 10 3 h, 11 6 h,
+    // 12 12 h). The else branch of convertToMillis defaults unknown
+    // units to hours, which is not a safe basis for an accumulation
+    // interval, so the element-061 handling accepts only these.
+    private val verifiedTimeUnits = setOf(0, 1, 2, 10, 11, 12)
+
+    /**
+     * E76: converts an accumulated amount (kg m-2 over the interval)
+     * into the precipitation-rate slot contract (kg m-2 s-1): value
+     * times 1000 / intervalMillis, the GRIB1 counterpart of the E73
+     * GRIB2 0-1-8 conversion. intervalMillis must be positive (the
+     * p2 > p1 and verified-unit gate guarantees it).
+     */
+    private fun accumulatedToRate(data: FloatArray, intervalMillis: Long): FloatArray {
+        val rate = FloatArray(data.size)
+        val factor = 1000.0f / intervalMillis
+        for (i in data.indices) {
+            rate[i] = data[i] * factor
+        }
+        return rate
     }
 
     private fun convertToMillis(value: Int, unit: Int): Long {
@@ -329,6 +403,11 @@ class Grib1Parser {
         // wind-wave period (103) still maps nowhere by design: the E63
         // period slot carries the COMBINED wind-wave + swell period, which
         // the GRIB1 wind-wave-only element is not.
+        // E76: element 061 (APCP, accumulated total precipitation) is
+        // handled BEFORE this mapping table - it is an accumulation, not
+        // an instantaneous field, and only its time-range-4 encoding has
+        // a known interval to convert to the rate contract, so it never
+        // reaches the table's unknown-parameter branch.
         when (id) {
             33 -> { step.uGrid = data; mappedName = "wind u" }
             34 -> { step.vGrid = data; mappedName = "wind v" }
