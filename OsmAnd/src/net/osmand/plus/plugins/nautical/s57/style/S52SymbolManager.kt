@@ -57,6 +57,80 @@ object S52SymbolManager {
         return true
     }
 
+    /**
+     * E72: tiles the named S-52 Presentation Library AREA PATTERN from the
+     * bundled .dai vector data over [bounds], clipped to [clip]. Returns
+     * false when the name is unknown or the library failed to load, so the
+     * caller can skip the pattern (the fill and boundary presentations
+     * stand alone).
+     */
+    fun drawS52AreaPattern(
+        canvas: Canvas,
+        name: String,
+        clip: Path,
+        bounds: android.graphics.RectF,
+        isNight: Boolean,
+        scale: Float = 1.0f,
+        isSunlight: Boolean = false,
+        context: android.content.Context?
+    ): Boolean {
+        val data = net.osmand.plus.plugins.nautical.s52.PresLib.get(context) ?: return false
+        val pattern = data.patterns[name] ?: return false
+        val scheme = net.osmand.plus.plugins.nautical.s52.S52Colours.schemeName(isNight)
+        // The same handheld baseline as the symbol rendering (tunable
+        // constant, see drawS52NamedSymbol).
+        val pxPerUnit = 0.024f * scale * (if (isSunlight) 1.5f else 1f)
+        net.osmand.plus.plugins.nautical.s52.S52VectorRenderer.drawPatternTiled(
+            canvas, pattern, clip, bounds, pxPerUnit,
+            { letter ->
+                val token = pattern.colourRefs[letter]
+                val argb = if (token != null) {
+                    net.osmand.plus.plugins.nautical.s52.S52Colours.colourOf(data, scheme, token)
+                } else null
+                argb ?: 0xFF000000.toInt()
+            },
+            strokePaint,
+            fillPaint,
+            { wanted -> data.symbols[wanted] }
+        )
+        return true
+    }
+
+    /**
+     * E72: stamps the named S-52 Presentation Library LINE STYLE from the
+     * bundled .dai vector data along the boundary polyline [points]
+     * (screen coordinates, in draw order). Returns false when the name is
+     * unknown, the library failed to load or the repeat is too small to
+     * render, so the caller can fall back to the plain legacy stroke.
+     */
+    fun drawS52BoundaryStyle(
+        canvas: Canvas,
+        name: String,
+        points: List<Pair<Float, Float>>,
+        isNight: Boolean,
+        scale: Float = 1.0f,
+        isSunlight: Boolean = false,
+        context: android.content.Context?
+    ): Boolean {
+        val data = net.osmand.plus.plugins.nautical.s52.PresLib.get(context) ?: return false
+        val style = data.lineStyles[name] ?: return false
+        val scheme = net.osmand.plus.plugins.nautical.s52.S52Colours.schemeName(isNight)
+        val pxPerUnit = 0.024f * scale * (if (isSunlight) 1.5f else 1f)
+        return net.osmand.plus.plugins.nautical.s52.S52VectorRenderer.drawLineStyleStamps(
+            canvas, style, points, pxPerUnit,
+            { letter ->
+                val token = style.colourRefs[letter]
+                val argb = if (token != null) {
+                    net.osmand.plus.plugins.nautical.s52.S52Colours.colourOf(data, scheme, token)
+                } else null
+                argb ?: 0xFF000000.toInt()
+            },
+            strokePaint,
+            fillPaint,
+            { wanted -> data.symbols[wanted] }
+        )
+    }
+
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE

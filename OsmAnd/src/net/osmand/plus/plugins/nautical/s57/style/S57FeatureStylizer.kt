@@ -198,7 +198,43 @@ object S57FeatureStylizer {
             // QUAPOS01 for lines: the inaccurate-position dashed presentation.
             result = result.copy(dashEffect = floatArrayOf(10f, 6f))
         }
+        if (geometry == 'A') {
+            // E72: the area presentation - the AC()/AP()/LC() instructions
+            // of the effective instruction list (the CSP dispatcher's
+            // outputs included, e.g. the OBSTRN07/WRECKS05 AP(FOULAR01)
+            // foul pattern for dangerous areas) carry the PLIB area fill
+            // colour, pattern and boundary line style. Extracted once
+            // here; the layer resolves them against the bundled library
+            // with the legacy rule as the fallback.
+            val eff = net.osmand.plus.plugins.nautical.s52.S52Csp.effectiveInstructions(entry, ctx, data)
+            val fill = firstInstructionArg(eff, "AC(")
+            val pattern = firstInstructionArg(eff, "AP(")
+            val boundary = firstInstructionArg(eff, "LC(")
+            if (fill != null || pattern != null || boundary != null) {
+                result = result.copy(
+                    s52FillColourToken = fill,
+                    s52PatternName = pattern,
+                    s52BoundaryStyleName = boundary
+                )
+            }
+        }
         return result
+    }
+
+    /**
+     * E72: the first argument of the first "<prefix>ARG" instruction of
+     * [instructions] (AC/AP/LC), truncated at a comma (the AC()
+     * transparency argument is not interpreted); null when the list
+     * carries none.
+     */
+    private fun firstInstructionArg(instructions: List<String>, prefix: String): String? {
+        for (cmd in instructions) {
+            if (cmd.startsWith(prefix) && cmd.endsWith(")")) {
+                val body = cmd.substring(prefix.length, cmd.length - 1)
+                return body.substringBefore(',').ifEmpty { null }
+            }
+        }
+        return null
     }
 
     private fun styleDepthContour(feature: S57Object, safetyContour: Double): S57StyleRule {

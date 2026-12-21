@@ -63,20 +63,71 @@ class S52Symbol(
     val commandLists: List<List<String>>
 )
 
-/** A line-style stamp (LNST group): vector commands drawn repeatedly along the line. */
+/**
+ * A line-style stamp (LNST group): vector commands stamped repeatedly along
+ * the boundary it decorates.
+ *
+ * E72: the LIND record's trailing six 5-digit fields carry the stamp's
+ * placement geometry, decoded against every style's own LVCT coordinates
+ * (each dash style's anchor equals its LVCT baseline Y and its period
+ * matches or bounds its drawn X extent; see PresLibParser): the anchor Y
+ * is the style-space height the boundary line runs at, the period the
+ * repeat distance along the line, and the pivot the point anchored onto
+ * the line. The first LIND field (values 0..5305, once negative) has no
+ * geometry-anchored reading and is not interpreted (the Part II format
+ * text is not in hand).
+ */
 class S52LineStyle(
     val name: String,
     val colourRefs: Map<Char, String>,
-    val commandLists: List<List<String>>
+    val commandLists: List<List<String>>,
+    /** The style-space Y the boundary line runs at (LIND field 2). */
+    val anchorY: Int = 0,
+    /** The repeat distance along the line in style units (LIND field 3). */
+    val period: Int = 0,
+    /** The stamp's declared bounding-box height (LIND field 4). */
+    val height: Int = 0,
+    /** The stamp's pivot X, anchored to the line point (LIND field 5). */
+    val pivotX: Int = 0,
+    /** The stamp's pivot Y (LIND field 6). */
+    val pivotY: Int = 0
 )
 
-/** An area pattern stamp (PATT group): vector commands tiled over the area. */
+/**
+ * An area pattern stamp (PATT group): vector commands tiled over the area.
+ *
+ * E72: the PATD record's trailing eight 5-digit fields carry the tiling
+ * geometry, decoded against every pattern's own PVCT coordinates (the
+ * DIAMOND1 X diagonal is exactly one field-3 period wide; every cell's
+ * declared bbox matches its PVCT extents; see PresLibParser): fields 3/4
+ * are the tile repeat distances and fields 5-8 the pattern cell's
+ * declared bounding box, which includes embedded SC() symbols that a
+ * PVCT point scan alone would miss. Fields 1/2 carry the fallback
+ * spacing used when a declared tile field is implausibly small against
+ * the cell (only SNDWAV01's 29-unit field in the bundled data).
+ */
 class S52Pattern(
     val name: String,
-    /** Pattern type string from PATD (e.g. STGCON = staggered rows). */
+    /** Pattern type string from PATD (STGCON = staggered rows, LINCON = linear grid). */
     val patternType: String,
     val colourRefs: Map<Char, String>,
-    val commandLists: List<List<String>>
+    val commandLists: List<List<String>>,
+    /** PATD field 1: the fallback horizontal repeat distance. */
+    val spacing1: Int = 0,
+    /** PATD field 2: the fallback vertical repeat distance. */
+    val spacing2: Int = 0,
+    /** The tile repeat distance along X (PATD field 3). */
+    val tileSpacingX: Int = 0,
+    /** The tile repeat distance along Y (PATD field 4). */
+    val tileSpacingY: Int = 0,
+    /** The pattern cell's declared width (PATD field 5). */
+    val width: Int = 0,
+    /** The pattern cell's declared height (PATD field 6). */
+    val height: Int = 0,
+    /** The pattern cell's declared min X (PATD field 7). */
+    val minX: Int = 0,
+    /** The pattern cell's declared min Y (PATD field 8). */
+    val minY: Int = 0
 )
 
 /** A CIE 1931 chromaticity definition of one S-52 colour token in one scheme. */

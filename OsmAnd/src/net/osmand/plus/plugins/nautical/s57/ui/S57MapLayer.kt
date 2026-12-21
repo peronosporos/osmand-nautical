@@ -666,12 +666,44 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
                                 strokePaint.strokeWidth = 1.5f * scale
                                 canvas.drawPath(path, strokePaint)
                             } else {
-                                if (style.fillColor != null) {
+                                // E72: the PLIB area presentation - the AC()
+                                // fill token, the AP() pattern and the LC()
+                                // boundary style the lookup or the
+                                // conditional symbology resolved. Each
+                                // resolves independently against the
+                                // bundled .dai with the legacy rule as the
+                                // fallback (the DEPARE branch above keeps
+                                // the user-settings-driven hazard tints by
+                                // design).
+                                val plibFill = style.s52FillColourToken?.let { token ->
+                                    val data = net.osmand.plus.plugins.nautical.s52.PresLib.get(context)
+                                    val argb = data?.let { d ->
+                                        net.osmand.plus.plugins.nautical.s52.S52Colours.colourOf(
+                                            d, net.osmand.plus.plugins.nautical.s52.S52Colours.schemeName(isNight), token
+                                        )
+                                    }
+                                    argb
+                                }
+                                if (plibFill != null) {
+                                    fillPaint.color = plibFill
+                                    fillPaint.alpha = 255
+                                    canvas.drawPath(path, fillPaint)
+                                } else if (style.fillColor != null) {
                                     fillPaint.color = (style.fillColor.getColor(isNight) or 0xFF000000.toInt())
                                     fillPaint.alpha = 255
                                     canvas.drawPath(path, fillPaint)
                                 }
-                                if (style.strokeColor != null) {
+                                if (style.s52PatternName != null) {
+                                    val patternBounds = android.graphics.RectF()
+                                    path.computeBounds(patternBounds, false)
+                                    S52SymbolManager.drawS52AreaPattern(canvas, style.s52PatternName, path, patternBounds, isNight, scale, isSunlight, context)
+                                }
+                                var plibBoundaryDrawn = false
+                                val areaGeom = geometry as? S57Geometry.Area
+                                if (style.s52BoundaryStyleName != null && areaGeom != null) {
+                                    plibBoundaryDrawn = drawS52Boundary(canvas, style.s52BoundaryStyleName, areaGeom, tileBox, isNight, scale, isSunlight, context)
+                                }
+                                if (!plibBoundaryDrawn && style.strokeColor != null) {
                                     strokePaint.color = (style.strokeColor.getColor(isNight) or 0xFF000000.toInt())
                                     strokePaint.alpha = 255
                                     strokePaint.strokeWidth = style.strokeWidth * scale * (if (isSunlight) 1.5f else 1.0f)
@@ -726,6 +758,34 @@ class S57MapLayer(context: Context, private val indexManager: S57SpatialIndex) :
                 }
             }
         }
+    }
+
+    /**
+     * E72: stamps the PLIB boundary line style (the LC() presentation)
+     * along every boundary ring of the area, outer and holes alike. True
+     * when at least one ring stamped; the caller keeps the legacy plain
+     * stroke otherwise.
+     */
+    private fun drawS52Boundary(
+        canvas: android.graphics.Canvas,
+        styleName: String,
+        area: S57Geometry.Area,
+        tileBox: RotatedTileBox,
+        isNight: Boolean,
+        scale: Float,
+        isSunlight: Boolean,
+        context: android.content.Context?
+    ): Boolean {
+        var any = false
+        for (ring in area.boundaries) {
+            if (ring.size < 2) continue
+            val pts = ArrayList<Pair<Float, Float>>(ring.size)
+            for (p in ring) {
+                pts.add(Pair(tileBox.getPixXFromLatLon(p.latitude, p.longitude), tileBox.getPixYFromLatLon(p.latitude, p.longitude)))
+            }
+            if (S52SymbolManager.drawS52BoundaryStyle(canvas, styleName, pts, isNight, scale, isSunlight, context)) any = true
+        }
+        return any
     }
 
     private fun isGeometryInViewport(geometry: S57Geometry, tileBox: RotatedTileBox): Boolean {
