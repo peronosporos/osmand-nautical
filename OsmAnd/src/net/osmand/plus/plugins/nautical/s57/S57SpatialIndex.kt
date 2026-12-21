@@ -269,9 +269,13 @@ class S57SpatialIndex(
                     if (permitExpiry != null && issueDate > permitExpiry) {
                         log.warn("S-63 10.7.1: ${file.name} issue date $issueDate is later than the expiry date $permitExpiry of the installed $cell permit; not imported (SSE 15)")
                         reportWarning(app, "$cell|SSE15") {
+                            // E74 (the E35 deferred residual, the E48 wave's
+                            // uncovered pair): the SSE 15 body localizes like
+                            // its 25/20/27 siblings; the displayed values are
+                            // the same ones the canonical line carried.
                             app.getString(
                                 R.string.nautical_s63_error_prefix,
-                                "SSE 15: subscription service has expired. ${file.name} (issued $issueDate) was not imported because the $cell permit expired on $permitExpiry. Please contact your data supplier to renew the subscription licence"
+                                app.getString(R.string.nautical_s63_sse15_cell, file.name, issueDate, cell, permitExpiry)
                             )
                         }
                         // The gated file was possibly indexed under an
@@ -308,9 +312,10 @@ class S57SpatialIndex(
                                 crcValidated = false
                                 log.error("S-63 SSE 16: CRC of ${file.name} after decryption and decompression ($actualCrc) does not match CATALOG.031 ($expectedCrc); the ENC may be corrupted or missing data")
                                 reportWarning(app, "$cell|SSE16") {
+                                    // E74: the SSE 16 body localizes the same way.
                                     app.getString(
                                         R.string.nautical_s63_error_prefix,
-                                        "SSE 16: ENC CRC value of ${file.name} is incorrect. Contact your data supplier as ENC(s) may be corrupted or missing data"
+                                        app.getString(R.string.nautical_s63_sse16_cell, file.name)
                                     )
                                 }
                                 sqliteHelper.removeFile(file.absolutePath)
