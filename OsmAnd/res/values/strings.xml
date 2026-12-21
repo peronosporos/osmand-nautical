@@ -1578,6 +1578,7 @@
     <string name="nautical_grib_skip_packing">unsupported packing: %1$s</string>
     <string name="nautical_grib_skip_grid">unsupported grid template: %1$s</string>
     <string name="nautical_grib_skip_level">non-surface level: %1$s</string>
+    <string name="nautical_grib_skip_product">unsupported product definition: %1$s</string>
     <string name="nautical_grib_skip_unknown">unknown parameter: %1$s</string>
     <string name="nautical_grib_skip_duplicate">duplicate field: %1$s</string>
     <string name="nautical_grib_skip_invalid_ts">invalid timestamps: %1$d</string>

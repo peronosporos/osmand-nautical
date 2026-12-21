@@ -28,10 +28,17 @@ class GribMessageEntry(
     val ni: Int,
     val nj: Int,
     val scanMode: Int,
-    /** True when this entry's decoded field feeds a grid slot (false: level-skip, unknown parameter, or a duplicate-slot shadow). */
+    /** True when this entry's decoded field feeds a grid slot (false: level-skip, unknown parameter, a duplicate-slot shadow, or an unsupported product-definition template). */
     val merges: Boolean,
     /** The slot the entry feeds when [merges] is true. */
-    val slot: GribParamSlot?
+    val slot: GribParamSlot?,
+    /**
+     * E73: the decode-time value scale applied before the merge (1.0 =
+     * raw). Set for the total precipitation (0-1-8) decoded from product
+     * template 4.8: the accumulated kg m-2 over the encoded interval
+     * converts into the rate (kg m-2 s-1) the slot expects.
+     */
+    val precipRateScale: Double = 1.0
 ) {
     val key: String get() = "$discipline-$cat-$num"
     val fieldBytes: Long get() = ni.toLong() * nj.toLong() * 4L
