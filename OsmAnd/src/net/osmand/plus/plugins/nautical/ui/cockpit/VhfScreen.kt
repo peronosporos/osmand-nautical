@@ -23,6 +23,7 @@ import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.engine.AisSortMode
 import net.osmand.plus.plugins.nautical.engine.AisTargetSummary
 import net.osmand.plus.plugins.nautical.ui.AisThreatClassifier
+import net.osmand.plus.plugins.nautical.network.NearbyVhfArea
 import net.osmand.plus.plugins.nautical.ui.AisThreatLevel
 import java.util.Locale
 
@@ -111,10 +112,7 @@ class VhfScreen(private val app: OsmandApplication) : CockpitScreen {
                 alpha = 0.7f
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             })
-            return
-        }
-
-        targets.take(MAX_ROWS).forEach { t ->
+        } else targets.take(MAX_ROWS).forEach { t ->
             val color = when (threatLevel(t)) {
                 AisThreatLevel.DANGER -> ContextCompat.getColor(app, R.color.nautical_cockpit_stage_danger)
                 AisThreatLevel.CAUTION -> ContextCompat.getColor(app, R.color.nautical_cockpit_stage_caution)
@@ -156,6 +154,86 @@ class VhfScreen(private val app: OsmandApplication) : CockpitScreen {
                 )
             )
         }
+
+        renderNearbyAreas(container, fg)
+    }
+
+    // E79 (htool/vhfinfo interop): the nearby watch-areas section,
+    // rendered ONLY when the server publishes vhfinfo.nearby entries -
+    // without the plugin the pane stays exactly as before. Read-only,
+    // like the pane itself: the channel badge, the hailing name, the
+    // area type, the live distance and the actionable mode.
+    private fun renderNearbyAreas(container: LinearLayout, fg: Int) {
+        val areas = NauticalPlugin.getInstance()
+            ?.vhfInfoManager
+            ?.areas
+            ?.value
+            ?.filter { (it.callname ?: it.name) != null }
+            ?: emptyList()
+        if (areas.isEmpty()) return
+
+        container.addView(TextView(app).apply {
+            setText(R.string.nautical_vhfinfo_title)
+            setTextColor(fg)
+            alpha = 0.6f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(0, dp(18), 0, dp(4))
+        })
+        areas.take(MAX_AREAS).forEach { area ->
+            val row = LinearLayout(app).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(6), 0, dp(6))
+            }
+            val channel = TextView(app).apply {
+                text = area.channel ?: "--"
+                setTextColor(fg)
+                typeface = Typeface.DEFAULT_BOLD
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                gravity = Gravity.CENTER
+            }
+            val label = TextView(app).apply {
+                text = buildAreaDetails(area)
+                setTextColor(fg)
+                alpha = 0.85f
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            }
+            row.addView(channel, LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT))
+            row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            container.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+    }
+
+    // The hailing name (callname) leads; the GeoJSON type stays
+    // locale-neutral lowercase (vts, lock, bridge, marina, area), a
+    // negative delta distance means the boat is INSIDE the polygon, and
+    // the mode word appears only when it differs from the default
+    // "listen" (announce/report are the actionable ones).
+    private fun buildAreaDetails(area: NearbyVhfArea): String {
+        val title = area.callname ?: area.name ?: return ""
+        val parts = mutableListOf<String>()
+        area.type?.let { parts += it }
+        if (area.distanceM != null) {
+            if (area.distanceM < 0) {
+                parts += app.getString(R.string.nautical_vhfinfo_inside)
+            } else {
+                parts += String.format(Locale.US, "%.1f nm", area.distanceM / 1852.0)
+                area.bearingRad?.let {
+                    parts += String.format(Locale.US, "%.0f°", Math.toDegrees(it))
+                }
+            }
+        }
+        area.mode
+            ?.takeIf { it.isNotEmpty() && it != "listen" }
+            ?.let { parts += it.uppercase(Locale.US) }
+        return (listOf(title) + parts).joinToString(" · ")
     }
 
     private fun buildDetails(t: AisTargetSummary): String {
@@ -182,5 +260,6 @@ class VhfScreen(private val app: OsmandApplication) : CockpitScreen {
 
     companion object {
         private const val MAX_ROWS = 12
+        private const val MAX_AREAS = 4
     }
 }

@@ -1224,6 +1224,8 @@
     <string name="nautical_cpa_fmt">CPA: %1$s</string>
     <string name="nautical_cpa_none">CPA: --</string>
     <string name="nautical_vhf_working_ch_fmt">VHF %1$s</string>
+    <string name="nautical_vhfinfo_title">Watch areas nearby</string>
+    <string name="nautical_vhfinfo_inside">in area</string>
     <string name="nautical_vhf_backend_type_title">VHF backend type</string>
     <string name="nautical_vhf_backend_type_vendor">Generic recording backend</string>
     <string name="nautical_vhf_backend_type_vhfwatch">signalk-vhf-watch (Signal K plugin)</string>

@@ -71,6 +71,7 @@ import net.osmand.plus.plugins.nautical.mob.engine.MobStateMachine
 import net.osmand.plus.plugins.nautical.mob.viewmodel.MobAudioAlertManager
 import net.osmand.plus.plugins.nautical.mob.viewmodel.MobViewModel
 import net.osmand.plus.plugins.nautical.network.NauticalConnectionManager
+import net.osmand.plus.plugins.nautical.network.NauticalVhfInfoManager
 import net.osmand.plus.plugins.nautical.network.NauticalVhfManager
 import net.osmand.plus.plugins.nautical.network.SignalKDiscovery
 import net.osmand.plus.plugins.nautical.quickaction.NauticalAisQuickAction
@@ -278,6 +279,13 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
     var tideManager: SignalKTideManager? = null
         private set
     var vhfManager: NauticalVhfManager? = null
+        private set
+    /**
+     * E79 (htool/vhfinfo interop): the nearby watch-areas enricher -
+     * inert without the VHFinfo server plugin (no deltas, no REST, no
+     * UI section), so it starts unconditionally with the plugin.
+     */
+    var vhfInfoManager: NauticalVhfInfoManager? = null
         private set
     var skDiscovery: SignalKDiscovery? = null
         private set
@@ -1000,6 +1008,10 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
         if (app.settings.NAUTICAL_VHF_ENABLED.get()) {
             vhfManager?.start()
         }
+        if (vhfInfoManager == null) {
+            vhfInfoManager = NauticalVhfInfoManager(app)
+        }
+        vhfInfoManager?.start()
         if (app.settings.NAUTICAL_AIS_ENABLED.get()) {
             if (aisManager == null) {
                 val manager = NauticalAisManager(app)
@@ -1297,6 +1309,7 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
         aisManager?.stopUpdates()
         aisManager = null
         vhfManager?.stop()
+        vhfInfoManager?.onDestroy()
         laylineViewModel?.clear()
         laylineViewModel = null
         drViewModel?.clear()
