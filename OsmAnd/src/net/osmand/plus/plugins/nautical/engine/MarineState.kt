@@ -116,6 +116,21 @@ data class Sail(
     val maxReefs: Int? = null
 ) : Serializable
 
+/**
+ * E79 (htool/vhfinfo interop): one entry of the compact `vhfinfo.nearby`
+ * live delta written by the VHFinfo Signal K plugin (verified verbatim
+ * from its plugin/deltas.js): the ordered id list of nearby VHF areas
+ * with the distance in METERS (negative = inside the area polygon) and
+ * the RELATIVE bearing in radians. The display names/channels come from
+ * the plugin's REST endpoint via NauticalVhfInfoManager.
+ */
+@kotlinx.serialization.Serializable
+data class VhfinfoHit(
+    val id: String,
+    val distanceM: Double? = null,
+    val bearingRad: Double? = null
+) : Serializable
+
 @kotlinx.serialization.Serializable
 data class GnssState(
     val method: String? = null,
@@ -410,6 +425,8 @@ data class MarineState(
 
     // Sails
     val sailInventory: List<Sail> = emptyList(),
+    // E79: the compact vhfinfo.nearby delta snapshot (see VhfinfoHit).
+    val vhfinfoNearby: List<VhfinfoHit> = emptyList(),
     val reefs: Int? = null,
     val activeSailPlan: String? = null,
 

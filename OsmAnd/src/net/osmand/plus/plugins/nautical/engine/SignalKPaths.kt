@@ -144,6 +144,14 @@ object SignalKPaths {
      * to prevent a future "conformance" regression.
      */
     const val COMMUNICATION_VHF_CHANNEL = "communication.vhf.channel"
+
+    /**
+     * E79 (htool/vhfinfo interop): the compact nearby-areas delta written
+     * by the VHFinfo Signal K plugin (verified verbatim from its
+     * plugin/deltas.js - the path is fixed, unlike the configurable blob
+     * paths): an ordered array of {id, distance (m), bearing (rad)}.
+     */
+    const val VHFINFO_NEARBY = "vhfinfo.nearby"
     const val COMMUNICATION_CREW_NAMES = "communication.crewNames"
 
     // Sails

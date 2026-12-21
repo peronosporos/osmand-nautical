@@ -1783,6 +1783,13 @@ class SignalKDeltaParser(
                     updated = true
                 }
             }
+            path == SignalKPaths.VHFINFO_NEARBY -> {
+                // E79 (htool/vhfinfo): the compact ordered snapshot of
+                // nearby VHF areas; replaced wholesale on every cycle
+                // (the plugin resends the full list, possibly empty).
+                state = state.copy(vhfinfoNearby = parseVhfinfoHits(valueObj))
+                updated = true
+            }
             path.startsWith(SignalKPaths.SAILS_INVENTORY) -> {
                 val names = path.removePrefix(SignalKPaths.SAILS_INVENTORY).split(".")
                 if (names.size >= 2) {
@@ -1806,6 +1813,30 @@ class SignalKDeltaParser(
             }
         }
         return Pair(state, updated)
+    }
+
+    /**
+     * E79: parses the compact vhfinfo.nearby array delta (verified
+     * verbatim from the VHFinfo plugin's deltas.js): [{id, distance
+     * (meters, nullable), bearing (radians, nullable)}...]. Anything that
+     * is not a JSON array of objects with a non-empty id yields an empty
+     * list - the plugin resends the full snapshot every cycle, so an
+     * empty array legitimately clears the list.
+     */
+    private fun parseVhfinfoHits(valueObj: Any?): List<VhfinfoHit> {
+        val array = valueObj as? JSONArray ?: return emptyList()
+        val hits = mutableListOf<VhfinfoHit>()
+        for (i in 0 until array.length()) {
+            val obj = array.optJSONObject(i) ?: continue
+            val id = obj.optString("id")
+            if (id.isEmpty()) continue
+            hits.add(VhfinfoHit(
+                id = id,
+                distanceM = if (obj.isNull("distance")) null else obj.optDouble("distance"),
+                bearingRad = if (obj.isNull("bearing")) null else obj.optDouble("bearing")
+            ))
+        }
+        return hits
     }
 
     private fun parseTelemetryValue(marineState: MarineState, path: String, valueObj: Any?, now: Long): Pair<MarineState, Boolean> {
