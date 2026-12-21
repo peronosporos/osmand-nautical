@@ -45,6 +45,9 @@ class GribImportReport {
     /** "disc-cat-num@level" or "grib1-id@level" -> fields skipped (non-surface level, GRIB2 only). */
     val skippedLevelTypes: MutableMap<String, Int> = LinkedHashMap()
 
+    /** "reason" -> fields skipped (E73: unsupported product-definition template or template/parameter combination). */
+    val skippedProductTemplates: MutableMap<String, Int> = LinkedHashMap()
+
     /** "disc-cat-num" or "grib1-id" -> fields ignored (no known mapping). */
     val unknownParameters: MutableMap<String, Int> = LinkedHashMap()
 
@@ -92,6 +95,10 @@ class GribImportReport {
         skippedLevelTypes.merge(key, 1, Int::plus)
     }
 
+    fun onSkipProductTemplate(key: String) {
+        skippedProductTemplates.merge(key, 1, Int::plus)
+    }
+
     fun onUnknownParameter(key: String) {
         unknownParameters.merge(key, 1, Int::plus)
     }
@@ -116,8 +123,8 @@ class GribImportReport {
 
     val totalSkipped: Int
         get() = skippedPacking.values.sum() + skippedGridTemplates.values.sum() +
-            skippedLevelTypes.values.sum() + unknownParameters.values.sum() +
-            duplicateFields.values.sum() + invalidTimestamps
+            skippedLevelTypes.values.sum() + skippedProductTemplates.values.sum() +
+            unknownParameters.values.sum() + duplicateFields.values.sum() + invalidTimestamps
 
     /**
      * One-line canonical-English summary for a successful import, e.g.
@@ -146,6 +153,9 @@ class GribImportReport {
         }
         if (skippedLevelTypes.isNotEmpty()) {
             parts += "non-surface level: " + skippedLevelTypes.entries.joinToString(", ") { "${it.key} x${it.value}" }
+        }
+        if (skippedProductTemplates.isNotEmpty()) {
+            parts += "unsupported product definition: " + skippedProductTemplates.entries.joinToString(", ") { "${it.key} x${it.value}" }
         }
         if (unknownParameters.isNotEmpty()) {
             parts += "unknown parameter: " + unknownParameters.entries.joinToString(", ") { "${it.key} x${it.value}" }

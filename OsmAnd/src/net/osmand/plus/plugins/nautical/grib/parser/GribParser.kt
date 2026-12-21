@@ -197,19 +197,86 @@ class GribParser {
                         val groupKey = timestamp to currentHeader
                         if (groupSeen.add(groupKey)) groupOrder.add(groupKey)
 
-                        // Template 4.0: type of first fixed surface is octet 23
-                        // (code table 4.5). The data model holds ONE surface grid
-                        // per parameter, so fields at other levels must not feed it.
+                        // Type of first fixed surface is octet 23 (code
+                        // table 4.5) in BOTH supported product templates; the
+                        // data model holds ONE surface grid per parameter, so
+                        // fields at other levels must not feed it.
                         val levelType = bytes[sec4 + 22].toInt() and 0xFF
                         val packingTemplate = buffer.getShort(sec5 + 9).toInt()
-                        // E63: the level type joins the classification so the
-                        // 2 m air temperature (0-0-0 @ 103) is distinguished
-                        // from other 0-0-0 fields; every legacy slot is
-                        // level-agnostic and classifies exactly as before.
-                        val slot = gribParamSlotOf(discipline, cat, num, levelType)
+                        // E73: the product-definition template gate (octets
+                        // 8-9 of section 4). Every message was previously
+                        // parsed under template 4.0 assumptions; the gate
+                        // keeps 4.0 (the verified instantaneous layout the
+                        // classification was written against), supports 4.8
+                        // for the accumulated total precipitation (0-1-8)
+                        // whose interval-to-rate conversion the statistical
+                        // processing block defines, and REPORTS every other
+                        // template instead of silently parsing it under 4.0
+                        // assumptions (the E72 fresh-inspection finding).
+                        val productTemplate = buffer.getShort(sec4 + 7).toInt()
+                        var slot = GribParamSlot.UNKNOWN
+                        var precipRateScale = 1.0
+                        var productSkip: String? = null
+                        when (productTemplate) {
+                            0 -> {
+                                // E63: the level type joins the classification
+                                // so the 2 m air temperature (0-0-0 @ 103) is
+                                // distinguished from other 0-0-0 fields; every
+                                // legacy slot is level-agnostic and classifies
+                                // exactly as before.
+                                slot = gribParamSlotOf(discipline, cat, num, levelType)
+                                if (slot == GribParamSlot.UNKNOWN && discipline == 0 && cat == 1 && num == 8) {
+                                    // 0-1-8 at template 4.0: the known total
+                                    // precipitation parameter with NO encoded
+                                    // accumulation interval - not a rate, and
+                                    // scaling it would fabricate one.
+                                    productSkip = "0-1-8 at template 4.0 without an accumulation interval"
+                                }
+                            }
+                            8 -> {
+                                // PDT 4.8 (verified against the NCEP GRIB2
+                                // documentation): octet 42 = number of time
+                                // ranges, 47 = statistical process (code
+                                // table 4.10; 1 = accumulation), 49 = unit of
+                                // the range length (code table 4.4), 50-53 =
+                                // the range length. Only a single-range
+                                // accumulation of 0-1-8 converts honestly
+                                // into the rate slot; statistically processed
+                                // values of other parameters are not the
+                                // instantaneous quantities the slots expect.
+                                val sectionLength = buffer.getInt(sec4)
+                                if (sectionLength < 58) {
+                                    productSkip = "template 4.8 with a truncated statistical block"
+                                } else {
+                                    val timeRanges = bytes[sec4 + 41].toInt() and 0xFF
+                                    val statisticalProcess = bytes[sec4 + 46].toInt() and 0xFF
+                                    val rangeUnit = bytes[sec4 + 48].toInt() and 0xFF
+                                    val rangeLength = buffer.getInt(sec4 + 49)
+                                    when {
+                                        timeRanges != 1 -> productSkip = "template 4.8 with $timeRanges time ranges"
+                                        statisticalProcess != 1 -> productSkip = "template 4.8 statistical process $statisticalProcess"
+                                        discipline == 0 && cat == 1 && num == 8 && rangeLength > 0 -> {
+                                            val intervalMillis = convertToMillis(rangeLength, rangeUnit)
+                                            if (intervalMillis > 0) {
+                                                slot = GribParamSlot.PRECIP_RATE
+                                                precipRateScale = 1000.0 / intervalMillis
+                                            } else {
+                                                productSkip = "template 4.8 with an unconvertible time unit $rangeUnit"
+                                            }
+                                        }
+                                        discipline == 0 && cat == 1 && num == 8 -> productSkip = "template 4.8 with a zero-length accumulation"
+                                        else -> productSkip = "$discipline-$cat-$num at template 4.8 is statistically processed"
+                                    }
+                                }
+                            }
+                            else -> productSkip = "template $productTemplate"
+                        }
                         var merges = false
 
-                        if (levelType != 1 && levelType != 101 && levelType != 103) {
+                        if (productSkip != null) {
+                            log.warn("GRIB: skipping $discipline-$cat-$num: $productSkip")
+                            report.onSkipProductTemplate(productSkip)
+                        } else if (levelType != 1 && levelType != 101 && levelType != 103) {
                             log.warn("GRIB: skipping $discipline-$cat-$num at level type $levelType: only surface-family fields feed the surface grids")
                             report.onSkipLevelType("$discipline-$cat-$num@$levelType")
                         } else {
@@ -247,7 +314,7 @@ class GribParser {
                             GribMessageEntry(
                                 timestamp, currentHeader, discipline, cat, num, levelType,
                                 packingTemplate, sec5, sec6, sec7, ni, nj, scanMode,
-                                merges, if (merges) slot else null
+                                merges, if (merges) slot else null, precipRateScale
                             )
                         )
                     }
@@ -290,7 +357,14 @@ class GribParser {
         for (entry in index.entriesAt(timestamp)) {
             val slot = entry.slot ?: continue
             val step = byGroup[timestamp to entry.header] ?: continue
-            val data = decodeFieldData(buffer, entry)
+            var data = decodeFieldData(buffer, entry)
+            if (slot == GribParamSlot.PRECIP_RATE && entry.precipRateScale != 1.0) {
+                // E73: the accumulated total (kg m-2 over the encoded
+                // interval) converts into the rate the slot expects
+                // (kg m-2 s-1); NaN stays NaN.
+                val scale = entry.precipRateScale.toFloat()
+                for (i in data.indices) if (!data[i].isNaN()) data[i] *= scale
+            }
             mergeSlot(slot, data, step)
         }
         return byGroup.values.map { it.toTimeStepGrid() }
