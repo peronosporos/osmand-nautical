@@ -89,6 +89,9 @@
     <string name="nautical_vhf_status_standby">Κατάσταση: Ετοιμότητα</string>
     <string name="nautical_vhf_stop_audio">Διακοπή Ήχου</string>
     <string name="nautical_vhf_working_ch_fmt">VHF %1$s</string>
+    <string name="nautical_vhf_backend_type_title">Τύπος backend VHF</string>
+    <string name="nautical_vhf_backend_type_vendor">Γενικό backend καταγραφής</string>
+    <string name="nautical_vhf_backend_type_vhfwatch">signalk-vhf-watch (plugin του Signal K)</string>
     <string name="nautical_diag_nmea_input">Είσοδος NMEA</string>
     <string name="nautical_diag_nmea_input_quality">οκ %1$d, απόρριψη checksum %2$d, κακοδιατυπωμένες %3$d (από την εκκίνηση)</string>
     <string name="nautical_dr_badge">(ΕΚΤ)</string>
