@@ -48,6 +48,9 @@ class GribImportReport {
     /** "reason" -> fields skipped (E73: unsupported product-definition template or template/parameter combination). */
     val skippedProductTemplates: MutableMap<String, Int> = LinkedHashMap()
 
+    /** "grib1-id@timeRange" -> fields skipped (E76: known parameter, unsupported time-range encoding). */
+    val skippedTimeRanges: MutableMap<String, Int> = LinkedHashMap()
+
     /** "disc-cat-num" or "grib1-id" -> fields ignored (no known mapping). */
     val unknownParameters: MutableMap<String, Int> = LinkedHashMap()
 
@@ -99,6 +102,10 @@ class GribImportReport {
         skippedProductTemplates.merge(key, 1, Int::plus)
     }
 
+    fun onSkipTimeRange(key: String) {
+        skippedTimeRanges.merge(key, 1, Int::plus)
+    }
+
     fun onUnknownParameter(key: String) {
         unknownParameters.merge(key, 1, Int::plus)
     }
@@ -124,6 +131,7 @@ class GribImportReport {
     val totalSkipped: Int
         get() = skippedPacking.values.sum() + skippedGridTemplates.values.sum() +
             skippedLevelTypes.values.sum() + skippedProductTemplates.values.sum() +
+            skippedTimeRanges.values.sum() +
             unknownParameters.values.sum() + duplicateFields.values.sum() + invalidTimestamps
 
     /**
@@ -156,6 +164,9 @@ class GribImportReport {
         }
         if (skippedProductTemplates.isNotEmpty()) {
             parts += "unsupported product definition: " + skippedProductTemplates.entries.joinToString(", ") { "${it.key} x${it.value}" }
+        }
+        if (skippedTimeRanges.isNotEmpty()) {
+            parts += "unsupported time range: " + skippedTimeRanges.entries.joinToString(", ") { "${it.key} x${it.value}" }
         }
         if (unknownParameters.isNotEmpty()) {
             parts += "unknown parameter: " + unknownParameters.entries.joinToString(", ") { "${it.key} x${it.value}" }

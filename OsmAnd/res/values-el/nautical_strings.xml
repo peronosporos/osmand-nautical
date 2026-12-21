@@ -111,6 +111,7 @@
     <string name="nautical_grib_skip_grid">μη υποστηριζόμενο grid template: %1$s</string>
     <string name="nautical_grib_skip_level">μη επιφανειακό επίπεδο: %1$s</string>
     <string name="nautical_grib_skip_product">μη υποστηριζόμενος ορισμός προϊόντος: %1$s</string>
+    <string name="nautical_grib_skip_time_range">μη υποστηριζόμενο χρονικό εύρος: %1$s</string>
     <string name="nautical_grib_skip_unknown">άγνωστη παράμετρος: %1$s</string>
     <string name="nautical_grib_skip_duplicate">διπλότυπο πεδίο: %1$s</string>
     <string name="nautical_grib_skip_invalid_ts">μη έγκυρες χρονοσημάνσεις: %1$d</string>
