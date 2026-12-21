@@ -109,6 +109,23 @@ class AutopilotController(
                     }
                 }
             }
+
+            // E80 (the E32 residual closed): remember the spelling the
+            // server itself uses for the route-following mode. pypilot
+            // reports "track"; steering.json (Signal K 1.8.4) reports
+            // "route" - and a spec-only server may reject the pypilot
+            // word on outgoing commands. Only a genuinely observed
+            // route-following spelling is remembered (standby, off and
+            // the wind/compass modes say nothing about it); the latest
+            // observation wins, so a changed server self-corrects.
+            controllerScope.launch {
+                b.marineState.collect { state ->
+                    val raw = state.autopilotState.lowercase(Locale.US)
+                    if (raw == "route" || raw == "track") {
+                        observedRouteSpelling = raw
+                    }
+                }
+            }
         }
     }
 
@@ -796,6 +813,30 @@ class AutopilotController(
         setAutopilotMode(normalized)
     }
 
+    /**
+     * E80: the spelling of the route-following mode the server itself
+     * has been observed to report (see the init collector); null until
+     * either word has been seen.
+     */
+    @Volatile
+    private var observedRouteSpelling: String? = null
+
+    /**
+     * E80 (the E32 residual closed): the outgoing route-following
+     * command word, in the dialect the server itself has been observed
+     * to use, defaulting to the historical pypilot spelling "track"
+     * when the server has not reported either word yet. steering.json
+     * (Signal K 1.8.4) names the mode "route"; pypilot calls it
+     * "track" - a spec-only server that never spells it "track" may
+     * reject the pypilot word. Honest limit: without a capability
+     * query the FIRST engagement to an unobserved spec-only server
+     * still sends the default word; once that server accepts it, it
+     * echoes its own spelling and every later command follows it.
+     */
+    private fun routeFollowingModeWord(): String {
+        return observedRouteSpelling ?: "track"
+    }
+
     fun setAutopilotMode(mode: String) {
         val modeLower = mode.lowercase(Locale.US)
         val priority = if (modeLower == "standby" || modeLower == "off") 
@@ -860,7 +901,7 @@ class AutopilotController(
         val currentState = engine.getCurrentState()
         
         if (engine.isFollowingRoute && (currentState.autopilotState.lowercase(Locale.US) == "standby")) {
-            setAutopilotMode("track")
+            setAutopilotMode(routeFollowingModeWord())
         }
     }
 
@@ -876,7 +917,7 @@ class AutopilotController(
         
         log.info("Engaging Point Lock (Virtual Anchor) at $lat, $lon")
         engine.loadRoute(listOf(lat to lon))
-        setAutopilotMode("track")
+        setAutopilotMode(routeFollowingModeWord())
         NauticalPlugin.hudManager?.get()?.showBanner(app.getString(R.string.nautical_point_lock_active), 3000L)
         vibrateShort()
     }
@@ -885,7 +926,7 @@ class AutopilotController(
         val engine = NauticalPlugin.engine ?: return
         engine.loadRoute(waypoints)
         if (engine.getCurrentState().autopilotState.lowercase(Locale.US) == "standby") {
-            setAutopilotMode("track")
+            setAutopilotMode(routeFollowingModeWord())
         }
         app.showToastMessage(R.string.nautical_pattern_steering_active)
         
