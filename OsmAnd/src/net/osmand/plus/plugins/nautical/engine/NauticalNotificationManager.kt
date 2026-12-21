@@ -200,6 +200,15 @@ class NauticalNotificationManager(
         // through to XTE navigation audio here).
         return when {
             path.startsWith("notifications.communication.dsc") -> AlarmType.DSC_DISTRESS
+            // E77 (sailingnaturali/signalk-dsc compatibility): that plugin
+            // raises per-call alarms at
+            // notifications.received.<category>.dsc-<id> (distress ->
+            // emergency, urgency -> alarm, safety -> warn; routine never
+            // alarms), not at notifications.communication.dsc*. Without
+            // this branch its alerts fall through to the generic
+            // map-hazard tone and never reach the DSC locate-vessel banner
+            // and rescue-locate flow.
+            path.startsWith("notifications.received.") && path.contains(".dsc-") -> AlarmType.DSC_DISTRESS
             path == "notifications.navigation.ais.sart" -> AlarmType.AIS_SART
             path == SignalKPaths.NOTIFICATIONS_MOB -> AlarmType.MOB
             path == "notifications.safety.alarm.gybe" -> AlarmType.TACTICAL_GYBE
