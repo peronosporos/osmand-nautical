@@ -1073,6 +1073,7 @@
     <string name="nautical_radar_sea_fmt">Sea Clutter: %1$s</string>
     <string name="nautical_radar_rain_fmt">Rain Clutter: %1$s</string>
     <string name="nautical_radar_opacity_fmt">Layer Opacity: %1$s</string>
+    <string name="nautical_radar_chip_label">RADAR: %1$s | SEA: %2$d%% | RAIN: %3$d%%</string>
     <string name="nautical_polar_manager">Polar Manager</string>
     <string name="nautical_a11y_drag_handle">Drag handle</string>
     <string name="nautical_server_unable_connect_fmt">Unable to connect to %1$s:%2$s. Check that the server is reachable and credentials are correct.</string>
@@ -1567,6 +1568,8 @@
     <string name="nautical_s63_sse20_cell">SSE 20: permit for %1$s expires on %2$s; subscription service will expire in less than 30 days. Please contact your data supplier to renew the subscription licence</string>
     <string name="nautical_s63_sse25_banner">SSE 25: the permit for ENC %1$s has expired. This cell may be out of date and MUST NOT be used for Primary NAVIGATION</string>
     <string name="nautical_s63_sse27_banner">SSE 27: ENC %1$s is not up to date. A New Edition, Re-issue or Update for this cell is missing and therefore MUST NOT be used for Primary NAVIGATION</string>
+    <string name="nautical_s63_sse15_cell">SSE 15: subscription service has expired. %1$s (issued %2$d) was not imported because the %3$s permit expired on %4$d. Please contact your data supplier to renew the subscription licence</string>
+    <string name="nautical_s63_sse16_cell">SSE 16: ENC CRC value of %1$s is incorrect. Contact your data supplier as ENC(s) may be corrupted or missing data</string>
     <string name="nautical_ais_low_position_accuracy">low position accuracy</string>
     <string name="nautical_ais_stale_position">stale position (&gt;5 s)</string>
     <string name="nautical_routing_grib_fallback_warning">GRIB wind unavailable at %1$d route point(s); used the %2$s m/s fallback</string>

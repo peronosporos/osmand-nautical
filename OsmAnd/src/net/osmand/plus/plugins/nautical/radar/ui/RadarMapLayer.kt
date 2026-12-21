@@ -112,7 +112,12 @@ class RadarMapLayer(
 
         val autoGain = app.settings.NAUTICAL_RADAR_AUTO_GAIN.get()
         val rainClutter = app.settings.NAUTICAL_RADAR_RAIN_CLUTTER.get()
-        val label = "RADAR: ${if (autoGain) "AUTO" else "$gain%"} | SEA: $seaClutter% | RAIN: $rainClutter%"
+        // E74 (the E39 deferred residual): the HUD chip label localizes
+        // through the string resources (en + el); the auto-gain value reuses
+        // the sheet's own mode token (locales without the radar family
+        // translated fall back to the source value, the documented model).
+        val gainText = if (autoGain) context.getString(R.string.nautical_radar_mode_auto) else "$gain%"
+        val label = context.getString(R.string.nautical_radar_chip_label, gainText, seaClutter, rainClutter)
         canvas.drawText(label, chipRect.centerX(), chipRect.centerY() + (chipTextPaint.textSize * 0.35f), chipTextPaint)
     }
 
