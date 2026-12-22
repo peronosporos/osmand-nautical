@@ -98,6 +98,19 @@ class NauticalVhfManager(private val app: OsmandApplication) {
     private val _history = MutableStateFlow<List<VhfTransmission>>(emptyList())
     val history = _history.asStateFlow()
 
+    /**
+     * E81 (the E75 recorded future candidate): the id of the transmission
+     * whose replay is currently in progress (null when idle or live). A
+     * sheet (re)opened mid-replay initializes its row spinner from this
+     * value; the sheet's status collector still clears the spinner on IDLE
+     * and LIVE exactly as before. Set by playReplay (the only replay entry
+     * point, so auto-started replays are covered too); cleared by stopAudio
+     * (which the live-stream takeover and every stop path route through) and
+     * by the playback-ended listener (which returns the status to IDLE).
+     */
+    private val _currentReplayId = MutableStateFlow<String?>(null)
+    val currentReplayId = _currentReplayId.asStateFlow()
+
     private var pollJob: Job? = null
     private val isStreaming = AtomicBoolean(false)
 
@@ -112,6 +125,7 @@ class NauticalVhfManager(private val app: OsmandApplication) {
     private var playbackEndedHookRegistered = false
     private val playbackEndedListener: () -> Unit = {
         isStreaming.set(false)
+        _currentReplayId.value = null
         _status.value = VhfStatus.IDLE
     }
 
@@ -323,6 +337,7 @@ class NauticalVhfManager(private val app: OsmandApplication) {
         stopAudio()
         ensurePlaybackEndedHook()
         _status.value = VhfStatus.REPLAYING
+        _currentReplayId.value = transmission.id
         net.osmand.plus.plugins.nautical.audio.NauticalAudioArbiter.getInstance(app)
             .dispatchAlarm(
                 net.osmand.plus.plugins.nautical.audio.AlarmType.VHF_TRAFFIC,
@@ -350,6 +365,7 @@ class NauticalVhfManager(private val app: OsmandApplication) {
 
     fun stopAudio() {
         isStreaming.set(false)
+        _currentReplayId.value = null
         _status.value = VhfStatus.IDLE
         net.osmand.plus.plugins.nautical.audio.NauticalAudioArbiter.getInstance(app)
             .stopAlarm(net.osmand.plus.plugins.nautical.audio.AlarmType.VHF_TRAFFIC)
