@@ -87,6 +87,14 @@ class NauticalVhfBottomSheet : BaseNauticalBottomSheet() {
         // Live flow observers
         val vhfManager = NauticalPlugin.getInstance()?.vhfManager
         if (vhfManager != null) {
+            // E81 (the E75 recorded future candidate): the manager now exposes
+            // the id of the replay currently in progress, so a sheet reopened
+            // mid-replay shows the row spinner right away instead of only
+            // after the next row click. Auto-started replays are covered here
+            // too: at open time a replay is a replay. A sheet already open when
+            // the manager AUTO-starts a replay still shows no row spinner (the
+            // E75 intent: the status line is its feedback).
+            vhfManager.currentReplayId.value?.let { transmissionAdapter.markReplaying(it) }
             viewLifecycleOwner.lifecycleScope.launch {
                 vhfManager.status.collectLatest { status ->
                     when (status) {
