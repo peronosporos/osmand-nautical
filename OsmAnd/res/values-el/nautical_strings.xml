@@ -139,4 +139,12 @@
     <string name="nautical_layer_conditions">Συνθήκες</string>
     <string name="nautical_layer_sst_heatmap">Χάρτης θάλασσας</string>
     <string name="nautical_layer_wind_heatmap">Χάρτης ανέμου</string>
+    <string name="nautical_radar_controls_title">Χειριστήρια ναυτικού ραντάρ</string>
+    <string name="nautical_radar_mode_auto">ΑΥΤΟΜΑΤΟ</string>
+    <string name="nautical_radar_mode_manual">ΧΕΙΡΟΚΙΝΗΤΟ</string>
+    <string name="nautical_radar_gain_fmt">Ενίσχυση: %1$s</string>
+    <string name="nautical_radar_gain_auto_fmt">Ενίσχυση: ΑΥΤΟΜΑΤΟ (%1$s)</string>
+    <string name="nautical_radar_opacity_fmt">Αδιαφάνεια στρώματος: %1$s</string>
+    <string name="nautical_radar_rain_fmt">Παρεμβολές βροχής: %1$s</string>
+    <string name="nautical_radar_sea_fmt">Παρεμβολές θάλασσας: %1$s</string>
 </resources>
