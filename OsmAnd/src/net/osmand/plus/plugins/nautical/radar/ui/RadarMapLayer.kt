@@ -93,9 +93,22 @@ class RadarMapLayer(
 
         // Draw HUD Control Chip (top-left or clickable badge)
         val density = context.resources.displayMetrics.density
-        // Widened for the RAIN segment (EB15-06): the rain-clutter slider
-        // previously had no on-map feedback, only gain and sea did.
-        val chipW = 260f * density
+        val autoGain = app.settings.NAUTICAL_RADAR_AUTO_GAIN.get()
+        val rainClutter = app.settings.NAUTICAL_RADAR_RAIN_CLUTTER.get()
+        // E74 (the E39 deferred residual): the HUD chip label localizes
+        // through the string resources (en + el); the auto-gain value reuses
+        // the sheet's own mode token (locales without the radar family
+        // translated fall back to the source value, the documented model).
+        val gainText = if (autoGain) context.getString(R.string.nautical_radar_mode_auto) else "$gain%"
+        val label = context.getString(R.string.nautical_radar_chip_label, gainText, seaClutter, rainClutter)
+        chipTextPaint.textSize = 12f * density
+        // E83 (the E39-recorded measureText residual): the chip width now
+        // follows the measured label instead of the fixed 260 dp estimate
+        // (EB15-06 had widened a guess for the RAIN segment), so the widest
+        // locale can no longer overflow the chip and short labels waste no
+        // space; 16 dp padding per side, floored at 120 dp so the tap target
+        // stays comfortable.
+        val chipW = (chipTextPaint.measureText(label) + 32f * density).coerceAtLeast(120f * density)
         val chipH = 36f * density
         val chipX = 16f * density
         val chipY = 80f * density
@@ -105,19 +118,10 @@ class RadarMapLayer(
         chipBgPaint.color = if (isNight) ContextCompat.getColor(context, R.color.nautical_night_vision_bg) else ContextCompat.getColor(context, R.color.nautical_day_chip_bg)
         chipStrokePaint.color = if (isNight) ContextCompat.getColor(context, R.color.nautical_night_vision_primary) else ContextCompat.getColor(context, R.color.nautical_race_cyan)
         chipTextPaint.color = if (isNight) ContextCompat.getColor(context, R.color.nautical_night_vision_data) else ContextCompat.getColor(context, R.color.nautical_map_text)
-        chipTextPaint.textSize = 12f * density
 
         canvas.drawRoundRect(chipRect, 8f * density, 8f * density, chipBgPaint)
         canvas.drawRoundRect(chipRect, 8f * density, 8f * density, chipStrokePaint)
 
-        val autoGain = app.settings.NAUTICAL_RADAR_AUTO_GAIN.get()
-        val rainClutter = app.settings.NAUTICAL_RADAR_RAIN_CLUTTER.get()
-        // E74 (the E39 deferred residual): the HUD chip label localizes
-        // through the string resources (en + el); the auto-gain value reuses
-        // the sheet's own mode token (locales without the radar family
-        // translated fall back to the source value, the documented model).
-        val gainText = if (autoGain) context.getString(R.string.nautical_radar_mode_auto) else "$gain%"
-        val label = context.getString(R.string.nautical_radar_chip_label, gainText, seaClutter, rainClutter)
         canvas.drawText(label, chipRect.centerX(), chipRect.centerY() + (chipTextPaint.textSize * 0.35f), chipTextPaint)
     }
 
