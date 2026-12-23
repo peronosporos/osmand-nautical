@@ -148,13 +148,22 @@ class NauticalRouteSummaryFragment : BaseOsmAndFragment() {
                         val minDepthSafety = app.settings.NAUTICAL_SAFETY_MARGIN.get().toDouble()
                         val requiredClearanceM = vesselDraft + minDepthSafety
                         val shallowLegs = result.legs.filter { leg ->
-                            val s57 = plugin?.s57SpatialIndex
-                            val nearSoundings = s57?.queryFeatures(
-                                leg.to.latitude - 0.005, leg.to.latitude + 0.005,
-                                leg.to.longitude - 0.005, leg.to.longitude + 0.005,
-                                listOf("SOUNDG", "DEPARE")
-                            )
-                            nearSoundings?.any { isShoalFeature(it, requiredClearanceM) } ?: false
+                            // EB12-08: the engine already sampled the whole leg
+                            // corridor; minDepthMeters is the along-leg minimum
+                            // (shown in the leg card one row below). The endpoint
+                            // box query remains only as the null-depth fallback.
+                            val legMinDepth = leg.minDepthMeters
+                            if (legMinDepth != null) {
+                                legMinDepth < requiredClearanceM
+                            } else {
+                                val s57 = plugin?.s57SpatialIndex
+                                val nearSoundings = s57?.queryFeatures(
+                                    leg.to.latitude - 0.005, leg.to.latitude + 0.005,
+                                    leg.to.longitude - 0.005, leg.to.longitude + 0.005,
+                                    listOf("SOUNDG", "DEPARE")
+                                )
+                                nearSoundings?.any { isShoalFeature(it, requiredClearanceM) } ?: false
+                            }
                         }
 
                         if (shallowLegs.isNotEmpty()) {
@@ -320,14 +329,16 @@ class NauticalRouteSummaryFragment : BaseOsmAndFragment() {
             val driftMps = liveState?.drift
             val setRad = liveState?.setTrue
 
-            var effectiveEteHours = leg.eteHours
+            // EB12-08: the plan's ETE comes from the engine's per-leg forecast
+            // integration; the instantaneous live current is NOT a forecast, so
+            // it is displayed as an advisory row only and no longer overrides
+            // every future leg's ETE as if it persisted the whole passage.
+            val effectiveEteHours = leg.eteHours
             if (driftMps != null && setRad != null && driftMps > 0.05) {
                 val driftKn = driftMps * 1.94384
                 val setDeg = Math.toDegrees(setRad)
                 val relAngleRad = Math.toRadians(setDeg - leg.courseToSteerDeg)
                 val currentProjKn = driftKn * kotlin.math.cos(relAngleRad)
-                val effectiveSog = (leg.speedOverGroundKn + currentProjKn).coerceAtLeast(0.5)
-                effectiveEteHours = leg.distanceNm / effectiveSog
 
                 tidalDrift?.visibility = View.VISIBLE
                 val sign = if (currentProjKn >= 0) "+" else ""

@@ -215,17 +215,18 @@ class LaylineViewModel(
     }
 
     private fun calculateTwdRad(liveData: LivePerformanceData): Double? {
+        // EB12-07: laylines are HEADING-frame wind geometry. The apparent wind
+        // angle is not TWA (the boat-motion triangle offsets it) and COG is not
+        // heading (current and leeway offset it); both former fallbacks skewed
+        // the geometry. Without a true heading and a true TWA the caller already
+        // shows the boat position only instead of inventing a wind direction.
         val variation = liveData.magneticVariation ?: 0.0
-        val headingTrue = liveData.headingTrue 
+        val headingTrue = liveData.headingTrue
             ?: liveData.headingMagnetic?.let { (it + variation) % (2 * PI) }
-            ?: liveData.courseOverGround
+            ?: return null
 
-        val twa = liveData.windAngleTrueWater ?: liveData.windAngleApparent
-        if (twa != null && headingTrue != null) {
-            return (headingTrue + twa + 2 * PI) % (2 * PI)
-        }
-
-        return null
+        val twa = liveData.windAngleTrueWater ?: return null
+        return (headingTrue + twa + 2 * PI) % (2 * PI)
     }
 
     private fun getTidalCurrent(lat: Double, lon: Double): TidalCurrentVector {

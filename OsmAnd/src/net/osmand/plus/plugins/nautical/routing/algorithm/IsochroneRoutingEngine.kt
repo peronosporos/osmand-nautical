@@ -44,9 +44,19 @@ class IsochroneRoutingEngine(
     private var gribFallbackUses = 0
 
     private fun precomputeLandMask(envelope: Envelope) {
-        val mask = java.util.BitSet()
         val ni = ((envelope.width) * maskResolution).toInt() + 1
         val nj = ((envelope.height) * maskResolution).toInt() + 1
+        // EB12-09: bound the up-front rasterization cost. Above the cell cap the
+        // mask is skipped (and any stale mask cleared): isLandCollision then uses
+        // the direct cached spatial queries, which stay correct at the price of
+        // per-candidate query latency on very large chart areas.
+        if (ni.toLong() * nj.toLong() > MAX_LAND_MASK_CELLS) {
+            landMask = null
+            maskEnvelope = null
+            maskNi = 0
+            return
+        }
+        val mask = java.util.BitSet()
         
         val queryGeo = geometryFactory.toGeometry(envelope)
         val landFeatures = s57Index.queryByAcronym(queryGeo, setOf("LNDARE"))
@@ -140,7 +150,7 @@ class IsochroneRoutingEngine(
 
             for (node in currentFrontier) {
                 val distToDest = distanceNm(node.latitude, node.longitude, request.destination.latitude, request.destination.longitude)
-                if (distToDest < 5.0) {
+                if (distToDest < TERMINATION_RADIUS_NM) {
                     return@withContext buildResult(node, finalConfidence, request.departureTime)
                 }
 
@@ -168,7 +178,20 @@ class IsochroneRoutingEngine(
                     val hdgRad = atan2(sog * sin(cogRad) - vx, sog * cos(cogRad) - vy)
                     val hdgDeg = (Math.toDegrees(hdgRad) + 360.0) % 360.0
 
-                    val distanceKm = sog * 1.852 * timeStepHours
+                    // EB12-02: polar tables are defined on TWA vs the HULL (the
+                    // heading frame); the COG-frame sample above is only the seed
+                    // for the current-triangle solve. One re-sample in the heading
+                    // frame removes the first-order error (the drift angle between
+                    // COG and heading); the residual second-order term is below
+                    // the 5-degree candidate-COG granularity.
+                    val bspHull = getPolarSpeed(request.polarProfile, wind.speed, hdgDeg)
+                    if ((bspHull * bspHull) < hSq) continue
+
+                    val sogHull = w + sqrt((bspHull * bspHull) - hSq)
+                    val hdgRadHull = atan2(sogHull * sin(cogRad) - vx, sogHull * cos(cogRad) - vy)
+                    val hdgDegHull = (Math.toDegrees(hdgRadHull) + 360.0) % 360.0
+
+                    val distanceKm = sogHull * 1.852 * timeStepHours
                     val newCoords = calculateDestination(node.latitude, node.longitude, distanceKm, cogDeg.toDouble())
 
                     // Quick spatial reject
@@ -177,7 +200,7 @@ class IsochroneRoutingEngine(
                     if (isLandCollision(newCoords.first, newCoords.second)) continue
 
                     val parentTwa = ((node.heading - wind.direction + 540.0) % 360.0) - 180.0
-                    val newTwa = ((hdgDeg - wind.direction + 540.0) % 360.0) - 180.0
+                    val newTwa = ((hdgDegHull - wind.direction + 540.0) % 360.0) - 180.0
                     val isTackTransition = node.parent != null && (parentTwa * newTwa < 0.0)
                     val tackPenaltyHours = if (isTackTransition) 0.0083 else 0.0
 
@@ -185,10 +208,10 @@ class IsochroneRoutingEngine(
                         latitude = newCoords.first,
                         longitude = newCoords.second,
                         cumulativeTimeHours = node.cumulativeTimeHours + timeStepHours + tackPenaltyHours,
-                        heading = hdgDeg,
+                        heading = hdgDegHull,
                         parent = node,
-                        speedThroughWater = bsp,
-                        speedOverGround = sog
+                        speedThroughWater = bspHull,
+                        speedOverGround = sogHull
                     ))
                 }
             }
@@ -204,6 +227,12 @@ class IsochroneRoutingEngine(
                 }
             }.toList()
 
+            // EB12-10 documented trade-off: the frontier keeps ONE node per
+            // 2-degree bearing-from-start sector (a performance bound on the
+            // frontier width). Wide-angle routes whose intermediate bearings
+            // leave the start-relative sector fan (capes, large detours) can be
+            // pruned; a progress-toward-destination pruning is the recorded
+            // future improvement (route-quality vs frontier-size trade-off).
             val sectorCount = 180
             val frontierNodes = arrayOfNulls<IsochroneNode>(sectorCount)
             val frontierDists = DoubleArray(sectorCount) { Double.MAX_VALUE }
@@ -464,6 +493,22 @@ class IsochroneRoutingEngine(
 
     companion object {
         const val DEFAULT_FALLBACK_WIND_SPEED_MS = 5.0
+
+        /**
+         * EB12-04: the isochrone propagation stops when a frontier node is within
+         * this radius of the destination; the final approach is handed to the
+         * helmsman (the plan's last computed waypoint can be up to 5 NM short).
+         * Surfacing this in the plan UI needs a new string (recorded as a user
+         * pick); the semantics are pinned here.
+         */
+        const val TERMINATION_RADIUS_NM = 5.0
+
+        /**
+         * EB12-09: upper bound on land-mask cells (0.001 deg resolution). Above
+         * the cap the mask build is skipped entirely and isLandCollision uses
+         * the direct cached spatial queries (correct, only slower).
+         */
+        const val MAX_LAND_MASK_CELLS = 4_000_000L
     }
 
     /**
