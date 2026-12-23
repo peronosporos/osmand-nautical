@@ -117,6 +117,21 @@ class NauticalContextMenuHelper(internal val app: OsmandApplication) {
                 }
             )
 
+            // E86 (the UX-02 second entry point): the Tool Center - the
+            // de-facto hub of the plugin's tools - was reachable only
+            // through a quick action the user had to add manually; the map
+            // menu now carries it alongside the Pilot sheet.
+            adapter.addItem(
+                ContextMenuItem("nautical_item_tool_center").apply {
+                    setTitleId(R.string.nautical_tool_center, mapActivity)
+                    icon = R.drawable.ic_action_settings
+                    setListener { _, _, _, _ ->
+                        NauticalToolCenterDialog.show(mapActivity.supportFragmentManager)
+                        true
+                    }
+                }
+            )
+
             // Overlays Group
             adapter.addItem(
                 ContextMenuItem("nautical_overlays_group").apply {

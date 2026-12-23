@@ -612,6 +612,10 @@
     <string name="logbook_btn_submit">Submit</string>
     <string name="nautical_disarm_anchor">DISARM ANCHOR WATCH</string>
     <string name="nautical_tool_center">Nautical Tool Center</string>
+    <string name="nautical_tool_group_navigation">Navigation</string>
+    <string name="nautical_tool_group_safety">Safety</string>
+    <string name="nautical_tool_group_data_comms">Data &amp; comms</string>
+    <string name="nautical_tool_group_systems">Systems &amp; records</string>
     <string name="nautical_lock_course">Lock Course Control</string>
     <string name="nautical_anchoring_settling_desc">Rode Out - Settling Vessel (Speed: %1$s kn)</string>
     <string name="nautical_anchoring_settling_manual">Settling Vessel (Speed: %1$s kn). Wait for &lt; 0.1 kn.</string>

@@ -139,4 +139,8 @@
     <string name="nautical_layer_conditions">Συνθήκες</string>
     <string name="nautical_layer_sst_heatmap">Χάρτης θάλασσας</string>
     <string name="nautical_layer_wind_heatmap">Χάρτης ανέμου</string>
+    <string name="nautical_tool_group_navigation">Πλοήγηση</string>
+    <string name="nautical_tool_group_safety">Ασφάλεια</string>
+    <string name="nautical_tool_group_data_comms">Δεδομένα και επικοινωνίες</string>
+    <string name="nautical_tool_group_systems">Συστήματα και αρχεία</string>
 </resources>
