@@ -1,6 +1,23 @@
 package net.osmand.plus.plugins.nautical.engine
 
 object SignalKPaths {
+    // E87 (EB3-11): VENDOR/CUSTOM PATH REGISTRY - the split between "spec" and
+    // "convention" for paths this plugin reads or writes beyond the Signal K
+    // specification's schemas (verified against the specification repository's
+    // schemas/ tree):
+    //  - navigation.setTrue / navigation.drift / navigation.trueWindDirection:
+    //    plugin-local set/drift/wind conventions (not in the navigation schema).
+    //  - sensors.ais.threatLevel: plugin-local AIS threat classification.
+    //  - performance.*: sailing-performance conventions, not specification paths.
+    //  - electrical.watermakers.* / entertainment.device.fusion.*: device-vendor
+    //    conventions.
+    //  - pypilot.*: the pypilot server's own vendor namespace.
+    //  - steering.sails.* / sails.reefs / sails.activeSailPlan: pre-spec sail
+    //    conventions (the specification's sails group is sails.inventory.*).
+    //  - design.airDraft: plugin-local (absent from the design group).
+    //  - shelly / empirbus-prefixed settings paths: relay vendor namespaces.
+    // Consumers treat these as contracts with the servers that publish them,
+    // never as specification guarantees.
     // Navigation
     const val NAV_POSITION = "navigation.position"
     const val NAV_HEADING_TRUE = "navigation.headingTrue"

@@ -25,9 +25,16 @@ class SignalKDiscoveryManager(private val context: Context) {
 
     private var discoveryActive = false
 
+    // E87 (EB3-08): the _signalk/_http types are the specification's advertised
+    // service types (mdbook connection.md: a server MUST provide _http._tcp,
+    // _signalk-http._tcp, _signalk-ws._tcp and _signalk-tcp._tcp) - _signalk-tcp
+    // was missing pre-E87, so a server advertising only its TCP data stream was
+    // undiscoverable. The _nmea-0183 pair is NOT a spec claim but a deliberate
+    // feature: discovering NMEA-0183 broadcasters for the direct-NMEA feed.
     private val serviceTypes = listOf(
         "_signalk-ws._tcp.",
         "_signalk-http._tcp.",
+        "_signalk-tcp._tcp.",
         "_nmea-0183._tcp.",
         "_nmea-0183._udp.",
         "_http._tcp."

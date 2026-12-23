@@ -72,6 +72,15 @@ object SignalKUnitConverter {
             path.contains("depth", ignoreCase = true) -> {
                 OsmAndFormatter.getFormattedAltitudeValue(0.0, app, settings.ALTITUDE_METRIC.get()).unit
             }
+            // E87 (EB3-15): design.displacement is kg per the specification's
+            // design group ("The displacement of the vessel", units kg) - a unit
+            // symbol literal like the salinity permille below, locale-invariant.
+            // design.airDraft is a plugin-local height (absent from the design
+            // group, see the E87 control-manager note) and formats like depth.
+            path == "design.displacement" -> "kg"
+            path == "design.airDraft" -> {
+                OsmAndFormatter.getFormattedAltitudeValue(0.0, app, settings.ALTITUDE_METRIC.get()).unit
+            }
             path.contains("log", ignoreCase = true) || path.contains("distance", ignoreCase = true) || 
             path.contains("cpa", ignoreCase = true) || path.contains("Radius", ignoreCase = true) -> {
                 OsmAndFormatter.getFormattedDistanceValue(0f, app).unit

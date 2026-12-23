@@ -91,9 +91,14 @@ class SignalKControlManager(
     }
 
     fun acknowledgeNotification(path: String) {
-        // Signal K standard for acknowledging is to PUT to the path/state with 'acknowledged'
-        // Or more commonly a specific action. Here we follow standard PUT value.
-        sendCommand("$path.state", "normal") 
+        // E87 (EB3-10): the uncertainty is resolved by authority. The specification's
+        // schemas/definitions.json alarmState enum is nominal/normal/alert/warn/
+        // alarm/emergency with "normal" as the DEFAULT, and "normal" is the correct
+        // acknowledged-state transition: an acknowledged alert persists as "normal"
+        // while its condition holds, clearing to "nominal" when the zone recovers.
+        // The PUT below therefore writes a legal enum value with the acknowledged
+        // semantics (verified against the Signal K specification repository).
+        sendCommand("$path.state", "normal")
     }
 
     fun setAnchor(lat: Double, lon: Double, radius: Double) {
@@ -124,17 +129,31 @@ class SignalKControlManager(
     }
 
     fun updateVesselDesign(path: String, value: Any) {
-        // Supported paths: design.length.overall, design.beam, design.airDraft, design.displacement
+        // Supported paths: design.length.overall, design.beam, design.airDraft, design.displacement.
+        // E87 (EB3-06): verified against the specification's schemas/groups/design.json -
+        // length.overall, beam and displacement are SPEC paths (displacement in kg),
+        // but design.airDraft is ABSENT from the design group: it is a PLUGIN-LOCAL
+        // path, kept for compatibility with setups that already store it (a
+        // spec-strict server may ignore or reject that PUT).
         sendCommand(path, value)
     }
 
     fun setSailActive(sailId: String, active: Boolean) {
+        // E87 (EB3-09): of the three writes only sails.inventory.$id.active is a
+        // SPEC path (schemas/groups/sails.json); steering.sails.inventory.* and
+        // steering.sails.active.* are pre-spec conventions kept for servers that
+        // still watch them. One logical action writing three paths can conflict or
+        // loop on a server that applies all of them - consolidating to the spec
+        // path alone is a server-compatibility decision, recorded as future work.
         sendCommand("sails.inventory.$sailId.active", active)
         sendCommand("steering.sails.inventory.$sailId.active", active)
         sendCommand("steering.sails.active.$sailId", active)
     }
 
     fun setSailReefs(sailId: String?, reefs: Int) {
+        // E87 (EB3-09): sails.inventory.$id.reefs is the SPEC path; the
+        // steering.sails.* and sails.reefs writes are pre-spec conventions
+        // (the same consolidation note as setSailActive).
         if (sailId != null) {
             sendCommand("sails.inventory.$sailId.reefs", reefs)
             sendCommand("steering.sails.inventory.$sailId.reefs", reefs)
@@ -144,6 +163,8 @@ class SignalKControlManager(
     }
 
     fun setSailPlan(planName: String) {
+        // E87 (EB3-09): no spec path exists for a sail-plan NAME (the sails
+        // group carries inventory and area only) - both writes are convention.
         sendCommand("sails.activeSailPlan", planName)
         sendCommand("steering.sails.activeSailPlan", planName)
     }

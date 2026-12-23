@@ -312,6 +312,13 @@ class SignalKDiagnosticsFragment : BaseOsmAndFragment() {
         val now = System.currentTimeMillis()
 
         // 1. Real-time Telemetry Path Counters (Hz rate, last update age, dropouts)
+        // E87 (EB3-13): the RPM rows follow the engines map's ACTUAL instance
+        // keys - the ingestion is multi-instance, and propulsion.main was a
+        // hardcoded guess that reported zero on every server using another
+        // instance name. The legacy main row stays as the fallback while no
+        // engine has been seen.
+        val rpmPaths = state.engines.keys.map { "propulsion.$it.revolutions" }
+            .ifEmpty { listOf("propulsion.main.revolutions") }
         val standardPaths = listOf(
             "navigation.position" to getString(R.string.nautical_diag_path_position),
             "navigation.speedOverGround" to getString(R.string.nautical_diag_path_sog),
@@ -320,9 +327,8 @@ class SignalKDiagnosticsFragment : BaseOsmAndFragment() {
             "environment.wind.speedApparent" to getString(R.string.nautical_diag_path_aws),
             "environment.wind.angleApparent" to getString(R.string.nautical_diag_path_awa),
             "environment.depth.belowTransducer" to getString(R.string.nautical_diag_path_dbt),
-            "steering.rudderAngle" to getString(R.string.nautical_diag_path_rudder),
-            "propulsion.main.revolutions" to getString(R.string.nautical_diag_path_rpm)
-        )
+            "steering.rudderAngle" to getString(R.string.nautical_diag_path_rudder)
+        ) + rpmPaths.map { it to getString(R.string.nautical_diag_path_rpm) }
 
         standardPaths.forEach { (path, label) ->
             val ts = state.timestamps[path] ?: tracker.lastUpdateFor(path)

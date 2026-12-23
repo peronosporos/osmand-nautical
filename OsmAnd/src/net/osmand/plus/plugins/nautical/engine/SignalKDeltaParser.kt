@@ -78,6 +78,41 @@ class SignalKDeltaParser(
         return Pair(currentState, stateChanged)
     }
 
+    /**
+     * E87 (EB3-05): reconstructs the multiplexer-forwarded sentence WITHOUT
+     * inventing a talker. The pre-E87 code hard-coded "$II" whenever a delta's
+     * source.sentence was a bare type ("MWV"): per the Signal K delta schema,
+     * source.sentence is the bare sentence TYPE, and the talker, when the
+     * source declares one, travels in source.talker - so "$II" fed the
+     * multiplexer, the talker arbitration, the sentence-quality counters and
+     * the replay recorder a sentence the source never sent. Rules, most
+     * specific first: a raw sentence is forwarded verbatim; a sentence that
+     * already carries its $/! delimiter is forwarded verbatim; a sentence
+     * with no payload (no comma) is never forwardable; a talker-bearing
+     * source plus a "TYPE,payload" sentence reconstructs "$" + talker +
+     * sentence (the source's own declaration); a sentence whose first field
+     * is already "talker+type" (5+ chars, e.g. "GPRMC,...") reconstructs
+     * "$" + sentence - or "!" + sentence for AIVDM/AIVDO frames; everything
+     * else (a payload whose talker is not recoverable) is NOT forwarded - an
+     * invented talker is garbage for arbitration, the counters and the
+     * recorder, and the delta's values are parsed directly from the values
+     * array regardless.
+     */
+    private fun forwardedSentence(sentence: String?, raw: String, talker: String?): String? {
+        if (raw.isNotEmpty()) return raw
+        if (sentence.isNullOrEmpty()) return null
+        if (sentence.startsWith("$") || sentence.startsWith("!")) return sentence
+        if (!sentence.contains(",")) return null
+        val firstField = sentence.substringBefore(",")
+        return when {
+            talker != null && talker.length == 2 && firstField.length == 3 ->
+                "\$" + talker + sentence
+            firstField.length >= 5 ->
+                if (firstField == "AIVDM" || firstField == "AIVDO") "!$sentence" else "\$sentence"
+            else -> null
+        }
+    }
+
     private suspend fun processUpdates(
         updatesArray: JSONArray?,
         context: String,
@@ -102,22 +137,13 @@ class SignalKDeltaParser(
             }
 
             // 1. Forward NMEA sentence updates to the NMEA Multiplexer
+            // E87 (EB3-05): no invented talkers - see forwardedSentence for the rules.
             val sentence = sourceObj?.optString("sentence") ?: updateObj.optString("sentence")
             val raw = updateObj.optString("raw").ifEmpty { sourceObj?.optString("raw") ?: "" }
-            var rawSentence: String? = null
-            if (raw.isNotEmpty()) {
-                rawSentence = raw
-            } else if (!sentence.isNullOrEmpty()) {
-                rawSentence = if (sentence.startsWith("$") || sentence.startsWith("!")) {
-                    sentence
-                } else if (sentence.contains(",")) {
-                    if (sentence.length >= 3 && !sentence.startsWith("$")) "\$$sentence" else "\$II$sentence"
-                } else {
-                    "\$II$sentence"
-                }
-            }
+            val talker = sourceObj?.optString("talker")?.takeIf { it.isNotEmpty() }
+            val rawSentence = forwardedSentence(sentence, raw, talker)
 
-            if (!rawSentence.isNullOrEmpty() && (rawSentence.startsWith("$") || rawSentence.startsWith("!"))) {
+            if (rawSentence != null) {
                 SailingDependencyContainer.nmeaMultiplexer?.processSentence(rawSentence)
             }
 
@@ -185,18 +211,12 @@ class SignalKDeltaParser(
             } ?: TemporalUtils.now()
             val updateSource = update.source?.get("label")?.toString()
 
+            // E87 (EB3-05): no invented talkers - see forwardedSentence for the rules.
             val sentence = update.source?.get("sentence")?.toString() ?: update.source?.get("raw")?.toString()
-            if (!sentence.isNullOrEmpty()) {
-                val fullSentence = if (sentence.startsWith("$") || sentence.startsWith("!")) {
-                    sentence
-                } else if (sentence.contains(",")) {
-                    if (sentence.length >= 3 && !sentence.startsWith("$")) "\$$sentence" else "\$II$sentence"
-                } else {
-                    "\$II$sentence"
-                }
-                if (fullSentence.startsWith("$") || fullSentence.startsWith("!")) {
-                    SailingDependencyContainer.nmeaMultiplexer?.processSentence(fullSentence)
-                }
+            val talker = update.source?.get("talker")?.toString()?.takeIf { it.isNotEmpty() }
+            val fullSentence = forwardedSentence(sentence, "", talker)
+            if (fullSentence != null) {
+                SailingDependencyContainer.nmeaMultiplexer?.processSentence(fullSentence)
             }
 
             if (routeToAis && aisManager != null) {

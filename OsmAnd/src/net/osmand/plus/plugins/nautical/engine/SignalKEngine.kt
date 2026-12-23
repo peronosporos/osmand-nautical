@@ -439,7 +439,15 @@ class SignalKEngine(
             val response = restService.getHistoryValues(paths, from)
             if (response.isSuccessful) {
                 val body = response.body() ?: return
-                // Simple backfill: Signal K history format can be complex, usually { path: [ { v, t } ] }
+                // E87 (EB3-12): the { path: [ { v, t } ] } shape is an ASSUMPTION
+                // matching the undocumented v1 endpoint the REST call below targets.
+                // The DOCUMENTED History API (signalk-server's history_api.md, served
+                // at /signalk/v2/api/history/values) returns a columnar shape instead:
+                // { context, range, values: [ {path, method} ], data: [[ISO-time, v1...]] }.
+                // A v2-shaped body is silently skipped by this loop (its items are
+                // neither path-keyed Lists nor Maps with v/t) - supporting the
+                // documented v2 shape is recorded as future work, so the backfill only
+                // fills history on servers whose v1-compatible plugin answers here.
                 body.forEach { (path, values) ->
                     if (values is List<*>) {
                         val buffer = historyManager.getBuffer(path)

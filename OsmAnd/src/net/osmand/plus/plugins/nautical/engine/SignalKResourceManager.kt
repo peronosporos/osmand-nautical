@@ -46,7 +46,13 @@ class SignalKResourceManager(
         checkAndSyncActiveRoute()
     }
 
-    private val knownMarkerIdMap = mutableMapOf<Pair<Double, Double>, String>()
+    // E87 (EB3-14): position keys map to the SET of server waypoint ids created
+    // for that position - two server waypoints at the same coordinates no longer
+    // lose the first id (its deletion previously never synced), and one local
+    // marker removal deletes every server id registered at its position. Honest
+    // limit: same-position server waypoints still produce ONE OsmAnd marker
+    // (the add path merges by position, an OsmAnd-level behavior).
+    private val knownMarkerIdMap = mutableMapOf<Pair<Double, Double>, MutableSet<String>>()
 
     // Kept as a field so stopSync can unregister it; previously each startSync() call
     // (engine refresh + watchdog restart) stacked another permanent listener.
@@ -66,7 +72,7 @@ class SignalKResourceManager(
                 if (knownMarkerIdMap.containsKey(pos)) return
                 scope.launch {
                     pushWaypointToServer(marker.point.latitude, marker.point.longitude, marker.onlyName)?.let { id ->
-                        knownMarkerIdMap[pos] = id
+                        knownMarkerIdMap.getOrPut(pos) { mutableSetOf() }.add(id)
                     }
                 }
             }
@@ -78,7 +84,7 @@ class SignalKResourceManager(
 
                 val deleted = knownMarkerIdMap.keys.filter { it !in currentPositions }
                 deleted.forEach { pos ->
-                    knownMarkerIdMap[pos]?.let { skId ->
+                    knownMarkerIdMap[pos]?.forEach { skId ->
                         log.info("Nautical: Marker at $pos removed locally. Syncing deletion to Signal K.")
                         scope.launch { deleteWaypointFromServer(skId) }
                     }
@@ -359,7 +365,7 @@ class SignalKResourceManager(
 
             // Register before adding so the change listener treats server markers as known
             // (previously the add fired the listener and pushed a duplicate back to the server).
-            knownMarkerIdMap[lat to lon] = id
+            knownMarkerIdMap.getOrPut(lat to lon) { mutableSetOf() }.add(id)
             val existing = activeMarkers.find { (it.point.latitude == lat) && (it.point.longitude == lon) }
             if (existing == null) {
                 markersHelper.addMapMarker(LatLon(lat, lon), PointDescription(PointDescription.POINT_TYPE_MAP_MARKER, name), name)
