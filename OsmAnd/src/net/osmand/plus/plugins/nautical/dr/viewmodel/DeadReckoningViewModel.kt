@@ -11,6 +11,7 @@ import net.osmand.plus.plugins.nautical.repository.SailingPerformanceRepository
 
 import kotlin.math.*
 import net.osmand.plus.plugins.nautical.network.LivePerformanceData
+import net.osmand.plus.plugins.nautical.utils.LeewayCalculator
 
 /**
  * Projected waypoint milestone for forward dead reckoning with uncertainty radius.
@@ -147,8 +148,10 @@ class DeadReckoningViewModel(
         val kLeeway = settings.NAUTICAL_LEEWAY_COEFFICIENT.get().toDouble()
 
         val leewayRad = if (twaRad != 0.0 && stw > 0.05) {
-            val leewayDeg = (kLeeway * (sin(twaRad) / (stw.pow(2.0) + 0.1))).coerceIn(-15.0, 15.0)
-            Math.toRadians(leewayDeg)
+            // E88 (EB12-01/EB12-11): the shared heuristic in LeewayCalculator
+            // (the clamp is unified to +/-20 degrees - the pre-E88 local copy
+            // clamped to +/-15; the two differ only beyond the old clamp).
+            Math.toRadians(LeewayCalculator.calculateWindAngleLeewayDeg(twaRad, stw, kLeeway))
         } else {
             telemetry.leeway ?: 0.0
         }

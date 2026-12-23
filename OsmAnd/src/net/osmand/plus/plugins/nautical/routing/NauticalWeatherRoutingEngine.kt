@@ -2,6 +2,7 @@ package net.osmand.plus.plugins.nautical.routing
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -35,6 +36,14 @@ import kotlin.math.*
 class NauticalWeatherRoutingEngine(private val app: OsmandApplication) {
 
     private val log = PlatformUtil.getLog(NauticalWeatherRoutingEngine::class.java)
+
+    // E88 (EB12-03): repeated calls previously ACCUMULATED live collectors in
+    // the passed scope - every recalculation added another routingStatus and
+    // optimalRoute collector (and another fallback launch) without cancelling
+    // the previous call's, so completion toasts and map refreshes fired once
+    // per call ever made. One handle per call: the previous call's work is
+    // cancelled before the new one starts.
+    private var routeWorkJob: Job? = null
 
     fun calculateAndRenderWeatherRoute(
         destLat: Double,
@@ -129,6 +138,11 @@ class NauticalWeatherRoutingEngine(private val app: OsmandApplication) {
         val index = s57SpatialIndex ?: S57SpatialIndex(app)
         val sm = safetyManager ?: NauticalSafetyManager.getInstance(app)
 
+        routeWorkJob?.cancel()
+        val workJob = Job()
+        routeWorkJob = workJob
+        val workScope = CoroutineScope(scope.coroutineContext + workJob)
+
         if (routingViewModel != null) {
             routingViewModel.calculateWeatherRoute(request, resolvedGrid, index, sm)
 
@@ -138,7 +152,7 @@ class NauticalWeatherRoutingEngine(private val app: OsmandApplication) {
                         app.showToastMessage(status.displayText(app))
                     }
                 }
-            }.launchIn(scope)
+            }.launchIn(workScope)
 
             routingViewModel.optimalRoute.onEach { result ->
                 if (result != null) {
@@ -148,9 +162,9 @@ class NauticalWeatherRoutingEngine(private val app: OsmandApplication) {
                         BaseSettingsFragment.showInstance(mapActivity, SettingsScreenType.NAUTICAL_PASSAGE_PLAN)
                     }
                 }
-            }.launchIn(scope)
+            }.launchIn(workScope)
         } else {
-            scope.launch(Dispatchers.Default) {
+            workScope.launch(Dispatchers.Default) {
                 try {
                     val safetyChecker = SafetyCorridorChecker(app, index, sm)
                     // E43c (E43b residue fix): under GRIB timestep paging the

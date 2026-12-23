@@ -34,4 +34,24 @@ object LeewayCalculator {
         val leewayDegrees = coefficient.toDouble() * (heelDegrees / stwKnots.pow(2.0))
         return Math.toRadians(leewayDegrees)
     }
+
+    /**
+     * E88 (EB12-01/EB12-11): the WIND-ANGLE leeway heuristic previously
+     * inlined at three call sites (the sailing workflow engine, the autopilot
+     * feedforward and the DR vector) now lives ONCE here. The formula is
+     * coefficient * sin(TWA) / (STW^2 + 0.1) with STW in m/s, clamped to
+     * +/-20 degrees - the pre-E88 DR copy clamped to +/-15 and is now unified
+     * (a documented change; the two differ only beyond the old clamp).
+     * The COEFFICIENT channel stays per-site and is an honest recorded
+     * divergence: the workflow and autopilot sites read the "kLeeway" custom
+     * property (default 5.0) while the DR site reads the registered
+     * NAUTICAL_LEEWAY_COEFFICIENT setting - whose DEFAULT IS 0.0f, i.e.
+     * leeway disabled until the user sets it - so unifying the channel is a
+     * behavior decision, not a refactor (the E44 one-id-wins rule applies
+     * once you pick). calculateLeewayRadians above is the OTHER (heel-based)
+     * model and is unchanged.
+     */
+    fun calculateWindAngleLeewayDeg(twaRad: Double, stwMs: Double, coefficientDeg: Double): Double {
+        return (coefficientDeg * (kotlin.math.sin(twaRad) / (stwMs * stwMs + 0.1))).coerceIn(-20.0, 20.0)
+    }
 }

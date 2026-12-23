@@ -329,9 +329,11 @@ class AnchorWatchMapLayer(context: Context) : OsmandMapLayer(context) {
         canvas.drawPath(driftConePath, driftConeFillPaint)
         canvas.drawPath(driftConePath, driftConeStrokePaint)
 
-        // Draw milestone markers (+5m, +10m, +15m)
+        // Draw milestone markers along the 15-minute drift projection.
+        // E88 (EB11-11): the labels mark 5/10/15-MINUTE projections - the
+        // pre-E88 "+5m" style read as METERS to a helm under pressure.
         val milestoneSeconds = doubleArrayOf(300.0, 600.0, 900.0)
-        val milestoneLabels = arrayOf("+5m", "+10m", "+15m")
+        val milestoneLabels = arrayOf("+5 min", "+10 min", "+15 min")
 
         for (i in milestoneSeconds.indices) {
             val dist = sogMps * milestoneSeconds[i]

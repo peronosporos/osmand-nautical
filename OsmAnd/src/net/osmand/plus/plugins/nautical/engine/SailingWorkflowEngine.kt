@@ -6,6 +6,7 @@ import net.osmand.PlatformUtil
 import net.osmand.plus.R
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.activities.MapActivity
+import net.osmand.plus.plugins.nautical.utils.LeewayCalculator
 
 enum class SailingWorkflowState {
     TACTICAL_PASSAGE,
@@ -54,8 +55,9 @@ class SailingWorkflowEngine(
     fun calculateLeewayFeedforward(state: MarineState): Double {
         val twa = state.trueWindAngle ?: return 0.0
         val stw = if (state.isStwUnreliable) state.speedOverGround ?: 0.0 else (state.speedThroughWater ?: state.speedOverGround ?: 0.0)
+        // E88 (EB12-01): the shared heuristic in LeewayCalculator - the inline copy is gone.
         val kLeeway = app.settings.getCustomRenderProperty("kLeeway", "5.0").get().toDoubleOrNull() ?: 5.0
-        val leewayDeg = (kLeeway * (kotlin.math.sin(twa) / (stw * stw + 0.1))).coerceIn(-20.0, 20.0)
+        val leewayDeg = LeewayCalculator.calculateWindAngleLeewayDeg(twa, stw, kLeeway)
         _leewayFeedforwardDeg.value = leewayDeg
         return leewayDeg
     }

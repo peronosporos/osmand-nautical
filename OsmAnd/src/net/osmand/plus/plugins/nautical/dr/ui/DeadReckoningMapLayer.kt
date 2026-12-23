@@ -14,7 +14,7 @@ import net.osmand.util.MapUtils
 /**
  * Map layer for visualizing Dead Reckoning projections.
  * Draws an amber boat marker, dashed trail from last GPS fix,
- * multi-interval forward projections (+15m, +30m, +45m, +60m),
+ * multi-interval forward projections (+15 min, +30 min, +45 min, +60 min),
  * and growing uncertainty radius circles.
  */
 class DeadReckoningMapLayer(context: Context) : OsmandMapLayer(context) {
@@ -196,7 +196,8 @@ class DeadReckoningMapLayer(context: Context) : OsmandMapLayer(context) {
                 canvas.drawCircle(px, py, 6f, milestonePointPaint)
 
                 // Milestone Label pill (+15m, +30m, etc.)
-                val label = "+${point.minuteOffset}m"
+                // E88 (EB12-05): the label marks a MINUTE offset, not meters.
+            val label = "+${point.minuteOffset} min"
                 val textWidth = badgeTextPaint.measureText(label)
                 val textHeight = badgeTextPaint.textSize
                 val badgeWidth = textWidth + 16f

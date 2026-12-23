@@ -8,6 +8,7 @@ import net.osmand.plus.plugins.nautical.audio.AlarmType
 import net.osmand.plus.plugins.nautical.audio.NauticalAudioArbiter
 import net.osmand.plus.settings.enums.HeadingReference
 import net.osmand.plus.plugins.nautical.di.SailingDependencyContainer
+import net.osmand.plus.plugins.nautical.utils.LeewayCalculator
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -578,8 +579,9 @@ class AutopilotController(
         if (state == null) return 0.0
         val twa = state.trueWindAngle ?: calculateTwaFallback(state) ?: return 0.0
         val stw = if (state.isStwUnreliable) state.speedOverGround ?: 0.0 else (state.speedThroughWater ?: state.speedOverGround ?: 0.0)
+        // E88 (EB12-01): the shared heuristic in LeewayCalculator - the inline copy is gone.
         val kLeeway = app.settings.getCustomRenderProperty("kLeeway", "5.0").get().toDoubleOrNull() ?: 5.0
-        val leewayDeg = (kLeeway * (kotlin.math.sin(twa) / (stw * stw + 0.1))).coerceIn(-20.0, 20.0)
+        val leewayDeg = LeewayCalculator.calculateWindAngleLeewayDeg(twa, stw, kLeeway)
         leewayCompensationDegFlow.value = leewayDeg
         return leewayDeg
     }
