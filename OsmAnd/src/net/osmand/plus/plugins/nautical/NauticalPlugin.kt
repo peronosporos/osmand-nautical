@@ -174,6 +174,16 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
         /** EB1-03 (E43c): custom-prop key for the routing fallback wind speed (m/s, default "5.0"). */
         const val GRIB_ROUTING_FALLBACK_WIND_PROP = "nauticalGribRoutingFallbackWindMs"
 
+        /**
+         * E85 (the UX-01 onboarding fix): custom-prop key of the one-time
+         * first-run Setup Wizard prompt flag (default "false"). Persisted
+         * through the custom-render-property channel because registered
+         * preferences live in the read-only OsmandSettings (the E78
+         * precedent). Set BEFORE the wizard shows so a cancelled wizard
+         * never re-triggers.
+         */
+        const val SETUP_WIZARD_PROMPTED_PROP = "nauticalSetupWizardPrompted"
+
         private val RED_FILTER_MATRIX = ColorMatrix(
             floatArrayOf(
                 0.299f, 0.587f, 0.114f, 0f, 0f,
@@ -1374,6 +1384,28 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
         }
     }
 
+    /**
+     * E85 (the UX-01 onboarding fix): the Setup Wizard (Signal K server
+     * connection + discovery + battery optimization) is the gate to ALL
+     * plugin data, but it was reachable only through a quick action the
+     * user had to add manually, then the Tool Center, then the Pilot
+     * sheet - a fresh user who enabled the plugin saw empty widgets with
+     * no path to configure the server. This trigger opens the wizard ONCE
+     * per installation, on the first map open in a boating profile: only
+     * when the wizard was never completed, no server IP is configured,
+     * and the once-prompt flag is unset; the flag is set BEFORE showing,
+     * so a user who cancels the wizard is never nagged again (the wizard
+     * can still be opened from the Pilot sheet at any time).
+     */
+    private fun maybeShowFirstRunSetupWizard(activity: MapActivity) {
+        if (app.settings.NAUTICAL_SETUP_WIZARD_COMPLETED.get()) return
+        if (app.settings.NAUTICAL_SERVER_IP.get().isNotBlank()) return
+        val flag = app.settings.getCustomRenderProperty(SETUP_WIZARD_PROMPTED_PROP, "false")
+        if (flag.get() == "true") return
+        flag.set("true")
+        net.osmand.plus.plugins.nautical.ui.NauticalSetupWizardDialog.show(activity.supportFragmentManager)
+    }
+
     override fun mapActivityCreate(activity: MapActivity) {
         super.mapActivityCreate(activity)
         onMapActivityCreated(activity)
@@ -1403,6 +1435,11 @@ class NauticalPlugin(app: OsmandApplication) : OsmandPlugin(app), DayNightHelper
                 }
             }
             initSubsystems(activity)
+            // E85 (the UX-01 onboarding fix): the one-time first-run wizard
+            // trigger (see maybeShowFirstRunSetupWizard) - the wizard is the
+            // gate to all plugin data and was previously reachable only
+            // through a manually-added quick action.
+            maybeShowFirstRunSetupWizard(activity)
             uiOverlayManager.updateHudVisibility(hudManager)
             signalKLocationManager?.start()
             getScope().launch(Dispatchers.IO) {
