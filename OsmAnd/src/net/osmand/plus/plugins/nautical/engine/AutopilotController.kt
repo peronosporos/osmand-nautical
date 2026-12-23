@@ -1037,7 +1037,10 @@ class AutopilotController(
 
             when (mode) {
                 "WIND" -> {
-                    val currentTarget = currentState?.targetWindAngleApparent ?: currentState?.windDirectionApparent ?: 0.0
+                    // EB10-03: refuse without a wind reference (the controller's
+                    // own tack/dodge refusal idiom) instead of steering from an
+                    // invented 0-degree target.
+                    val currentTarget = currentState?.targetWindAngleApparent ?: currentState?.windDirectionApparent ?: return
                     var newTargetRad = currentTarget + Math.toRadians(deltaDegrees)
                     if (newTargetRad > Math.PI) newTargetRad -= 2 * Math.PI
                     if (newTargetRad < -Math.PI) newTargetRad += 2 * Math.PI
@@ -1049,14 +1052,16 @@ class AutopilotController(
                     }
                 }
                 "TWA" -> {
-                    val currentTarget = currentState?.trueWindAngle ?: 0.0
+                    // EB10-03: same refusal idiom.
+                    val currentTarget = currentState?.trueWindAngle ?: return
                     var newTargetRad = currentTarget + Math.toRadians(deltaDegrees)
                     if (newTargetRad > Math.PI) newTargetRad -= 2 * Math.PI
                     if (newTargetRad < -Math.PI) newTargetRad += 2 * Math.PI
                     setTargetTrueWindAngle(Math.toDegrees(newTargetRad))
                 }
                 else -> {
-                    val currentTarget = currentState?.targetHeading ?: currentState?.headingTrue ?: 0.0
+                    // EB10-03: same refusal idiom.
+                    val currentTarget = currentState?.targetHeading ?: currentState?.headingTrue ?: return
                     val newTargetRad = (currentTarget + Math.toRadians(deltaDegrees)) % (2 * Math.PI)
                     val finalTarget = if (newTargetRad < 0) newTargetRad + (2 * Math.PI) else newTargetRad
                     setTargetHeading(Math.toDegrees(finalTarget))

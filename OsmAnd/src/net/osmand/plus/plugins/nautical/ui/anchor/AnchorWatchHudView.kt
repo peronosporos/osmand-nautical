@@ -15,6 +15,7 @@ import net.osmand.plus.R
 import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.plugins.nautical.engine.SignalKUnitConverter
 import net.osmand.plus.plugins.nautical.maneuvers.WeighingAnchorManeuver
+import net.osmand.plus.plugins.nautical.viewmodel.AnchorCalculatorViewModel
 import net.osmand.plus.plugins.nautical.ui.INauticalHudHeader
 import net.osmand.plus.utils.AndroidUtils
 
@@ -134,12 +135,35 @@ class AnchorWatchHudView @JvmOverloads constructor(
 
             if (isOverload) {
                 btnResetAnchorPos.text = context.getString(R.string.nautical_anchor_pay_out_2m)
-                btnResetAnchorPos.setOnClickListener {
-                    NauticalPlugin.electrical?.payoutRodeMeters(2.0)
-                    plugin.anchorWatchdog?.clearWindlassOverload()
-                    update()
+                // EB10-02: hold-to-run windlass contract (the dialog's own windlass
+                // idiom): the windlass runs only while the button is held. The meters
+                // value is ADVISORY (no payout-rate feedback exists, so a meter-count
+                // auto-stop would fabricate a rate); the finger is the stop mechanism.
+                btnResetAnchorPos.setOnTouchListener { v, event ->
+                    when (event.action) {
+                        android.view.MotionEvent.ACTION_DOWN -> {
+                            NauticalPlugin.electrical?.startWindlassPayout(2.0)
+                            v.isPressed = true
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                            NauticalPlugin.electrical?.stopWindlassPayout()
+                            // Redundant fail-safe off commands (the dialog's Item-12 pattern)
+                            v.postDelayed({ NauticalPlugin.electrical?.stopWindlassPayout() }, 500)
+                            v.postDelayed({ NauticalPlugin.electrical?.stopWindlassPayout() }, 1500)
+                            v.isPressed = false
+                            plugin.anchorWatchdog?.clearWindlassOverload()
+                            update()
+                            v.performClick()
+                            true
+                        }
+                        else -> false
+                    }
                 }
             } else if (isChafeActive) {
+                // EB10-02: clear the hold-to-run touch listener when the state
+                // changes, or the chafe/base click actions would never fire.
+                btnResetAnchorPos.setOnTouchListener(null)
                 btnResetAnchorPos.text = context.getString(R.string.nautical_anchor_reset_chafe)
                 btnResetAnchorPos.setOnClickListener {
                     plugin.anchorWatchdog?.resetChafeCycleCounter()
@@ -149,6 +173,7 @@ class AnchorWatchHudView @JvmOverloads constructor(
                 // Restore the base action: without this, a cleared overload or
                 // chafe advisory left the "pay out rode" handler()/text bound
                 // forever, and the reset-position function was unreachable.
+                btnResetAnchorPos.setOnTouchListener(null)
                 btnResetAnchorPos.setText(R.string.shared_string_reset)
                 bindResetAnchorAction()
             }
@@ -160,7 +185,8 @@ class AnchorWatchHudView @JvmOverloads constructor(
             val tideRise = app.settings.NAUTICAL_ANCHOR_TIDE_RISE.get().toDouble()
             val freeboard = app.settings.NAUTICAL_ANCHOR_FREEBOARD.get().toDouble()
             val targetScope = app.settings.NAUTICAL_ANCHOR_SCOPE_RATIO.get().toDouble()
-            val minRodeRequired = (depth + tideRise + freeboard) * targetScope
+            val bowRoller = AnchorCalculatorViewModel.persistedBowRollerHeightMeters(app.settings).toDouble()
+            val minRodeRequired = (depth + tideRise + freeboard + bowRoller) * targetScope
             val deployed = state.rodeDeployed
 
             val rodeStr = if (deployed != null) {

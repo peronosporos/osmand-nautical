@@ -10,15 +10,23 @@ object AnchorCalculator {
 
     /**
      * Computes the recommended rode length.
-     * rodeLength = (waterDepth + tideRise + freeboardHeight) * scopeRatio
+     * rodeLength = (waterDepth + tideRise + freeboardHeight + bowRollerHeight) * scopeRatio
+     *
+     * Semantics (EB11-01 convergence): freeboardHeight is the deck/gunwale height
+     * above the waterline, bowRollerHeight is the rode exit (bow roller) height
+     * ABOVE THE DECK, so the rode exits at freeboardHeight + bowRollerHeight
+     * above the water. The default 0.0 preserves the historical three-term
+     * behavior for pre-existing callers; the anchor dialog passes its persisted
+     * roller height so the dialog, the calculator and the HUD converge.
      */
     fun calculateRodeLength(
         waterDepth: Double,
         tideRise: Double,
         freeboardHeight: Double,
         scopeRatio: Double,
+        bowRollerHeight: Double = 0.0,
     ): Double {
-        return (waterDepth + tideRise + freeboardHeight) * scopeRatio
+        return (waterDepth + tideRise + freeboardHeight + bowRollerHeight) * scopeRatio
     }
 
     /**

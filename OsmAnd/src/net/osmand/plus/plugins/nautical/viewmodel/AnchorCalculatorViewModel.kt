@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.plugins.nautical.AnchorCalculator
 import net.osmand.plus.plugins.nautical.NauticalPlugin
+import net.osmand.plus.settings.backend.OsmandSettings
 
 class AnchorCalculatorViewModel(app: OsmandApplication) : ViewModel() {
 
@@ -36,7 +37,7 @@ class AnchorCalculatorViewModel(app: OsmandApplication) : ViewModel() {
     private val _anchorLon = MutableStateFlow(settings.NAUTICAL_ANCHOR_LON.get())
     val anchorLon: StateFlow<Double> = _anchorLon.asStateFlow()
 
-    private val _bowRollerHeight = MutableStateFlow(1.5f)
+    private val _bowRollerHeight = MutableStateFlow(persistedBowRollerHeightMeters(settings))
     val bowRollerHeight: StateFlow<Float> = _bowRollerHeight.asStateFlow()
 
     private val _recommendedRode = MutableStateFlow(0.0)
@@ -48,6 +49,7 @@ class AnchorCalculatorViewModel(app: OsmandApplication) : ViewModel() {
 
     fun setBowRollerHeight(value: Float) {
         _bowRollerHeight.value = value
+        settings.getCustomRenderProperty(BOW_ROLLER_HEIGHT_PROP, BOW_ROLLER_HEIGHT_DEFAULT.toString()).set(value.toString())
         updateCalculations()
     }
 
@@ -96,14 +98,26 @@ class AnchorCalculatorViewModel(app: OsmandApplication) : ViewModel() {
     }
 
     private fun updateCalculations() {
-        val totalEffectiveHeight = _depth.value.toDouble() + _bowRollerHeight.value.toDouble() + _tideRise.value.toDouble() + _freeboard.value.toDouble()
-        val calculatedRode = totalEffectiveHeight * _scopeRatio.value.toDouble()
-        _recommendedRode.value = calculatedRode
+        // EB11-01: the dialog, the calculator and the HUD share this one formula;
+        // the roller height rides the effective-height sum (see AnchorCalculator).
+        _recommendedRode.value = AnchorCalculator.calculateRodeLength(
+            _depth.value.toDouble(),
+            _tideRise.value.toDouble(),
+            _freeboard.value.toDouble(),
+            _scopeRatio.value.toDouble(),
+            _bowRollerHeight.value.toDouble(),
+        )
     }
 
     fun applyCalculatedRadius() {
-        val vesselLength = settings.NAUTICAL_VESSEL_LENGTH.get().toDouble().coerceAtLeast(10.0)
-        val calculatedRadius = _recommendedRode.value + vesselLength + _safetyMargin.value.toDouble()
+        // EB11-02 convergence: the applied circle is the same circle the drop
+        // buttons arm (the calculator's documented rode + bowOffset + margin);
+        // the former vesselLength variant advertised a circle the watch never enforced.
+        val calculatedRadius = AnchorCalculator.calculateTotalRadius(
+            _recommendedRode.value,
+            _bowOffset.value.toDouble(),
+            _safetyMargin.value.toDouble(),
+        )
         settings.NAUTICAL_ANCHOR_RADIUS.set(calculatedRadius.toFloat())
         settings.NAUTICAL_ANCHOR_PREVIEW_RADIUS.set(calculatedRadius.toFloat())
     }
@@ -178,5 +192,19 @@ class AnchorCalculatorViewModel(app: OsmandApplication) : ViewModel() {
         settings?.NAUTICAL_ANCHOR_LON?.set(0.0)
         settings?.NAUTICAL_ANCHOR_RADIUS?.set(0f)
         NauticalPlugin.getInstance()?.anchorWatchdog?.stop()
+    }
+
+    companion object {
+        // EB11-03: plugin-local persistence for the bow roller height. The
+        // registered anchor preferences live in the read-only OsmandSettings
+        // (the E78 precedent), so the roller height rides the custom-render-
+        // property channel like the E85 wizard flag; a VM recreation (process
+        // death, config change) no longer silently resets it to the default.
+        const val BOW_ROLLER_HEIGHT_PROP = "nauticalAnchorBowRollerHeight"
+        const val BOW_ROLLER_HEIGHT_DEFAULT = 1.5f
+
+        fun persistedBowRollerHeightMeters(settings: OsmandSettings): Float {
+            return settings.getCustomRenderProperty(BOW_ROLLER_HEIGHT_PROP, BOW_ROLLER_HEIGHT_DEFAULT.toString()).get().toFloatOrNull() ?: BOW_ROLLER_HEIGHT_DEFAULT
+        }
     }
 }

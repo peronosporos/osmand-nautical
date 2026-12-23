@@ -70,8 +70,24 @@ class ElectricalController(
         return warnings
     }
 
-    fun payoutRodeMeters(meters: Double = 2.0) {
-        setSwitchState("electrical.switches.windlass.down", true)
+    /**
+     * Hold-to-run windlass payout contract (EB10-02): the windlass-down switch
+     * runs from startWindlassPayout() until the matching stopWindlassPayout().
+     * The meters parameter is ADVISORY (toast only): the plugin has no payout-
+     * rate feedback, so a meter-count auto-stop would fabricate a rate; the
+     * crew's finger is the stop mechanism, mirroring the anchor dialog's own
+     * touch-controlled windlass buttons.
+     */
+    fun startWindlassPayout(meters: Double = 2.0) {
+        setSwitchState(WINDLASS_DOWN_SWITCH, true)
         app.showToastMessage(app.getString(net.osmand.plus.R.string.nautical_toast_paying_out_rode, meters.toInt()))
+    }
+
+    fun stopWindlassPayout() {
+        setSwitchState(WINDLASS_DOWN_SWITCH, false)
+    }
+
+    companion object {
+        const val WINDLASS_DOWN_SWITCH = "electrical.switches.windlass.down"
     }
 }

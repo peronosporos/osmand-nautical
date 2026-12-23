@@ -16,7 +16,7 @@ class NauticalHelmArbitrator private constructor(private val app: OsmandApplicat
 
     private val handler = Handler(Looper.getMainLooper())
     private var timeoutRunnable: Runnable? = null
-    private val autoReleaseTimeoutMs = 300000L // 5 minutes safety timeout
+    private val autoReleaseTimeoutMs = 300000L // 5 minutes safety timeout (EB10-04: never scheduled for MOB locks; forces sticky tactical locks free at expiry)
 
     companion object {
         const val PRIORITY_EMERGENCY_MOB = 1
@@ -97,11 +97,18 @@ class NauticalHelmArbitrator private constructor(private val app: OsmandApplicat
 
     private fun resetTimeout() {
         cancelTimeout()
+        // EB10-04 priority-aware expiry: a MOB emergency lock is NEVER
+        // auto-released; the crew resolves the emergency and releases it.
+        if (currentPriority.get() == PRIORITY_EMERGENCY_MOB) return
         val runnable = Runnable {
             app.runInUIThread {
                 app.showToastMessage(app.getString(net.osmand.plus.R.string.nautical_toast_helm_safety_release))
             }
-            releaseLock(currentPriority.get())
+            // EB10-04: force the release so the safety timeout actually frees a
+            // sticky tactical lock (previously the timeout fired, released
+            // nothing because releaseLock returns early for sticky tactical
+            // locks, and was never rescheduled, leaving a permanent stale lock).
+            releaseLock(currentPriority.get(), force = true)
         }
         timeoutRunnable = runnable
         handler.postDelayed(runnable, autoReleaseTimeoutMs)

@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import net.osmand.plus.OsmandApplication
 import net.osmand.plus.R
+import net.osmand.plus.plugins.nautical.AnchorCalculator
 import net.osmand.plus.plugins.nautical.NauticalPlugin
 import net.osmand.plus.base.BaseMaterialBottomSheetDialogFragment
 import net.osmand.plus.plugins.nautical.viewmodel.AnchorCalculatorViewModel
@@ -95,8 +96,8 @@ class AnchorWatchDialogFragment : BaseMaterialBottomSheetDialogFragment() {
 
         val btnDepthMinus5 = view.findViewById<MaterialButton>(R.id.btn_depth_minus_5)
         val btnDepthPlus5 = view.findViewById<MaterialButton>(R.id.btn_depth_plus_5)
-        val btnRodeMinus10 = view.findViewById<MaterialButton>(R.id.btn_rode_minus_10)
-        val btnRodePlus10 = view.findViewById<MaterialButton>(R.id.btn_rode_plus_10)
+        val btnMarginMinus10 = view.findViewById<MaterialButton>(R.id.btn_margin_minus_10)
+        val btnMarginPlus10 = view.findViewById<MaterialButton>(R.id.btn_margin_plus_10)
 
         // Bind initial values
         editDepth.setText(viewModel.depth.value.toString())
@@ -131,13 +132,16 @@ class AnchorWatchDialogFragment : BaseMaterialBottomSheetDialogFragment() {
             editDepth.setText(String.format(Locale.US, "%.1f", next))
         }
 
-        btnRodeMinus10?.setOnClickListener {
+        // EB11-09: these steppers adjust the SAFETY-MARGIN field (the rode is a
+        // derived output and cannot be stepped); the IDs were renamed to stop
+        // lying about the effect. The buttons keep their placement and labels.
+        btnMarginMinus10?.setOnClickListener {
             val curMargin = editSafetyMargin.text?.toString()?.toFloatOrNull() ?: viewModel.safetyMargin.value
             val next = (curMargin - 10f).coerceAtLeast(0f)
             editSafetyMargin.setText(String.format(Locale.US, "%.1f", next))
         }
 
-        btnRodePlus10?.setOnClickListener {
+        btnMarginPlus10?.setOnClickListener {
             val curMargin = editSafetyMargin.text?.toString()?.toFloatOrNull() ?: viewModel.safetyMargin.value
             val next = curMargin + 10f
             editSafetyMargin.setText(String.format(Locale.US, "%.1f", next))
@@ -243,7 +247,12 @@ class AnchorWatchDialogFragment : BaseMaterialBottomSheetDialogFragment() {
             
             app.settings.NAUTICAL_ANCHOR_PREVIEW_LAT.set(currentLat)
             app.settings.NAUTICAL_ANCHOR_PREVIEW_LON.set(currentLon)
-            app.settings.NAUTICAL_ANCHOR_PREVIEW_RADIUS.set(viewModel.recommendedRode.value.toFloat())
+            // EB11-10: same watch-circle formula as the live collector above.
+            app.settings.NAUTICAL_ANCHOR_PREVIEW_RADIUS.set(AnchorCalculator.calculateTotalRadius(
+                viewModel.recommendedRode.value,
+                viewModel.bowOffset.value.toDouble(),
+                viewModel.safetyMargin.value.toDouble(),
+            ).toFloat())
             
             app.osmandMap?.refreshMap()
             app.showToastMessage(R.string.nautical_anchor_moved_to_tap)
@@ -305,7 +314,13 @@ class AnchorWatchDialogFragment : BaseMaterialBottomSheetDialogFragment() {
                 launch {
                     viewModel.recommendedRode.collectLatest { rode ->
                         txtResultRode?.text = String.format(Locale.US, "%s %.1f m", getString(R.string.nautical_anchor_result_rode), rode)
-                        app.settings.NAUTICAL_ANCHOR_PREVIEW_RADIUS.set(rode.toFloat())
+                        // EB11-10: preview the circle the watch will actually enforce
+                        // (rode + bowOffset + margin), not the bare rode length.
+                        app.settings.NAUTICAL_ANCHOR_PREVIEW_RADIUS.set(AnchorCalculator.calculateTotalRadius(
+                            rode,
+                            viewModel.bowOffset.value.toDouble(),
+                            viewModel.safetyMargin.value.toDouble(),
+                        ).toFloat())
                     }
                 }
                 launch {

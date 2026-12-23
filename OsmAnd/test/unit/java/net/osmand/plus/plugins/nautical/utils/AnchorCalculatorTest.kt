@@ -13,6 +13,13 @@ class AnchorCalculatorTest {
     }
 
     @Test
+    fun testCalculateRodeLengthWithBowRoller() {
+        // (10.0 + 2.0 + 1.5 + 1.5) * 5.0 = 75.0 (EB11-01 convergence pin)
+        val rode = AnchorCalculator.calculateRodeLength(10.0, 2.0, 1.5, 5.0, 1.5)
+        assertEquals(75.0, rode, 0.01)
+    }
+
+    @Test
     fun testCalculateRecommendedScope() {
         // Low wind
         assertEquals(5.0, AnchorCalculator.calculateRecommendedScope(5.0, 5.0f), 0.01)

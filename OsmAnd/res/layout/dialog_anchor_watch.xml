@@ -213,7 +213,7 @@
         android:layout_marginBottom="12dp">
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_rode_minus_10"
+            android:id="@+id/btn_margin_minus_10"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
@@ -239,7 +239,7 @@
             android:textColor="?attr/colorAccent" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_rode_plus_10"
+            android:id="@+id/btn_margin_plus_10"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
